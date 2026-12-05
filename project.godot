@@ -9,6 +9,12 @@ config/name="Пустошь помнит"
 config/description="Ты просыпаешься в пустоши без памяти. Рядом — ружьё. Умирай, возрождайся, слабей вместе с зомби — и вспомни, кто ты на самом деле."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.2")
+config/icon="res://icon.svg"
+
+[autoload]
+
+Game="*res://autoload/game_state.gd"
+Sfx="*res://autoload/sfx.gd"
 
 [display]
 
