@@ -1,6 +1,7 @@
 extends Node2D
 
-## HUD и все экранные оверлеи: меню, сюжет, смерть, зачистка, финал.
+## HUD: панели HP/опыта и инвентаря внизу экрана, волна сверху,
+## оверлеи меню, сюжета, смерти, зачистки и финала.
 
 const W := 960.0
 const H := 640.0
@@ -47,19 +48,19 @@ func _draw() -> void:
 
 func _draw_menu() -> void:
 	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.04, 0.03, 0.015, 0.72))
-	_center("ПУСТОШЬ ПОМНИТ", 200.0, 52, Color("c8a03a"))
-	_center("история одной жизни. и ещё одной. и ещё…", 245.0, 16, Color("8a6f3c"))
+	_center("ПУСТОШЬ ПОМНИТ", 180.0, 52, Color("c8a03a"))
+	_center("история одной жизни. и ещё одной. и ещё…", 225.0, 16, Color("8a6f3c"))
 	var lines := [
 		"Ты просыпаешься в пустоши без памяти. Рядом — ружьё.",
-		"Вокруг — зомби. Умирай, возрождайся в новых телах.",
-		"С каждой смертью зомби слабеют. В конце ждёт главный зомбарь.",
-		"И помни: в пустоши можно найти рыбу. Есть её — плохая идея.",
+		"Ходячие, бегуны, здоровяки и плевуны уже ждут тебя.",
+		"Убивай, качай уровни, умирай — и возрождайся в новом теле.",
+		"С каждой смертью зомби слабеют на 15%. В конце ждёт главный зомбарь.",
 		"",
 		"WASD — движение · мышь — прицел · ЛКМ — огонь",
 		"R — перезарядка · E — подобрать · 1 — консервы · 2 — рыба",
 	]
 	for i in lines.size():
-		_center(lines[i], 310.0 + i * 30.0, 15, Color("c7b48a"))
+		_center(lines[i], 290.0 + i * 30.0, 15, Color("c7b48a"))
 	if _blink():
 		_center("[ ENTER — начать ]", H - 60.0, 20, Color("e8d5a8"))
 
@@ -87,38 +88,50 @@ func _draw_play_hud() -> void:
 	if not is_instance_valid(Game.player):
 		return
 	var p = Game.player
-	_panel(Rect2(12.0, 12.0, 220.0, 66.0))
-	draw_rect(Rect2(20.0, 20.0, 200.0, 14.0), Color("3a2c16"))
-	var hp_col := Color("6adf4a") if p.poison_time > 0.0 else (Color("ff3030") if p.hp <= 30.0 else Color("c04a3a"))
-	draw_rect(Rect2(20.0, 20.0, 200.0 * clampf(p.hp / p.max_hp, 0.0, 1.0), 14.0), hp_col)
-	draw_string(font, Vector2(20.0, 48.0), "HP %d/%d" % [maxi(0, ceili(p.hp)), int(p.max_hp)], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("f2e4c0"))
-	draw_string(font, Vector2(20.0, 68.0), "Жизнь №%d  ·  Смертей: %d  ·  Убито: %d" % [Game.life, Game.deaths, Game.total_kills], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("f2e4c0"))
 
-	_panel(Rect2(W - 232.0, 12.0, 220.0, 66.0))
+	var lx := 12.0
+	var ly := H - 86.0
+	_panel(Rect2(lx, ly, 250.0, 74.0))
+	draw_rect(Rect2(lx + 8.0, ly + 8.0, 234.0, 12.0), Color("3a2c16"))
+	var hp_col := Color("6adf4a") if p.poison_time > 0.0 else (Color("ff3030") if p.hp <= 30.0 else Color("c04a3a"))
+	draw_rect(Rect2(lx + 8.0, ly + 8.0, 234.0 * clampf(p.hp / p.max_hp, 0.0, 1.0), 12.0), hp_col)
+	draw_string(font, Vector2(lx + 8.0, ly + 36.0), "HP %d/%d" % [maxi(0, ceili(p.hp)), int(p.max_hp)], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("f2e4c0"))
+	draw_rect(Rect2(lx + 8.0, ly + 42.0, 234.0, 6.0), Color("2a3a16"))
+	var frac := clampf(float(Game.player_xp) / float(Game.xp_needed()), 0.0, 1.0)
+	draw_rect(Rect2(lx + 8.0, ly + 42.0, 234.0 * frac, 6.0), Color("8adf5a"))
+	draw_string(font, Vector2(lx + 8.0, ly + 64.0), "Ур. %d · XP %d/%d · Убито: %d" % [Game.player_level, Game.player_xp, Game.xp_needed(), Game.total_kills], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("f2e4c0"))
+
+	var rx := W - 232.0
+	_panel(Rect2(rx, ly, 220.0, 74.0))
 	if p.has_rifle:
 		var ammo_text := "ПЕРЕЗАРЯДКА…" if p.reloading > 0.0 else "%d / %d" % [p.mag, p.reserve]
-		draw_string(font, Vector2(W - 232.0, 34.0), ammo_text, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 16, Color("f2e4c0"))
-		draw_string(font, Vector2(W - 232.0, 56.0), "консервы x%d   рыба x%d" % [p.inv_canned, p.inv_fish], HORIZONTAL_ALIGNMENT_CENTER, 220.0, 12, Color("f2e4c0"))
+		draw_string(font, Vector2(rx, ly + 24.0), ammo_text, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 16, Color("f2e4c0"))
+		draw_string(font, Vector2(rx, ly + 46.0), "консервы x%d   рыба x%d" % [p.inv_canned, p.inv_fish], HORIZONTAL_ALIGNMENT_CENTER, 220.0, 12, Color("f2e4c0"))
 	else:
-		draw_string(font, Vector2(W - 232.0, 40.0), "Найди ружьё (жёлтая метка E)", HORIZONTAL_ALIGNMENT_CENTER, 220.0, 13, Color("f2e4c0"))
+		draw_string(font, Vector2(rx, ly + 24.0), "Найди ружьё", HORIZONTAL_ALIGNMENT_CENTER, 220.0, 14, Color("f2e4c0"))
+		draw_string(font, Vector2(rx, ly + 46.0), "(жёлтая метка E)", HORIZONTAL_ALIGNMENT_CENTER, 220.0, 12, Color("f2e4c0"))
+	draw_string(font, Vector2(rx, ly + 66.0), "Жизнь №%d · Смертей: %d" % [Game.life, Game.deaths], HORIZONTAL_ALIGNMENT_CENTER, 220.0, 12, Color("c7b48a"))
 
-	var zw := 260.0
+	var zw := 300.0
 	_panel(Rect2(W / 2.0 - zw / 2.0, 12.0, zw, 24.0))
+	var wtext := "Волна %d/%d · Убито: %d" % [Game.wave_index, Game.WAVES_PER_LIFE, Game.total_kills]
+	draw_string(font, Vector2(W / 2.0 - zw / 2.0, 29.0), wtext, HORIZONTAL_ALIGNMENT_CENTER, zw, 13, Color("f2e4c0"))
+	_panel(Rect2(W / 2.0 - zw / 2.0, 40.0, zw, 20.0))
 	var ztext := "зомби ослаблены на " + str(Game.weaken_pct()) + "%" if Game.weaken < 1.0 else "зомби в полной силе"
-	draw_string(font, Vector2(W / 2.0 - zw / 2.0, 29.0), ztext, HORIZONTAL_ALIGNMENT_CENTER, zw, 12, Color("9adf8a") if Game.weaken < 1.0 else Color("d0c090"))
+	draw_string(font, Vector2(W / 2.0 - zw / 2.0, 54.0), ztext, HORIZONTAL_ALIGNMENT_CENTER, zw, 12, Color("9adf8a") if Game.weaken < 1.0 else Color("d0c090"))
 
 	if is_instance_valid(Game.boss):
 		var b = Game.boss
-		_panel(Rect2(W / 2.0 - 210.0, 46.0, 420.0, 30.0))
-		draw_rect(Rect2(W / 2.0 - 200.0, 52.0, 400.0, 12.0), Color("3a1616"))
-		draw_rect(Rect2(W / 2.0 - 200.0, 52.0, 400.0 * clampf(b.hp / b.max_hp, 0.0, 1.0), 12.0), Color("c02020"))
-		_center("ГЛАВНЫЙ ЗОМБАРЬ", 88.0, 13, Color("ffd0d0"))
+		_panel(Rect2(W / 2.0 - 210.0, 66.0, 420.0, 30.0))
+		draw_rect(Rect2(W / 2.0 - 200.0, 72.0, 400.0, 12.0), Color("3a1616"))
+		draw_rect(Rect2(W / 2.0 - 200.0, 72.0, 400.0 * clampf(b.hp / b.max_hp, 0.0, 1.0), 12.0), Color("c02020"))
+		_center("ГЛАВНЫЙ ЗОМБАРЬ", 108.0, 13, Color("ffd0d0"))
 
 	for i in Game.messages.size():
 		var m: Dictionary = Game.messages[i]
 		var mc: Color = m.color
 		mc.a = clampf(m.t / 60.0, 0.0, 1.0)
-		draw_string(font, Vector2(14.0, H - 20.0 - (Game.messages.size() - 1 - i) * 18.0), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, mc)
+		draw_string(font, Vector2(14.0, H - 104.0 - (Game.messages.size() - 1 - i) * 18.0), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, mc)
 
 	if p.poison_time > 0.0:
 		var pulse := 0.18 + sin(t * 18.0) * 0.08
@@ -138,7 +151,7 @@ func _draw_death() -> void:
 
 func _draw_interlude() -> void:
 	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.04, 0.08, 0.024, 0.7))
-	_center("ВОЛНА ЗАЧИЩЕНА", 250.0, 36, Color("9adf8a"))
+	_center("ПУСТОШЬ ЗАЧИЩЕНА", 250.0, 36, Color("9adf8a"))
 	_center("Ты выжил. Но тело изнашивается, а пустошь — бесконечна.", 310.0, 16, Color("c7b48a"))
 	_center("Ты чувствуешь: впереди нечто худшее, чем все они вместе.", 345.0, 16, Color("c7b48a"))
 	if _blink():

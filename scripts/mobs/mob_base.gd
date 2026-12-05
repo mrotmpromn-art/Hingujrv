@@ -1,0 +1,144 @@
+extends Node2D
+
+## Базовый моб: преследование, атака, плевки (для дальнобойных),
+## полоса HP, анимация конечностей, смерть с наградой.
+
+signal mob_died(mob)
+
+const AcidScene := preload("res://scenes/objects/acid.tscn")
+
+var radius := 13.0
+var max_hp := 60.0
+var hp := 60.0
+var speed := 50.0
+var dmg := 12.0
+var xp_value := 1
+var dormant := false
+var is_boss := false
+var ranged := false
+var preferred_range := 230.0
+var hit_t := 0.0
+var atk_cd := 0.0
+var spit_cd := 1.0
+var wob := 0.0
+var charge_cd := 5.0
+var charging := 0.0
+
+var visual: Node2D = null
+var arm_l: Polygon2D = null
+var arm_r: Polygon2D = null
+var head: Sprite2D = null
+var head_base_y := 0.0
+
+
+func _ready() -> void:
+	add_to_group("zombies")
+	wob = randf_range(0.0, TAU)
+	visual = get_node_or_null("Visual")
+	arm_l = get_node_or_null("Visual/ArmL")
+	arm_r = get_node_or_null("Visual/ArmR")
+	head = get_node_or_null("Visual/Head")
+	if head != null:
+		head_base_y = head.position.y
+
+
+func wake_up() -> void:
+	dormant = false
+	modulate = Color.WHITE
+
+
+func take_damage(amount: float) -> void:
+	if hp <= 0.0:
+		return
+	hp -= amount
+	hit_t = 0.12
+	if hp <= 0.0:
+		_die()
+
+
+func _die() -> void:
+	Game.on_mob_killed(xp_value)
+	Sfx.play("die")
+	mob_died.emit(self)
+	queue_free()
+
+
+func _physics_process(delta: float) -> void:
+	wob += 9.0 * delta
+	hit_t = maxf(0.0, hit_t - delta)
+	var player: Node2D = get_tree().get_first_node_in_group("player")
+	if player == null or Game.state != Game.State.PLAY or dormant:
+		_animate()
+		queue_redraw()
+		return
+	var to_player := player.position - position
+	var d := maxf(to_player.length(), 0.001)
+	var dir := to_player / d
+	if visual != null:
+		visual.scale.x = -1.0 if to_player.x < 0.0 else 1.0
+
+	if is_boss:
+		charge_cd -= delta
+		if charge_cd <= 0.0 and charging <= 0.0:
+			charging = 1.15
+			charge_cd = 5.3
+			Game.push_msg("Зомбарь яростно мчится к тебе!", Color("ff8080"))
+		if charging > 0.0:
+			charging -= delta
+
+	var boost := 2.6 if charging > 0.0 else 1.0
+	var want_close := radius + player.radius + 2.0
+	if ranged:
+		if d > preferred_range:
+			position += dir * speed * delta
+		spit_cd -= delta
+		if d < 340.0 and spit_cd <= 0.0:
+			spit_cd = 2.2
+			_spit(dir)
+	else:
+		if d > want_close * 0.8 or charging > 0.0:
+			position += dir * speed * boost * delta
+		atk_cd -= delta
+		if d < want_close and atk_cd <= 0.0:
+			atk_cd = 0.9
+			var cause := "удар главного зомбаря" if is_boss else "зомби разорвали тебя"
+			player.take_damage(dmg, cause)
+	position = position.clamp(Vector2(-40.0, -40.0), Vector2(1000.0, 680.0))
+
+	_animate()
+	queue_redraw()
+
+
+func _animate() -> void:
+	var swing := sin(wob)
+	if arm_l != null:
+		arm_l.rotation = swing * 0.25
+	if arm_r != null:
+		arm_r.rotation = -swing * 0.25
+	if head != null:
+		head.position.y = head_base_y + sin(wob * 2.0) * 0.8
+	modulate = Color(1.7, 1.2, 1.2) if hit_t > 0.0 else Color.WHITE
+
+
+func _spit(dir: Vector2) -> void:
+	var a := AcidScene.instantiate()
+	a.position = position + dir * (radius + 6.0)
+	a.velocity = dir * 240.0
+	a.damage = maxf(1.0, dmg)
+	get_parent().add_child(a)
+	Sfx.play("spit")
+
+
+func _draw() -> void:
+	if hp < max_hp and not dormant:
+		var w := maxf(30.0, radius * 2.4)
+		var frac := clampf(hp / max_hp, 0.0, 1.0)
+		draw_rect(Rect2(-w * 0.5, -radius - 16.0, w, 4.0), Color(0.0, 0.0, 0.0, 0.55))
+		draw_rect(Rect2(-w * 0.5, -radius - 16.0, w * frac, 4.0), Color("c02020") if frac < 0.35 else Color("8adf5a"))
+	if dormant:
+		draw_string(ThemeDB.fallback_font, Vector2(-20.0, -radius - 24.0), "z z z", HORIZONTAL_ALIGNMENT_CENTER, 40.0, 12, Color(1.0, 1.0, 1.0, 0.6))
+		var player: Node2D = get_tree().get_first_node_in_group("player")
+		if player != null and position.distance_to(player.position) < 60.0:
+			var size := ThemeDB.fallback_font.get_string_size("E — забрать ружьё", HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
+			draw_rect(Rect2(-size.x / 2.0 - 6.0, -radius - 48.0, size.x + 12.0, 18.0), Color(0.08, 0.055, 0.024, 0.8))
+			draw_string(ThemeDB.fallback_font, Vector2(-size.x / 2.0, -radius - 35.0), "E — забрать ружьё", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffe9a0"))

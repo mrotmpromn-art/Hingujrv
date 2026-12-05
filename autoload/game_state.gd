@@ -1,19 +1,24 @@
 extends Node
 
-## Автозагрузка «Game»: состояние игры, сюжет, переходы между экранами.
+## Автозагрузка «Game»: состояние игры, сюжет, волны, прокачка, переходы экранов.
 
 signal state_changed(new_state: int)
 signal blood_requested(pos: Vector2, color: Color, count: int)
+signal leveled_up(new_level: int)
 
 enum State { MENU, STORY, PLAY, DEATH, INTERLUDE, ENDING }
 
 const BOSS_LIFE := 5
+const WAVES_PER_LIFE := 3
 
 var state: int = State.MENU
 var life := 1
+var wave_index := 1
 var deaths := 0
 var total_kills := 0
 var weaken := 1.0
+var player_level := 1
+var player_xp := 0
 var last_death_cause := "неизвестная причина"
 var player: Node2D = null
 var boss: Node2D = null
@@ -56,6 +61,18 @@ func tick_messages() -> void:
 
 func weaken_pct() -> int:
 	return int(round((1.0 - weaken) * 100.0))
+
+
+func xp_needed() -> int:
+	return 6 + (player_level - 1) * 4
+
+
+func add_xp(amount: int) -> void:
+	player_xp += amount
+	while player_xp >= xp_needed():
+		player_xp -= xp_needed()
+		player_level += 1
+		leveled_up.emit(player_level)
 
 
 func confirm() -> void:
@@ -114,6 +131,8 @@ func start_new_game() -> void:
 	deaths = 0
 	total_kills = 0
 	weaken = 1.0
+	player_level = 1
+	player_xp = 0
 	_begin_life(1)
 
 
@@ -123,6 +142,7 @@ func go_next_life() -> void:
 
 func _begin_life(n: int) -> void:
 	life = n
+	wave_index = 1
 	if n == 1:
 		story_lines = base_story()
 	elif n == BOSS_LIFE:
@@ -141,8 +161,9 @@ func player_died(cause: String) -> void:
 	set_state(State.DEATH)
 
 
-func on_zombie_killed() -> void:
+func on_mob_killed(xp_value: int) -> void:
 	total_kills += 1
+	add_xp(xp_value)
 
 
 func boss_defeated() -> void:

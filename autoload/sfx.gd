@@ -18,6 +18,8 @@ func _ready() -> void:
 		"hurt": _make_wav(110.0, 0.15, "saw"),
 		"reload": _make_wav(420.0, 0.1, "sine"),
 		"boss": _make_wav(60.0, 1.0, "saw"),
+		"spit": _make_wav(160.0, 0.18, "saw"),
+		"levelup": _make_wav(880.0, 0.15, "sine"),
 	}
 
 

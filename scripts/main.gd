@@ -1,11 +1,17 @@
 extends Node2D
 
-## Главный узел: мир (песок, декорации, частицы), спавн волн, связка состояний.
+## Главный узел: мир (песок, декорации, частицы), спавн волн мобов
+## по типам из отдельных сцен, связка состояний и прокачки.
 
-const PlayerScene := preload("res://scenes/characters/player.tscn")
-const ZombieScene := preload("res://scenes/characters/zombie.tscn")
-const BossScene := preload("res://scenes/characters/boss.tscn")
+const PlayerScene := preload("res://scenes/player/player.tscn")
 const PickupScene := preload("res://scenes/objects/pickup.tscn")
+const BossScene := preload("res://scenes/mobs/boss.tscn")
+const MobScenes := {
+	"zombie": preload("res://scenes/mobs/zombie.tscn"),
+	"runner": preload("res://scenes/mobs/runner.tscn"),
+	"tank": preload("res://scenes/mobs/tank.tscn"),
+	"spitter": preload("res://scenes/mobs/spitter.tscn"),
+}
 
 const W := 960.0
 const H := 640.0
@@ -17,6 +23,7 @@ var shake := 0.0
 var wave_active := false
 var wave_spawned := 0
 var wave_quota := 0
+var wave_break := 0.0
 var boss_spawned := false
 
 var rng := RandomNumberGenerator.new()
@@ -28,6 +35,7 @@ func _ready() -> void:
 	rng.randomize()
 	Game.state_changed.connect(_on_state_changed)
 	Game.blood_requested.connect(_spawn_blood)
+	Game.leveled_up.connect(_on_level_up)
 	_make_decorations()
 
 
@@ -57,26 +65,28 @@ func _on_state_changed(new_state: int) -> void:
 		_start_life()
 
 
+func _on_level_up(_lvl: int) -> void:
+	if is_instance_valid(Game.player):
+		Game.player.apply_level_up()
+
+
 func _start_life() -> void:
 	for child in get_children():
 		if child != hud:
 			child.queue_free()
 	particles.clear()
 	shake = 0.0
-	spawn_timer = 0.0
-	wave_active = false
+	spawn_timer = 0.4
+	wave_active = true
 	wave_spawned = 0
+	wave_break = 0.0
 	boss_spawned = false
-	wave_quota = 8
-	match Game.life:
-		2:
-			wave_quota = 11
-		3:
-			wave_quota = 14
-		4:
-			wave_quota = 17
+	if Game.life == Game.BOSS_LIFE:
+		wave_quota = 6
+	else:
+		wave_quota = 3 + Game.life * 2 + Game.wave_index
 	Game.clear_messages()
-	Game.push_msg("Пустошь встречает тебя молчанием.")
+	Game.push_msg("Волна 1/%d" % Game.WAVES_PER_LIFE, Color("ffe9a0"))
 	Game.boss = null
 	_make_decorations()
 
@@ -87,20 +97,20 @@ func _start_life() -> void:
 	player.died.connect(_on_player_died)
 	player.shot_fired.connect(_on_player_shot)
 	player.hurt.connect(_on_player_hurt)
-	player.rifle_taken.connect(_on_rifle_taken)
 
 	if Game.life == 1:
 		_spawn_pickup(Vector2(W / 2.0 + 40.0, H / 2.0 + 10.0), "rifle")
 	else:
-		var ex := ZombieScene.instantiate()
+		var ex = MobScenes["zombie"].instantiate()
 		ex.position = Vector2(W / 2.0 + 130.0, H / 2.0)
 		ex.dormant = true
 		ex.hp = 40.0 * Game.weaken
 		ex.max_hp = ex.hp
 		ex.speed = 45.0 * (0.6 + 0.4 * Game.weaken)
 		ex.dmg = maxf(1.0, 8.0 * Game.weaken)
+		ex.modulate = Color(0.75, 0.8, 0.75)
 		add_child(ex)
-		ex.zombie_died.connect(_on_zombie_died)
+		ex.mob_died.connect(_on_mob_died)
 
 
 func _tick_play(delta: float) -> void:
@@ -111,15 +121,40 @@ func _tick_play(delta: float) -> void:
 			particles.remove_at(i)
 	if not wave_active:
 		return
+	if wave_break > 0.0:
+		wave_break -= delta
+		if wave_break <= 0.0:
+			Game.wave_index += 1
+			wave_spawned = 0
+			spawn_timer = 0.4
+			wave_quota = 3 + Game.life * 2 + Game.wave_index
+			Game.push_msg("Волна %d/%d" % [Game.wave_index, Game.WAVES_PER_LIFE], Color("ffe9a0"))
+		return
 	if wave_spawned < wave_quota:
 		spawn_timer -= delta
 		if spawn_timer <= 0.0:
-			spawn_timer = maxi(40, 110 - Game.life * 10) / 60.0
-			_spawn_zombie()
-	if Game.life == Game.BOSS_LIFE and wave_spawned >= wave_quota and not boss_spawned and get_tree().get_nodes_in_group("zombies").is_empty():
-		_spawn_boss()
-	if wave_spawned >= wave_quota and Game.life < Game.BOSS_LIFE and get_tree().get_nodes_in_group("zombies").is_empty():
-		Game.set_state(Game.State.INTERLUDE)
+			spawn_timer = maxi(30, 90 - Game.life * 8) / 60.0
+			_spawn_mob(_pick_mob_type())
+	elif get_tree().get_nodes_in_group("zombies").is_empty():
+		if Game.life == Game.BOSS_LIFE:
+			if not boss_spawned:
+				_spawn_boss()
+		elif Game.wave_index < Game.WAVES_PER_LIFE:
+			wave_break = 3.0
+			Game.push_msg("Волна %d зачищена! Следующая через 3 секунды…" % Game.wave_index, Color("9adf8a"))
+		else:
+			Game.set_state(Game.State.INTERLUDE)
+
+
+func _pick_mob_type() -> String:
+	var roll := rng.randf()
+	if Game.life >= 3 and roll < 0.15:
+		return "tank"
+	if Game.life >= 3 and roll < 0.30:
+		return "spitter"
+	if Game.life >= 2 and roll < 0.55:
+		return "runner"
+	return "zombie"
 
 
 func _edge_spawn_point() -> Vector2:
@@ -139,16 +174,15 @@ func _edge_spawn_point() -> Vector2:
 	return p
 
 
-func _spawn_zombie() -> void:
-	var z := ZombieScene.instantiate()
+func _spawn_mob(type: String) -> void:
+	var z = MobScenes[type].instantiate()
 	z.position = _edge_spawn_point()
-	var base_hp := (55.0 + (Game.life - 1) * 10.0) * Game.weaken
-	z.hp = base_hp
-	z.max_hp = base_hp
-	z.speed = (rng.randf_range(0.65, 1.15) + (Game.life - 1) * 0.06) * 60.0 * (0.6 + 0.4 * Game.weaken)
-	z.dmg = maxf(1.0, (10.0 + Game.life * 2.0) * Game.weaken)
+	z.max_hp *= (1.0 + (Game.life - 1) * 0.18) * Game.weaken
+	z.hp = z.max_hp
+	z.dmg = maxf(1.0, z.dmg * (1.0 + (Game.life - 1) * 0.12) * Game.weaken)
+	z.speed = (z.speed + (Game.life - 1) * 4.0) * (0.6 + 0.4 * Game.weaken)
 	add_child(z)
-	z.zombie_died.connect(_on_zombie_died)
+	z.mob_died.connect(_on_mob_died)
 	wave_spawned += 1
 
 
@@ -160,7 +194,7 @@ func _spawn_boss() -> void:
 	b.speed = 63.0
 	b.dmg = maxf(2.0, 26.0 * Game.weaken)
 	add_child(b)
-	b.zombie_died.connect(_on_zombie_died)
+	b.mob_died.connect(_on_mob_died)
 	Game.boss = b
 	boss_spawned = true
 	Game.push_msg("ГЛАВНЫЙ ЗОМБАРЬ ИДЁТ ЗА ТОБОЙ", Color("ff8080"))
@@ -186,25 +220,21 @@ func _on_player_hurt() -> void:
 	shake = 10.0
 
 
-func _on_rifle_taken() -> void:
-	wave_active = true
-
-
-func _on_zombie_died(z: Node2D) -> void:
-	_spawn_blood(z.position, Color("5a7a2a"), 14)
-	if z == Game.boss:
+func _on_mob_died(mob: Node2D) -> void:
+	_spawn_blood(mob.position, Color("5a7a2a"), 14)
+	if mob == Game.boss:
 		Game.boss = null
 		Game.boss_defeated()
 		return
 	var roll := rng.randf()
 	if roll < 0.30:
-		_spawn_pickup(z.position, "ammo")
+		_spawn_pickup(mob.position, "ammo")
 	elif roll < 0.44:
-		_spawn_pickup(z.position, "medkit")
+		_spawn_pickup(mob.position, "medkit")
 	elif roll < 0.56:
-		_spawn_pickup(z.position, "canned")
+		_spawn_pickup(mob.position, "canned")
 	elif roll < 0.64:
-		_spawn_pickup(z.position, "fish")
+		_spawn_pickup(mob.position, "fish")
 
 
 func _spawn_blood(pos: Vector2, color: Color, count: int) -> void:

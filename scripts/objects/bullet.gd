@@ -2,11 +2,11 @@ extends Node2D
 
 ## Пуля: летит, попадает в зомби, исчезает.
 
-const DAMAGE := 34.0
 const W := 960.0
 const H := 640.0
 
 var velocity := Vector2.ZERO
+var damage := 34.0
 var lifetime := 1.0
 
 
@@ -19,7 +19,7 @@ func _physics_process(delta: float) -> void:
 			return
 		for z in get_tree().get_nodes_in_group("zombies"):
 			if position.distance_to(z.position) < z.radius + 3.0:
-				z.take_damage(DAMAGE)
+				z.take_damage(damage)
 				Game.request_blood(position, Color("6a8a34"), 5)
 				Sfx.play("hit")
 				queue_free()

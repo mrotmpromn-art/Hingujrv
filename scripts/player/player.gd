@@ -1,6 +1,7 @@
 extends Node2D
 
-## Игрок: движение, стрельба, инвентарь, отравление.
+## Игрок: движение, прицел через узел Gun, стрельба, инвентарь,
+## отравление едой и прокачка уровней (Game.add_xp -> apply_level_up).
 
 signal died(cause: String)
 signal shot_fired
@@ -20,6 +21,7 @@ var radius := 13.0
 var max_hp := 100.0
 var hp := 100.0
 var speed := 156.0
+var damage_bonus := 0.0
 var has_rifle := false
 var mag := 0
 var mag_size := 8
@@ -35,6 +37,20 @@ var inv_fish := 0
 var poison_time := 0.0
 var poison_cause := ""
 var poison_puff_cd := 0.0
+
+var visual: Node2D = null
+var gun: Node2D = null
+var leg_l: Polygon2D = null
+var leg_r: Polygon2D = null
+
+
+func _ready() -> void:
+	visual = get_node_or_null("Visual")
+	gun = get_node_or_null("Visual/Gun")
+	leg_l = get_node_or_null("Visual/LegL")
+	leg_r = get_node_or_null("Visual/LegR")
+	if gun != null:
+		gun.visible = false
 
 
 func _physics_process(delta: float) -> void:
@@ -85,6 +101,26 @@ func _tick(delta: float) -> void:
 			Game.request_blood(position + Vector2(randf_range(-8.0, 8.0), -14.0), Color("7dff6a"), 1)
 		if hp <= 0.0:
 			_die(poison_cause)
+	_animate()
+
+
+func _animate() -> void:
+	if visual == null:
+		return
+	visual.position.y = sin(walk_t) * 1.5
+	if leg_l != null:
+		leg_l.rotation = sin(walk_t) * 0.35
+	if leg_r != null:
+		leg_r.rotation = -sin(walk_t) * 0.35
+	visual.scale.x = -1.0 if cos(aim) < 0.0 else 1.0
+	if gun != null:
+		gun.rotation = aim if visual.scale.x > 0.0 else PI - aim
+	if poison_time > 0.0:
+		visual.modulate = Color(0.72, 1.15, 0.62)
+	elif invuln > 0.0 and tick_frame % 8 < 4:
+		visual.modulate = Color(1.7, 1.2, 1.2)
+	else:
+		visual.modulate = Color.WHITE
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -105,8 +141,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _shoot() -> void:
 	var a := aim + randf_range(-0.03, 0.03)
 	var b := BulletScene.instantiate()
-	b.position = position + Vector2(cos(a), sin(a)) * 18.0
+	b.position = position + Vector2(cos(a), sin(a)) * 20.0
 	b.velocity = Vector2(cos(a), sin(a)) * 840.0
+	b.damage = 34.0 + damage_bonus
 	get_parent().add_child(b)
 	shot_fired.emit()
 	Sfx.play("shot")
@@ -146,7 +183,7 @@ func eat(kind: String) -> void:
 func _start_poison(cause: String) -> void:
 	poison_time = POISON_TIME
 	poison_cause = cause
-	Game.push_msg("Ты чувствуешь, как яд растекается по телу…", Color("9adf8a"))
+	Game.push_msg("Ты чувствуешь, как яд расстекается по телу…", Color("9adf8a"))
 	Sfx.play("hurt")
 
 
@@ -170,6 +207,8 @@ func give_rifle() -> void:
 	has_rifle = true
 	mag = mag_size
 	reserve = 40
+	if gun != null:
+		gun.visible = true
 	Sfx.play("pick")
 	rifle_taken.emit()
 
@@ -185,18 +224,25 @@ func take_damage(dmg: float, cause: String) -> void:
 		_die(cause)
 
 
+func apply_level_up() -> void:
+	match (Game.player_level - 1) % 3:
+		0:
+			max_hp += 15.0
+			hp = minf(hp + 15.0, max_hp)
+			Game.push_msg("УРОВЕНЬ %d: +15 макс. HP" % Game.player_level, Color("ffe9a0"))
+		1:
+			speed *= 1.12
+			Game.push_msg("УРОВЕНЬ %d: +12% к скорости" % Game.player_level, Color("ffe9a0"))
+		2:
+			damage_bonus += 6.0
+			Game.push_msg("УРОВЕНЬ %d: +6 к урону ружья" % Game.player_level, Color("ffe9a0"))
+	Sfx.play("levelup")
+
+
 func _die(cause: String) -> void:
 	hp = 0.0
 	died.emit(cause)
 
 
 func _draw() -> void:
-	var bob := sin(walk_t)
-	var base := Vector2(0.0, bob)
-	var skin := Color("ffd0d0") if (invuln > 0.0 and tick_frame % 8 < 4) else Color("caa27a")
-	draw_circle(base, radius, skin)
-	draw_arc(base, radius, 0.0, TAU, 32, Color("3d2a14"), 2.0)
-	draw_circle(base + Vector2(0.0, -4.0), 5.0, Color("3d2a14"))
-	if has_rifle:
-		var dirv := Vector2(cos(aim), sin(aim))
-		draw_line(base + dirv * 8.0, base + dirv * 22.0, Color("2c2010"), 4.0)
+	draw_circle(Vector2(0.0, 15.0), 9.0, Color(0.0, 0.0, 0.0, 0.18))
