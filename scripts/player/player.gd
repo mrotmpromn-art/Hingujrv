@@ -17,6 +17,7 @@ const RELOAD_TIME := 15.0
 const POISON_TIME := 3.2
 const POISON_DPS := 33.0
 
+var player_index := 0
 var radius := 13.0
 var max_hp := 100.0
 var hp := 100.0
@@ -66,7 +67,7 @@ func _ready() -> void:
 
 
 func apply_skin() -> void:
-	var s: Dictionary = Game.skin()
+	var s: Dictionary = Game.SKINS[wrapi(Game.skin_index + player_index, 0, Game.SKINS.size())]
 	var body_s := get_node_or_null("Visual/Body") as Sprite2D
 	var head_s := get_node_or_null("Visual/Head") as Sprite2D
 	if body_s != null:
@@ -80,7 +81,10 @@ func apply_skin() -> void:
 
 
 func setup_weapons() -> void:
-	weapons_unlocked = clampi(Game.cleared + 1, 1, Game.WEAPONS.size())
+	if Game.game_mode == 2:
+		weapons_unlocked = Game.WEAPONS.size()
+	else:
+		weapons_unlocked = clampi(Game.cleared + 1, 1, Game.WEAPONS.size())
 	weapon_index = mini(weapon_index, weapons_unlocked - 1)
 	mags.clear()
 	reload_left.clear()
@@ -130,19 +134,34 @@ func _physics_process(delta: float) -> void:
 func _tick(delta: float) -> void:
 	tick_frame += 1
 	var dir := Vector2.ZERO
-	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
-		dir.y -= 1.0
-	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
-		dir.y += 1.0
-	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
-		dir.x -= 1.0
-	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
-		dir.x += 1.0
+	if player_index == 0:
+		if Input.is_physical_key_pressed(KEY_W):
+			dir.y -= 1.0
+		if Input.is_physical_key_pressed(KEY_S):
+			dir.y += 1.0
+		if Input.is_physical_key_pressed(KEY_A):
+			dir.x -= 1.0
+		if Input.is_physical_key_pressed(KEY_D):
+			dir.x += 1.0
+	else:
+		if Input.is_physical_key_pressed(KEY_UP):
+			dir.y -= 1.0
+		if Input.is_physical_key_pressed(KEY_DOWN):
+			dir.y += 1.0
+		if Input.is_physical_key_pressed(KEY_LEFT):
+			dir.x -= 1.0
+		if Input.is_physical_key_pressed(KEY_RIGHT):
+			dir.x += 1.0
 	if dir != Vector2.ZERO:
 		position += dir.normalized() * speed * delta
 		position = position.clamp(Vector2(10.0, 10.0), Vector2(W - 10.0, H - 10.0))
 		walk_t += 0.3
-	aim = (get_global_mouse_position() - position).angle()
+	if player_index == 0:
+		aim = (get_global_mouse_position() - position).angle()
+	elif dir != Vector2.ZERO:
+		aim = dir.angle()
+	else:
+		aim = _p2_aim()
 	invuln = maxf(0.0, invuln - delta)
 	fire_cd = maxf(0.0, fire_cd - delta)
 	super_cd = maxf(0.0, super_cd - delta)
@@ -162,8 +181,13 @@ func _tick(delta: float) -> void:
 					Sfx.play("reload")
 	reloading = cur_reload()
 	reload_total = RELOAD_TIME
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and has_rifle and fire_cd <= 0.0 and reloading <= 0.0:
-		if not HOTBAR.has_point(get_global_mouse_position()):
+	var firing := false
+	if player_index == 0:
+		firing = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	else:
+		firing = Input.is_physical_key_pressed(KEY_SLASH)
+	if firing and has_rifle and fire_cd <= 0.0 and reloading <= 0.0:
+		if player_index == 1 or not HOTBAR.has_point(get_global_mouse_position()):
 			if cur_mag() > 0:
 				mags[weapon_index] = cur_mag() - 1
 				fire_cd = float(weapon().interval)
@@ -205,6 +229,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Game.state != Game.State.PLAY:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if player_index == 1:
+			match event.physical_keycode:
+				KEY_PERIOD:
+					_reload()
+				KEY_COMMA:
+					interact()
+				KEY_M, KEY_RIGHT_SHIFT:
+					use_super()
+				_:
+					pass
+			return
 		match event.physical_keycode:
 			KEY_R:
 				_reload()
@@ -242,6 +277,7 @@ func _shoot() -> void:
 		b.splash = float(w.splash)
 		b.splash_radius = float(w.radius)
 		b.pierce = int(w.pierce)
+		b.shooter = self
 		get_parent().add_child(b)
 	shot_fired.emit()
 	Sfx.play("shot")
@@ -334,6 +370,22 @@ func apply_boots() -> void:
 		leg_r.color = Color("4a2f14")
 	Game.push_msg("Ботинки: +12%% к скорости (всего +%d%%)" % (boots_count * 12), Color("ffe9a0"))
 	Sfx.play("pick")
+
+
+func _p2_aim() -> float:
+	var target = null
+	var best := 420.0
+	var group := "player" if Game.game_mode == 2 else "zombies"
+	for n in get_tree().get_nodes_in_group(group):
+		if n == self or n.hp <= 0.0:
+			continue
+		var d = position.distance_to(n.position)
+		if d < best:
+			best = d
+			target = n
+	if target == null:
+		return aim
+	return (target.position - position).angle()
 
 
 func _start_poison(cause: String) -> void:
@@ -478,6 +530,10 @@ func _build_gun() -> void:
 
 func _draw() -> void:
 	draw_circle(Vector2(0.0, 15.0), 9.0, Color(0.0, 0.0, 0.0, 0.18))
+	if Game.game_mode != 0:
+		draw_string(ThemeDB.fallback_font, Vector2(-30.0, -50.0), "ИГРОК %d" % (player_index + 1), HORIZONTAL_ALIGNMENT_CENTER, 60.0, 10, Color("ffe9a0") if player_index == 0 else Color("8ac0ff"))
+		draw_rect(Rect2(-16.0, -46.0, 32.0, 4.0), Color(0.0, 0.0, 0.0, 0.55))
+		draw_rect(Rect2(-16.0, -46.0, 32.0 * clampf(hp / max_hp, 0.0, 1.0), 4.0), Color("ff5040") if hp <= 30.0 else Color("6adf4a"))
 	draw_string(ThemeDB.fallback_font, Vector2(-20.0, -28.0), "УР. %d" % Game.player_level, HORIZONTAL_ALIGNMENT_CENTER, 40.0, 10, Color(1.0, 1.0, 1.0, 0.8))
 	if boots_count > 0:
 		draw_rect(Rect2(-8.0, 20.0, 7.0, 5.0), Color("5c3d1c"))

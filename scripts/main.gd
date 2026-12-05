@@ -31,6 +31,7 @@ var wave_break := 0.0
 var boss_spawned := false
 var spike_timer := 5.0
 var vanguard_spawned := false
+var arena_timer := 0.0
 
 var rng := RandomNumberGenerator.new()
 
@@ -85,6 +86,8 @@ func _physics_process(delta: float) -> void:
 func _on_state_changed(new_state: int) -> void:
 	if new_state == Game.State.STORY:
 		_start_life()
+	elif new_state == Game.State.PLAY and not is_instance_valid(Game.player):
+		_start_arena()
 
 
 func _on_level_up(_lvl: int) -> void:
@@ -117,11 +120,20 @@ func _start_life() -> void:
 
 	var player = PlayerScene.instantiate()
 	player.position = Vector2(W / 2.0, H / 2.0)
+	player.player_index = 0
 	add_child(player)
 	Game.player = player
-	player.died.connect(_on_player_died)
+	player.died.connect(_on_player_died.bind(0))
 	player.shot_fired.connect(_on_player_shot)
 	player.hurt.connect(_on_player_hurt)
+	if Game.game_mode == 1:
+		var p2 = PlayerScene.instantiate()
+		p2.position = Vector2(W / 2.0 - 60.0, H / 2.0 + 30.0)
+		p2.player_index = 1
+		add_child(p2)
+		p2.died.connect(_on_player_died.bind(1))
+		p2.shot_fired.connect(_on_player_shot)
+		p2.hurt.connect(_on_player_hurt)
 
 	if Game.life == 1:
 		_spawn_pickup(Vector2(W / 2.0 + 40.0, H / 2.0 + 10.0), "rifle")
@@ -155,6 +167,12 @@ func _tick_play(delta: float) -> void:
 			var ang := rng.randf_range(0.0, TAU)
 			sp.position = (base + Vector2(cos(ang), sin(ang)) * rng.randf_range(90.0, 320.0)).clamp(Vector2(60.0, 60.0), Vector2(W - 60.0, H - 60.0))
 			add_child(sp)
+	if Game.game_mode == 2:
+		arena_timer -= delta
+		if arena_timer <= 0.0:
+			arena_timer = 8.0
+			_spawn_pickup(Vector2(rng.randf_range(200.0, W - 200.0), rng.randf_range(160.0, H - 160.0)), "ammo")
+		return
 	if not wave_active:
 		return
 	if wave_break > 0.0:
@@ -230,6 +248,41 @@ func _spawn_mob(type: String) -> void:
 	wave_spawned += 1
 
 
+func _start_arena() -> void:
+	for child in get_children():
+		if child != hud:
+			child.queue_free()
+	particles.clear()
+	shake = 0.0
+	wave_active = false
+	wave_spawned = 0
+	wave_break = 0.0
+	boss_spawned = false
+	vanguard_spawned = false
+	Game.clear_messages()
+	Game.boss = null
+	_make_decorations()
+	var p1 = PlayerScene.instantiate()
+	p1.position = Vector2(120.0, H / 2.0)
+	p1.player_index = 0
+	add_child(p1)
+	p1.give_rifle()
+	p1.died.connect(_on_player_died.bind(0))
+	p1.shot_fired.connect(_on_player_shot)
+	p1.hurt.connect(_on_player_hurt)
+	var p2 = PlayerScene.instantiate()
+	p2.position = Vector2(W - 120.0, H / 2.0)
+	p2.player_index = 1
+	add_child(p2)
+	p2.give_rifle()
+	p2.died.connect(_on_player_died.bind(1))
+	p2.shot_fired.connect(_on_player_shot)
+	p2.hurt.connect(_on_player_hurt)
+	Game.player = p1
+	arena_timer = 6.0
+	Game.push_msg("АРЕНА: ПОБЕДИ СОПЕРНИКА!", Color("ff8080"))
+
+
 func _spawn_vanguard() -> void:
 	vanguard_spawned = true
 	var boss = RobeBossScene.instantiate()
@@ -275,7 +328,12 @@ func _spawn_pickup(pos: Vector2, kind: String) -> void:
 	add_child(p)
 
 
-func _on_player_died(cause: String) -> void:
+func _on_player_died(cause: String, idx: int = 0) -> void:
+	if Game.game_mode == 2:
+		Game.last_death_cause = cause
+		Game.arena_winner = 2 if idx == 1 else 1
+		Game.set_state(Game.State.GAMEOVER)
+		return
 	Game.player_died(cause)
 
 

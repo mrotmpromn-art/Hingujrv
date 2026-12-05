@@ -44,6 +44,17 @@ func _ready() -> void:
 		head_base_y = head.position.y
 
 
+func _nearest_player():
+	var best = null
+	var bd := 1000000000.0
+	for p in get_tree().get_nodes_in_group("player"):
+		var d = position.distance_to(p.position)
+		if d < bd:
+			bd = d
+			best = p
+	return best
+
+
 func wake_up() -> void:
 	dormant = false
 	modulate = Color.WHITE
@@ -68,7 +79,7 @@ func _die() -> void:
 func _physics_process(delta: float) -> void:
 	wob += 9.0 * delta
 	hit_t = maxf(0.0, hit_t - delta)
-	var player = get_tree().get_first_node_in_group("player")
+	var player = _nearest_player()
 	if player == null or Game.state != Game.State.PLAY or dormant:
 		_animate()
 		queue_redraw()
@@ -139,7 +150,7 @@ func _draw() -> void:
 		draw_rect(Rect2(-w * 0.5, -radius - 16.0, w * frac, 4.0), Color("c02020") if frac < 0.35 else Color("8adf5a"))
 	if dormant:
 		draw_string(ThemeDB.fallback_font, Vector2(-20.0, -radius - 24.0), "z z z", HORIZONTAL_ALIGNMENT_CENTER, 40.0, 12, Color(1.0, 1.0, 1.0, 0.6))
-		var player = get_tree().get_first_node_in_group("player")
+		var player = _nearest_player()
 		if player != null and position.distance_to(player.position) < 60.0:
 			var size := ThemeDB.fallback_font.get_string_size("E — забрать ружьё", HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
 			draw_rect(Rect2(-size.x / 2.0 - 6.0, -radius - 48.0, size.x + 12.0, 18.0), Color(0.08, 0.055, 0.024, 0.8))

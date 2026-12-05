@@ -30,8 +30,14 @@ func _physics_process(delta: float) -> void:
 				Sfx.play("spit")
 		1:
 			if hit_cd <= 0.0:
-				var pl = get_tree().get_first_node_in_group("player")
-				if pl != null and is_instance_valid(pl) and pl.position.distance_to(position) < RADIUS + float(pl.radius):
+				var pl = null
+				var pd := 1000000000.0
+				for p in get_tree().get_nodes_in_group("player"):
+					var d = position.distance_to(p.position)
+					if d < pd:
+						pd = d
+						pl = p
+				if pl != null and is_instance_valid(pl) and pd < RADIUS + float(pl.radius):
 					pl.take_damage(DAMAGE, "шипы из-под земли")
 					hit_cd = HIT_COOLDOWN
 			if phase_t >= OUT_TIME:

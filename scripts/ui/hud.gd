@@ -68,11 +68,12 @@ func _draw() -> void:
 func _draw_menu() -> void:
 	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.04, 0.03, 0.015, 0.72))
 	_center("ПУСТОШЬ ПОМНИТ", 130.0, 48, Color("c8a03a"))
-	_center("10 уровней · 12 жизней · зомбарь Лукашенко ждёт в конце", 172.0, 15, Color("8a6f3c"))
+	_center("10 уровней · 3 жизни · зомбарь Лукашенко ждёт в конце", 172.0, 15, Color("8a6f3c"))
 	var rows := [
 		"Уровень старта: %d" % Game.start_level,
 		"Скин: %s" % Game.SKINS[Game.skin_index].name,
 		"Сложность: %s" % ("ХАРДКОР" if Game.hardcore else "Норма"),
+		"Режим: %s" % Game.MODES[Game.game_mode],
 	]
 	for i in rows.size():
 		var sel: bool = i == Game.menu_row
@@ -81,12 +82,13 @@ func _draw_menu() -> void:
 		if sel:
 			text = "· " + text + " ·"
 		_center(text, 225.0 + i * 34.0, 18, col)
-	_center("W/S — строка   A/D — изменить   ENTER — старт", 345.0, 13, Color("8a6f3c"))
+	_center("W/S — строка   A/D — изменить   ENTER — старт", 358.0, 13, Color("8a6f3c"))
 	var lines := [
 		"WASD — движение · мышь — прицел · ЛКМ — огонь",
 		"R — перезарядка · E — подобрать · 1 — консервы · 2 — рыба · 3 — аптечка",
 "ПРОБЕЛ — супер-сила: −20 HP, мощнее с уровнем, не бьёт боссов",
 		"Ходячие, бегуны, здоровяки, плевуны. На 10-м уровне — картошка.",
+		"Игрок 2 (кооп/арена): стрелки · / — огонь · . — перезарядка · , — подобрать · M — супер",
 	]
 	for i in lines.size():
 		_center(lines[i], 400.0 + i * 26.0, 14, Color("c7b48a"))
@@ -247,6 +249,12 @@ func _draw_death() -> void:
 
 func _draw_gameover() -> void:
 	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.09, 0.02, 0.02, 0.85))
+	if Game.game_mode == 2:
+		_center("ПОБЕДИЛ ИГРОК %d" % Game.arena_winner, 240.0, 48, Color("ffe9a0"))
+		_center("Причина: " + Game.last_death_cause, 310.0, 16, Color("e8b0a0"))
+		if _blink():
+			_center("[ ENTER — в меню ]", 470.0, 18, Color("e8d5a8"))
+		return
 	_center("ВСЕ ЖИЗНИ ИСЧЕРПАНЫ", 230.0, 44, Color("ff5a4a"))
 	_center("Пустошь забрала все тела. Но вирус не умирает — он просто ждёт.", 295.0, 16, Color("c7b48a"))
 	_center("Последняя причина: " + Game.last_death_cause, 335.0, 14, Color("e8b0a0"))

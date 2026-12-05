@@ -12,6 +12,7 @@ var splash_radius := 0.0
 var pierce := 1
 var lifetime := 1.6
 var hit_ids := {}
+var shooter = null
 
 
 func _physics_process(delta: float) -> void:
@@ -27,6 +28,15 @@ func _physics_process(delta: float) -> void:
 			if position.distance_to(z.position) < z.radius + 3.0:
 				_hit(z)
 				if pierce <= 0:
+					queue_free()
+					return
+		if Game.game_mode == 2 and shooter != null:
+			for p in get_tree().get_nodes_in_group("player"):
+				if p == shooter or p.hp <= 0.0:
+					continue
+				if position.distance_to(p.position) < p.radius + 4.0:
+					p.take_damage(damage, "выстрел соперника")
+					Game.request_blood(position, Color("ff6050"), 6)
 					queue_free()
 					return
 	queue_redraw()

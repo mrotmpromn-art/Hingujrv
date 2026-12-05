@@ -56,6 +56,10 @@ var start_level := 1
 var skin_index := 0
 var hardcore := false
 var menu_row := 0
+var game_mode := 0
+var arena_winner := 0
+
+const MODES := ["Одиночный", "Кооператив", "Арена"]
 
 var story_lines: Array[String] = []
 var story_chars := 0.0
@@ -81,7 +85,7 @@ func skin() -> Dictionary:
 
 
 func menu_move(delta: int) -> void:
-	menu_row = clampi(menu_row + delta, 0, 2)
+	menu_row = clampi(menu_row + delta, 0, 3)
 
 
 func menu_adjust(delta: int) -> void:
@@ -92,6 +96,8 @@ func menu_adjust(delta: int) -> void:
 			skin_index = wrapi(skin_index + delta, 0, SKINS.size())
 		2:
 			hardcore = not hardcore
+		3:
+			game_mode = wrapi(game_mode + delta, 0, MODES.size())
 
 
 func push_msg(text: String, color: Color = Color("f2e4c0")) -> void:
@@ -193,6 +199,16 @@ func start_new_game() -> void:
 	weaken = 1.0
 	player_level = 1
 	player_xp = 0
+	arena_winner = 0
+	if game_mode == 2:
+		cleared = 0
+		lives_left = 2
+		player = null
+		boss = null
+		life = 1
+		wave_index = 1
+		set_state(State.PLAY)
+		return
 	cleared = start_level - 1
 	lives_left = clampi(MAX_LIVES - start_level + 1, 1, MAX_LIVES)
 	_begin_life(start_level)
