@@ -1,15 +1,25 @@
 extends Node
 
-## Автозагрузка «Game»: состояние игры, сюжет, волны, прокачка, переходы экранов.
+## Автозагрузка «Game»: состояние игры, сюжет, волны, прокачка,
+## лимит жизней, настройки меню (уровень старта, скин, сложность).
 
 signal state_changed(new_state: int)
 signal blood_requested(pos: Vector2, color: Color, count: int)
 signal leveled_up(new_level: int)
 
-enum State { MENU, STORY, PLAY, DEATH, INTERLUDE, ENDING }
+enum State { MENU, STORY, PLAY, DEATH, INTERLUDE, ENDING, GAMEOVER }
 
-const BOSS_LIFE := 5
+const BOSS_LIFE := 10
 const WAVES_PER_LIFE := 3
+const MAX_LIVES := 12
+
+const SKINS := [
+	{"name": "Сталкер", "body": Color(1, 1, 1), "head": Color(1, 1, 1), "legs": Color(0.3, 0.25, 0.18)},
+	{"name": "Солдат", "body": Color(0.65, 0.85, 0.6), "head": Color(0.82, 0.88, 0.72), "legs": Color(0.25, 0.3, 0.2)},
+	{"name": "Берсерк", "body": Color(1.1, 0.5, 0.45), "head": Color(1, 0.78, 0.72), "legs": Color(0.35, 0.15, 0.12)},
+	{"name": "Тень", "body": Color(0.42, 0.44, 0.58), "head": Color(0.52, 0.54, 0.68), "legs": Color(0.15, 0.15, 0.2)},
+	{"name": "Картошка", "body": Color(0.85, 0.68, 0.38), "head": Color(0.92, 0.8, 0.52), "legs": Color(0.4, 0.32, 0.18)},
+]
 
 var state: int = State.MENU
 var life := 1
@@ -19,9 +29,15 @@ var total_kills := 0
 var weaken := 1.0
 var player_level := 1
 var player_xp := 0
+var lives_left := MAX_LIVES
 var last_death_cause := "неизвестная причина"
 var player: Node2D = null
 var boss: Node2D = null
+
+var start_level := 1
+var skin_index := 0
+var hardcore := false
+var menu_row := 0
 
 var story_lines: Array[String] = []
 var story_chars := 0.0
@@ -40,6 +56,24 @@ func set_state(new_state: int) -> void:
 
 func request_blood(pos: Vector2, color: Color, count: int) -> void:
 	blood_requested.emit(pos, color, count)
+
+
+func skin() -> Dictionary:
+	return SKINS[skin_index]
+
+
+func menu_move(delta: int) -> void:
+	menu_row = clampi(menu_row + delta, 0, 2)
+
+
+func menu_adjust(delta: int) -> void:
+	match menu_row:
+		0:
+			start_level = clampi(start_level + delta, 1, MAX_LIVES)
+		1:
+			skin_index = wrapi(skin_index + delta, 0, SKINS.size())
+		2:
+			hardcore = not hardcore
 
 
 func push_msg(text: String, color: Color = Color("f2e4c0")) -> void:
@@ -88,8 +122,15 @@ func confirm() -> void:
 				story_done = true
 			else:
 				set_state(State.PLAY)
-		State.DEATH, State.INTERLUDE:
+		State.DEATH:
 			go_next_life()
+		State.INTERLUDE:
+			if life >= MAX_LIVES:
+				set_state(State.GAMEOVER)
+			else:
+				go_next_life()
+		State.GAMEOVER:
+			set_state(State.MENU)
 		State.ENDING:
 			advance_ending()
 		_:
@@ -133,7 +174,8 @@ func start_new_game() -> void:
 	weaken = 1.0
 	player_level = 1
 	player_xp = 0
-	_begin_life(1)
+	lives_left = MAX_LIVES - start_level + 1
+	_begin_life(start_level)
 
 
 func go_next_life() -> void:
@@ -157,8 +199,12 @@ func _begin_life(n: int) -> void:
 func player_died(cause: String) -> void:
 	deaths += 1
 	weaken *= 0.85
+	lives_left -= 1
 	last_death_cause = cause
-	set_state(State.DEATH)
+	if lives_left <= 0:
+		set_state(State.GAMEOVER)
+	else:
+		set_state(State.DEATH)
 
 
 func on_mob_killed(xp_value: int) -> void:
@@ -183,9 +229,9 @@ func base_story() -> Array[String]:
 	return [
 		"Ты просыпаешься в пустоши.",
 		"Голова пуста. Кто ты? Откуда ты?",
-		"Память — как песок, высыпающийся сквозь пальцы.",
 		"Вокруг, ковыляя на гниющих ногах, бредут ОНИ.",
-		"Рядом с тобой лежит ружьё. Судьба не оставляет выбора.",
+		"Рядом лежит ружьё. У тебя %d жизней — не трать их зря." % MAX_LIVES,
+		"Дойди до уровня %d и убей того, кто правит тут." % BOSS_LIFE,
 	]
 
 
@@ -201,17 +247,17 @@ func next_story(n: int) -> Array[String]:
 
 func boss_story() -> Array[String]:
 	return [
-		"Из пепла поднимается ОН. Главный зомбарь.",
-		"Гора гниющего мяса, в которой ещё теплится злоба.",
-		"Все, кто умирал в этих пустошах, смотрят твоими глазами.",
-		"Сегодня всё закончится. Одним из двух.",
+		"Уровень %d. Земля гудит, как трактор на рассвете." % BOSS_LIFE,
+		"Вокруг толпятся зомби-картошки — его любимое войско.",
+		"А из бурьяна поднимается ОН. Зомбарь Лукашенко.",
+		"Усы. Взгляд. И поле мёртвой картошки до горизонта.",
 		"СТРЕЛЯЙ.",
 	]
 
 
 func ending_lines() -> Array[String]:
 	return [
-		"Главный зомбарь падает. Пустошь замолкает впервые за всё время.",
+		"Лукашенко падает. Пустошь замолкает впервые за всё время.",
 		"И тогда — вспышка. Память возвращается. Вся. До самого конца.",
 		"Ты не человек. Ты никогда им не был.",
 		"Ты — вирус. Мутировавший штамм, обретший сознание.",

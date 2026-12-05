@@ -24,8 +24,8 @@ func _collect(player: Node2D) -> void:
 			player.reserve += 10
 			Game.push_msg("+10 патронов", Color("ffe9a0"))
 		"medkit":
-			player.hp = minf(player.hp + 30.0, player.max_hp)
-			Game.push_msg("+30 HP", Color("c0ffd0"))
+			player.inv_medkit += 1
+			Game.push_msg("Подобрана аптечка (3 — использовать)", Color("c0ffd0"))
 		"canned":
 			player.inv_canned += 1
 			Game.push_msg("Подобраны консервы (1 — съесть)")
@@ -47,7 +47,7 @@ func _draw() -> void:
 		"ammo":
 			_box(Color("c8a03a"), "II")
 		"medkit":
-			_box(Color("e0e0e0"), "+")
+			_box(Color("e0e0e0"), "M")
 		"canned":
 			_box(Color("9aa4ae"), "K")
 		"fish":

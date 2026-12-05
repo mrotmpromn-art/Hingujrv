@@ -15,6 +15,7 @@ var dmg := 12.0
 var xp_value := 1
 var dormant := false
 var is_boss := false
+var display_name := "ГЛАВНЫЙ ЗОМБАРЬ"
 var ranged := false
 var preferred_range := 230.0
 var hit_t := 0.0

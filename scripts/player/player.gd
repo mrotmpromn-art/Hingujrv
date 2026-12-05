@@ -34,6 +34,7 @@ var aim := 0.0
 var tick_frame := 0
 var inv_canned := 0
 var inv_fish := 0
+var inv_medkit := 0
 var poison_time := 0.0
 var poison_cause := ""
 var poison_puff_cd := 0.0
@@ -52,6 +53,21 @@ func _ready() -> void:
 	leg_r = get_node_or_null("Visual/LegR") as Polygon2D
 	if gun != null:
 		gun.visible = false
+	apply_skin()
+
+
+func apply_skin() -> void:
+	var s: Dictionary = Game.skin()
+	var body_s := get_node_or_null("Visual/Body") as Sprite2D
+	var head_s := get_node_or_null("Visual/Head") as Sprite2D
+	if body_s != null:
+		body_s.modulate = s.body
+	if head_s != null:
+		head_s.modulate = s.head
+	if leg_l != null:
+		leg_l.color = s.legs
+	if leg_r != null:
+		leg_r.color = s.legs
 
 
 func _physics_process(delta: float) -> void:
@@ -135,6 +151,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				eat("canned")
 			KEY_2:
 				eat("fish")
+			KEY_3:
+				use_medkit()
 			KEY_E:
 				interact()
 
@@ -179,6 +197,18 @@ func eat(kind: String) -> void:
 		hp = minf(hp + 40.0, max_hp)
 		Game.push_msg("+40 HP. Рыба, на удивление, свежая.", Color("c0ffd0"))
 		Sfx.play("pick")
+
+
+func use_medkit() -> void:
+	if inv_medkit <= 0:
+		return
+	if hp >= max_hp:
+		Game.push_msg("Аптечка не нужна: здоровье полное.")
+		return
+	inv_medkit -= 1
+	hp = minf(hp + 50.0, max_hp)
+	Game.push_msg("+50 HP. Аптечка выручила.", Color("c0ffd0"))
+	Sfx.play("heal")
 
 
 func _start_poison(cause: String) -> void:

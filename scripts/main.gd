@@ -6,6 +6,7 @@ extends Node2D
 const PlayerScene := preload("res://scenes/player/player.tscn")
 const PickupScene := preload("res://scenes/objects/pickup.tscn")
 const BossScene := preload("res://scenes/mobs/boss.tscn")
+const PotatoScene := preload("res://scenes/mobs/potato.tscn")
 const MobScenes := {
 	"zombie": preload("res://scenes/mobs/zombie.tscn"),
 	"runner": preload("res://scenes/mobs/runner.tscn"),
@@ -41,6 +42,22 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if Game.state == Game.State.MENU:
+			match event.physical_keycode:
+				KEY_W, KEY_UP:
+					Game.menu_move(-1)
+					return
+				KEY_S, KEY_DOWN:
+					Game.menu_move(1)
+					return
+				KEY_A, KEY_LEFT:
+					Game.menu_adjust(-1)
+					return
+				KEY_D, KEY_RIGHT:
+					Game.menu_adjust(1)
+					return
+				_:
+					pass
 		if event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_SPACE:
 			Game.confirm()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -83,9 +100,9 @@ func _start_life() -> void:
 	wave_break = 0.0
 	boss_spawned = false
 	if Game.life == Game.BOSS_LIFE:
-		wave_quota = 6
+		wave_quota = 8
 	else:
-		wave_quota = 3 + Game.life * 2 + Game.wave_index
+		wave_quota = 4 + Game.life + Game.wave_index
 	Game.clear_messages()
 	Game.push_msg("Волна 1/%d" % Game.WAVES_PER_LIFE, Color("ffe9a0"))
 	Game.boss = null
@@ -128,13 +145,15 @@ func _tick_play(delta: float) -> void:
 			Game.wave_index += 1
 			wave_spawned = 0
 			spawn_timer = 0.4
-			wave_quota = 3 + Game.life * 2 + Game.wave_index
+			wave_quota = 4 + Game.life + Game.wave_index
 			Game.push_msg("Волна %d/%d" % [Game.wave_index, Game.WAVES_PER_LIFE], Color("ffe9a0"))
 		return
 	if wave_spawned < wave_quota:
 		spawn_timer -= delta
 		if spawn_timer <= 0.0:
-			spawn_timer = maxi(30, 90 - Game.life * 8) / 60.0
+			spawn_timer = maxi(22, 80 - Game.life * 6) / 60.0
+			if Game.hardcore:
+				spawn_timer *= 0.7
 			_spawn_mob(_pick_mob_type())
 	elif get_tree().get_nodes_in_group("zombies").is_empty():
 		if Game.life == Game.BOSS_LIFE:
@@ -149,11 +168,11 @@ func _tick_play(delta: float) -> void:
 
 func _pick_mob_type() -> String:
 	var roll := rng.randf()
-	if Game.life >= 3 and roll < 0.15:
+	if Game.life >= 4 and roll < 0.18:
 		return "tank"
-	if Game.life >= 3 and roll < 0.30:
+	if Game.life >= 4 and roll < 0.36:
 		return "spitter"
-	if Game.life >= 2 and roll < 0.55:
+	if Game.life >= 2 and roll < 0.58:
 		return "runner"
 	return "zombie"
 
@@ -176,12 +195,16 @@ func _edge_spawn_point() -> Vector2:
 
 
 func _spawn_mob(type: String) -> void:
-	var z = MobScenes[type].instantiate()
+	var scene = PotatoScene if Game.life == Game.BOSS_LIFE else MobScenes[type]
+	var z = scene.instantiate()
 	z.position = _edge_spawn_point()
-	z.max_hp *= (1.0 + (Game.life - 1) * 0.18) * Game.weaken
+	var hard := 1.6 if Game.hardcore else 1.0
+	z.max_hp = z.max_hp * (1.0 + (Game.life - 1) * 0.35) * Game.weaken * hard
 	z.hp = z.max_hp
-	z.dmg = maxf(1.0, z.dmg * (1.0 + (Game.life - 1) * 0.12) * Game.weaken)
-	z.speed = (z.speed + (Game.life - 1) * 4.0) * (0.6 + 0.4 * Game.weaken)
+	z.dmg = maxf(1.0, z.dmg * (1.0 + (Game.life - 1) * 0.25) * Game.weaken * hard)
+	z.speed = (z.speed + (Game.life - 1) * 6.0) * (0.6 + 0.4 * Game.weaken)
+	if Game.hardcore:
+		z.speed *= 1.15
 	add_child(z)
 	z.mob_died.connect(_on_mob_died)
 	wave_spawned += 1
@@ -190,15 +213,16 @@ func _spawn_mob(type: String) -> void:
 func _spawn_boss() -> void:
 	var b = BossScene.instantiate()
 	b.position = _edge_spawn_point()
-	b.hp = 650.0 * Game.weaken
+	var hard := 1.6 if Game.hardcore else 1.0
+	b.hp = 900.0 * Game.weaken * hard
 	b.max_hp = b.hp
-	b.speed = 63.0
-	b.dmg = maxf(2.0, 26.0 * Game.weaken)
+	b.speed = 63.0 * (1.15 if Game.hardcore else 1.0)
+	b.dmg = maxf(2.0, 26.0 * Game.weaken * hard)
 	add_child(b)
 	b.mob_died.connect(_on_mob_died)
 	Game.boss = b
 	boss_spawned = true
-	Game.push_msg("ГЛАВНЫЙ ЗОМБАРЬ ИДЁТ ЗА ТОБОЙ", Color("ff8080"))
+	Game.push_msg("ЗОМБАРЬ ЛУКАШЕНКО ИДЁТ ЗА ТОБОЙ", Color("ff8080"))
 	Sfx.play("boss")
 
 
@@ -228,13 +252,14 @@ func _on_mob_died(mob: Node2D) -> void:
 		Game.boss_defeated()
 		return
 	var roll := rng.randf()
-	if roll < 0.30:
+	var r := 0.5 if Game.hardcore else 1.0
+	if roll < 0.30 * r:
 		_spawn_pickup(mob.position, "ammo")
-	elif roll < 0.44:
+	elif roll < 0.44 * r:
 		_spawn_pickup(mob.position, "medkit")
-	elif roll < 0.56:
+	elif roll < 0.56 * r:
 		_spawn_pickup(mob.position, "canned")
-	elif roll < 0.64:
+	elif roll < 0.64 * r:
 		_spawn_pickup(mob.position, "fish")
 
 
