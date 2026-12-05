@@ -61,6 +61,7 @@ var game_mode := 0
 var arena_winner := 0
 var net_role := 0
 var net_ip := "127.0.0.1"
+var net_error := ""
 var applied_level := 1
 
 const MODES := ["Одиночный", "Кооператив", "Арена", "Кооп по сети"]
