@@ -21,8 +21,8 @@ func _physics_process(delta: float) -> void:
 func _collect(player: Node2D) -> void:
 	match kind:
 		"ammo":
-			player.reserve += 25
-			Game.push_msg("+25 патронов (общий запас)", Color("ffe9a0"))
+			player.reserve += 40
+			Game.push_msg("+40 патронов (общий запас)", Color("ffe9a0"))
 		"medkit":
 			player.inv_medkit += 1
 			Game.push_msg("Подобрана аптечка (3 — использовать)", Color("c0ffd0"))
@@ -39,30 +39,49 @@ func _collect(player: Node2D) -> void:
 
 
 func _draw() -> void:
+	var bob := sin(Time.get_ticks_msec() / 1000.0 * 3.0) * 1.5
+	var y := bob
 	match kind:
 		"rifle":
-			draw_line(Vector2(-14.0, 4.0), Vector2(14.0, -4.0), Color("4a3620"), 5.0)
-			draw_line(Vector2(2.0, -2.0), Vector2(16.0, -6.0), Color("2c2c2c"), 3.0)
+			draw_line(Vector2(-20.0, 6.0 + y), Vector2(-10.0, -1.0 + y), Color("6a4a28"), 6.0)
+			draw_line(Vector2(-10.0, -1.0 + y), Vector2(18.0, -4.0 + y), Color("4a3620"), 5.0)
+			draw_line(Vector2(-2.0, -2.5 + y), Vector2(22.0, -5.5 + y), Color("383838"), 3.0)
+			draw_line(Vector2(22.0, -5.5 + y), Vector2(24.0, -5.0 + y), Color("2a2a2a"), 4.0)
+			draw_rect(Rect2(0.0, -0.5 + y, 8.0, 5.0), Color("30302e"))
+			draw_circle(Vector2(-4.0, -4.0 + y), 2.5, Color("c0a040"))
 			var player = get_tree().get_first_node_in_group("player")
 			if player != null and position.distance_to(player.position) < 60.0:
 				_label("E — взять ружьё", -26.0)
 		"ammo":
-			_box(Color("c8a03a"), "II")
+			draw_rect(Rect2(-10.0, -6.0 + y, 20.0, 13.0), Color("3e4a2e"))
+			draw_rect(Rect2(-10.0, -6.0 + y, 20.0, 13.0), Color("20260f"), false, 1.5)
+			draw_rect(Rect2(-10.0, -2.0 + y, 20.0, 4.0), Color("c8a03a"))
+			for k in 3:
+				draw_rect(Rect2(-6.0 + k * 5.0, -12.0 + y, 3.0, 7.0), Color("c8a03a"))
+				draw_polygon(PackedVector2Array([Vector2(-6.0 + k * 5.0, -12.0 + y), Vector2(-4.5 + k * 5.0, -15.0 + y), Vector2(-3.0 + k * 5.0, -12.0 + y)]), PackedColorArray([Color("e0c060"), Color("e0c060"), Color("e0c060")]))
 		"medkit":
-			_box(Color("e0e0e0"), "M")
+			draw_rect(Rect2(-11.0, -8.0 + y, 22.0, 16.0), Color("e8e8e8"))
+			draw_rect(Rect2(-11.0, -8.0 + y, 22.0, 16.0), Color("909090"), false, 1.5)
+			draw_rect(Rect2(-6.0, -8.0 + y, 12.0, 3.0), Color("c0c0c0"))
+			draw_rect(Rect2(-2.0, -5.0 + y, 4.0, 10.0), Color("cc3333"))
+			draw_rect(Rect2(-5.0, -2.0 + y, 10.0, 4.0), Color("cc3333"))
 		"canned":
-			_box(Color("9aa4ae"), "K")
+			draw_rect(Rect2(-7.0, -9.0 + y, 14.0, 18.0), Color("9aa4ae"))
+			draw_rect(Rect2(-7.0, -3.0 + y, 14.0, 7.0), Color("b8452e"))
+			draw_rect(Rect2(-7.0, -1.0 + y, 14.0, 3.0), Color("e8d8a0"))
+			draw_rect(Rect2(-7.5, -9.5 + y, 15.0, 2.0), Color("c8ccd2"))
+			draw_rect(Rect2(-7.5, 7.5 + y, 15.0, 2.0), Color("c8ccd2"))
 		"fish":
-			_box(Color("7aa7c0"), "F")
+			draw_polygon(PackedVector2Array([Vector2(-12.0, y), Vector2(-6.0, -5.0 + y), Vector2(8.0, -4.0 + y), Vector2(12.0, y), Vector2(8.0, 4.0 + y), Vector2(-6.0, 5.0 + y)]), PackedColorArray([Color("6fa3c8"), Color("8fb8d8"), Color("6fa3c8"), Color("6fa3c8"), Color("8fb8d8"), Color("6fa3c8")]))
+			draw_polygon(PackedVector2Array([Vector2(-12.0, y), Vector2(-18.0, -5.0 + y), Vector2(-17.0, y), Vector2(-18.0, 5.0 + y)]), PackedColorArray([Color("5a8ab0"), Color("5a8ab0"), Color("5a8ab0"), Color("5a8ab0")]))
+			draw_circle(Vector2(8.0, -1.0 + y), 1.5, Color("202020"))
 		"boots":
-			draw_rect(Rect2(-5.0, -8.0, 6.0, 12.0), Color("8a5a2a"))
-			draw_rect(Rect2(-5.0, 2.0, 12.0, 4.0), Color("6a4520"))
-
-
-func _box(c: Color, glyph: String) -> void:
-	draw_rect(Rect2(-8.0, -8.0, 16.0, 16.0), c)
-	draw_rect(Rect2(-8.0, -8.0, 16.0, 16.0), Color(0.0, 0.0, 0.0, 0.33), false, 1.0)
-	draw_string(ThemeDB.fallback_font, Vector2(-8.0, 4.0), glyph, HORIZONTAL_ALIGNMENT_CENTER, 16.0, 11, Color("20180c"))
+			draw_rect(Rect2(-11.0, -9.0 + y, 7.0, 12.0), Color("8a5a2a"))
+			draw_rect(Rect2(-12.0, 3.0 + y, 12.0, 5.0), Color("5c3d1c"))
+			draw_rect(Rect2(2.0, -9.0 + y, 7.0, 12.0), Color("8a5a2a"))
+			draw_rect(Rect2(1.0, 3.0 + y, 12.0, 5.0), Color("5c3d1c"))
+			draw_rect(Rect2(-11.0, -11.0 + y, 7.0, 3.0), Color("a0703a"))
+			draw_rect(Rect2(2.0, -11.0 + y, 7.0, 3.0), Color("a0703a"))
 
 
 func _label(text: String, y: float) -> void:

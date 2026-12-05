@@ -7,6 +7,7 @@ const PlayerScene := preload("res://scenes/player/player.tscn")
 const PickupScene := preload("res://scenes/objects/pickup.tscn")
 const BossScene := preload("res://scenes/mobs/boss.tscn")
 const PotatoScene := preload("res://scenes/mobs/potato.tscn")
+const SpikesScene := preload("res://scenes/objects/spikes.tscn")
 const MobScenes := {
 	"zombie": preload("res://scenes/mobs/zombie.tscn"),
 	"runner": preload("res://scenes/mobs/runner.tscn"),
@@ -26,6 +27,7 @@ var wave_spawned := 0
 var wave_quota := 0
 var wave_break := 0.0
 var boss_spawned := false
+var spike_timer := 5.0
 
 var rng := RandomNumberGenerator.new()
 
@@ -95,6 +97,7 @@ func _start_life() -> void:
 	particles.clear()
 	shake = 0.0
 	spawn_timer = 0.4
+	spike_timer = rng.randf_range(4.0, 7.0)
 	wave_active = true
 	wave_spawned = 0
 	wave_break = 0.0
@@ -137,6 +140,17 @@ func _tick_play(delta: float) -> void:
 		particles[i].t -= delta
 		if particles[i].t <= 0.0:
 			particles.remove_at(i)
+	if Game.life > 5:
+		spike_timer -= delta
+		if spike_timer <= 0.0:
+			spike_timer = rng.randf_range(3.5, 6.0)
+			var sp = SpikesScene.instantiate()
+			var base := Vector2.ZERO
+			if is_instance_valid(Game.player):
+				base = Game.player.position
+			var ang := rng.randf_range(0.0, TAU)
+			sp.position = (base + Vector2(cos(ang), sin(ang)) * rng.randf_range(90.0, 320.0)).clamp(Vector2(60.0, 60.0), Vector2(W - 60.0, H - 60.0))
+			add_child(sp)
 	if not wave_active:
 		return
 	if wave_break > 0.0:
@@ -238,7 +252,8 @@ func _on_player_died(cause: String) -> void:
 
 
 func _on_player_shot() -> void:
-	shake = 4.0
+	var pl = Game.player
+	shake = 8.0 if is_instance_valid(pl) and pl.has_rifle and float(pl.weapon().splash) > 0.0 else 4.0
 
 
 func _on_player_hurt() -> void:
@@ -253,7 +268,7 @@ func _on_mob_died(mob: Node2D) -> void:
 		return
 	var roll := rng.randf()
 	var r := 0.5 if Game.hardcore else 1.0
-	if roll < 0.34 * r:
+	if roll < 0.38 * r:
 		_spawn_pickup(mob.position, "ammo")
 	elif roll < 0.48 * r:
 		_spawn_pickup(mob.position, "medkit")
@@ -309,6 +324,10 @@ func _draw() -> void:
 		draw_rect(Rect2(p.pos.x - 2.0, p.pos.y - 2.0, 4.0, 4.0), c)
 	var m := get_global_mouse_position()
 	draw_arc(m, 9.0, 0.0, TAU, 24, Color(0.12, 0.08, 0.03, 0.8), 1.5)
+	var pl = Game.player
+	if is_instance_valid(pl) and pl.reloading > 0.0 and pl.reload_total > 0.0:
+		var prog := 1.0 - clampf(pl.reloading / pl.reload_total, 0.0, 1.0)
+		draw_arc(m, 15.0, -PI / 2.0, -PI / 2.0 + TAU * prog, 24, Color("ffe9a0"), 3.0)
 	for seg in [Vector2(-13.0, 0.0), Vector2(-5.0, 0.0), Vector2(5.0, 0.0), Vector2(13.0, 0.0), Vector2(0.0, -13.0), Vector2(0.0, -5.0), Vector2(0.0, 5.0), Vector2(0.0, 13.0)]:
 		draw_line(m + seg * 0.6, m + seg, Color(0.12, 0.08, 0.03, 0.8), 1.5)
 	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.12, 0.07, 0.02, 0.25))

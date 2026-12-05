@@ -28,6 +28,7 @@ var mags: Array = []
 var reserve := 0
 var fire_cd := 0.0
 var reloading := 0.0
+var reload_total := 1.0
 var invuln := 0.0
 var walk_t := 0.0
 var aim := 0.0
@@ -73,7 +74,7 @@ func apply_skin() -> void:
 
 
 func setup_weapons() -> void:
-	weapons_unlocked = mini(Game.life, Game.WEAPONS.size())
+	weapons_unlocked = clampi(Game.cleared + 1, 1, Game.WEAPONS.size())
 	weapon_index = mini(weapon_index, weapons_unlocked - 1)
 	mags.clear()
 	for i in weapons_unlocked:
@@ -95,6 +96,7 @@ func cycle_weapon(dir: int) -> void:
 		return
 	weapon_index = wrapi(weapon_index + dir, 0, weapons_unlocked)
 	reloading = 0.0
+	_build_gun()
 	Sfx.play("reload")
 
 
@@ -103,6 +105,7 @@ func select_weapon(i: int) -> void:
 		return
 	weapon_index = i
 	reloading = 0.0
+	_build_gun()
 	Sfx.play("reload")
 
 
@@ -206,6 +209,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _shoot() -> void:
 	var w: Dictionary = weapon()
+	Game.request_blood(position + Vector2(cos(aim), sin(aim)) * 30.0, Color("ffe08a") if float(w.splash) <= 0.0 else Color("ffc46a"), 8 if float(w.splash) > 0.0 else 4)
 	var pellets := int(w.pellets)
 	for k in pellets:
 		var a := aim + randf_range(-float(w.spread), float(w.spread))
@@ -227,7 +231,8 @@ func _reload() -> void:
 	var w: Dictionary = weapon()
 	if cur_mag() >= int(w.mag) or reserve <= 0:
 		return
-	reloading = 1.0 + float(w.mag) * 0.015
+	reload_total = 1.0 + float(w.mag) * 0.015
+	reloading = reload_total
 
 
 func eat(kind: String) -> void:
@@ -270,7 +275,7 @@ func use_medkit() -> void:
 func apply_boots() -> void:
 	boots_count += 1
 	speed *= 1.12
-	Game.push_msg("Ботинки: +12% к скорости (всего +%d%%)" % (boots_count * 12), Color("ffe9a0"))
+	Game.push_msg("Ботинки: +12%% к скорости (всего +%d%%)" % (boots_count * 12), Color("ffe9a0"))
 	Sfx.play("pick")
 
 
@@ -283,13 +288,13 @@ func _start_poison(cause: String) -> void:
 
 func interact() -> void:
 	for p in get_tree().get_nodes_in_group("pickup"):
-		if p.kind == "rifle" and position.distance_to(p.position) < 34.0:
+		if p.kind == "rifle" and position.distance_to(p.position) < 60.0:
 			p.queue_free()
 			give_rifle()
 			Game.push_msg("Ружьё в руках. Пора.", Color("ffe9a0"))
 			return
 	for z in get_tree().get_nodes_in_group("zombies"):
-		if z.dormant and position.distance_to(z.position) < 34.0:
+		if z.dormant and position.distance_to(z.position) < 60.0:
 			z.wake_up()
 			give_rifle()
 			Game.push_msg("Ты забрал ружьё у бывшего человека.", Color("ffe9a0"))
@@ -299,11 +304,12 @@ func interact() -> void:
 
 func give_rifle() -> void:
 	has_rifle = true
-	reserve = 80
+	reserve = 120
 	setup_weapons()
 	weapon_index = 0
 	if gun != null:
 		gun.visible = true
+	_build_gun()
 	Sfx.play("pick")
 	rifle_taken.emit()
 
@@ -327,7 +333,7 @@ func apply_level_up() -> void:
 			Game.push_msg("УРОВЕНЬ %d: +15 макс. HP" % Game.player_level, Color("ffe9a0"))
 		1:
 			speed *= 1.12
-			Game.push_msg("УРОВЕНЬ %d: +12% к скорости" % Game.player_level, Color("ffe9a0"))
+			Game.push_msg("УРОВЕНЬ %d: +12%% к скорости" % Game.player_level, Color("ffe9a0"))
 		2:
 			damage_bonus += 6.0
 			Game.push_msg("УРОВЕНЬ %d: +6 к урону" % Game.player_level, Color("ffe9a0"))
@@ -337,6 +343,80 @@ func apply_level_up() -> void:
 func _die(cause: String) -> void:
 	hp = 0.0
 	died.emit(cause)
+
+
+func _build_gun() -> void:
+	if gun == null:
+		return
+	for c in gun.get_children():
+		c.queue_free()
+	var parts: Array = []
+	match weapon_index:
+		0:
+			parts = [
+				{"p": [Vector2(2, -3), Vector2(26, -3), Vector2(26, 1), Vector2(2, 1)], "c": Color("9aa3ad")},
+				{"p": [Vector2(2, 1), Vector2(9, 1), Vector2(8, 9), Vector2(1, 9)], "c": Color("4a4f57")},
+			]
+		1:
+			parts = [
+				{"p": [Vector2(4, -4), Vector2(34, -4), Vector2(34, -1), Vector2(4, -1)], "c": Color("5c6470")},
+				{"p": [Vector2(4, 0), Vector2(34, 0), Vector2(34, 3), Vector2(4, 3)], "c": Color("5c6470")},
+				{"p": [Vector2(2, 3), Vector2(14, 3), Vector2(12, 11), Vector2(0, 11)], "c": Color("8a5a33")},
+			]
+		2:
+			parts = [
+				{"p": [Vector2(2, -3), Vector2(32, -3), Vector2(32, 1), Vector2(2, 1)], "c": Color("3f4650")},
+				{"p": [Vector2(8, 1), Vector2(14, 1), Vector2(12, 13), Vector2(6, 13)], "c": Color("2e333b")},
+				{"p": [Vector2(0, 1), Vector2(8, 1), Vector2(6, 9), Vector2(-4, 9)], "c": Color("8a5a33")},
+			]
+		3:
+			parts = [
+				{"p": [Vector2(2, -2), Vector2(42, -2), Vector2(42, 1), Vector2(2, 1)], "c": Color("6b4a2f")},
+				{"p": [Vector2(10, -7), Vector2(24, -7), Vector2(24, -3), Vector2(10, -3)], "c": Color("2a2e35")},
+				{"p": [Vector2(2, 1), Vector2(10, 1), Vector2(9, 8), Vector2(1, 8)], "c": Color("4a3524")},
+			]
+		4:
+			parts = [
+				{"p": [Vector2(2, -4), Vector2(36, -4), Vector2(36, 2), Vector2(2, 2)], "c": Color("454c55")},
+				{"p": [Vector2(14, -6), Vector2(24, -6), Vector2(24, -4), Vector2(14, -4)], "c": Color("6d7683")},
+				{"p": [Vector2(2, 2), Vector2(10, 2), Vector2(9, 10), Vector2(1, 10)], "c": Color("33383f")},
+			]
+		5:
+			parts = [
+				{"p": [Vector2(0, -5), Vector2(30, -5), Vector2(30, 3), Vector2(0, 3)], "c": Color("4e5741")},
+				{"p": [Vector2(30, -3), Vector2(36, -3), Vector2(36, 1), Vector2(30, 1)], "c": Color("2f3529")},
+				{"p": [Vector2(2, 3), Vector2(10, 3), Vector2(9, 10), Vector2(1, 10)], "c": Color("3a4031")},
+			]
+		6:
+			parts = [
+				{"p": [Vector2(2, -3), Vector2(28, -3), Vector2(28, 1), Vector2(2, 1)], "c": Color("3c4450")},
+				{"p": [Vector2(12, -9), Vector2(18, -9), Vector2(18, -3), Vector2(12, -3)], "c": Color("7fdfff")},
+				{"p": [Vector2(22, -8), Vector2(27, -8), Vector2(27, -3), Vector2(22, -3)], "c": Color("7fdfff")},
+				{"p": [Vector2(2, 1), Vector2(9, 1), Vector2(8, 9), Vector2(1, 9)], "c": Color("2b303a")},
+			]
+		7:
+			parts = [
+				{"p": [Vector2(4, -5), Vector2(38, -5), Vector2(38, 2), Vector2(4, 2)], "c": Color("2f343c")},
+				{"p": [Vector2(38, -4), Vector2(46, -4), Vector2(46, 1), Vector2(38, 1)], "c": Color("23272e")},
+				{"p": [Vector2(6, 2), Vector2(14, 2), Vector2(13, 11), Vector2(5, 11)], "c": Color("454c55")},
+			]
+		8:
+			parts = [
+				{"p": [Vector2(2, -4), Vector2(40, -4), Vector2(40, 0), Vector2(2, 0)], "c": Color("8f7fe8")},
+				{"p": [Vector2(2, 1), Vector2(40, 1), Vector2(40, 5), Vector2(2, 5)], "c": Color("6c5cd6")},
+				{"p": [Vector2(40, -5), Vector2(48, -2.5), Vector2(40, 0)], "c": Color("d9ccff")},
+			]
+		_:
+			parts = [
+				{"p": [Vector2(0, -6), Vector2(34, -6), Vector2(34, 4), Vector2(0, 4)], "c": Color("55603f")},
+				{"p": [Vector2(34, -3), Vector2(44, -3), Vector2(44, 1), Vector2(34, 1)], "c": Color("3c452e")},
+				{"p": [Vector2(30, -10), Vector2(38, -10), Vector2(38, -6), Vector2(30, -6)], "c": Color("c94f4f")},
+			]
+	for part in parts:
+		var poly := Polygon2D.new()
+		poly.polygon = part.p
+		poly.color = part.c
+		gun.add_child(poly)
 
 
 func _draw() -> void:

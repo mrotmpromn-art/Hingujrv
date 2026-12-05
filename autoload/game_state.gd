@@ -40,6 +40,7 @@ const WEAPONS := [
 
 var state: int = State.MENU
 var life := 1
+var cleared := 0
 var wave_index := 1
 var deaths := 0
 var total_kills := 0
@@ -142,6 +143,7 @@ func confirm() -> void:
 		State.DEATH:
 			go_next_life()
 		State.INTERLUDE:
+			cleared = maxi(cleared, life)
 			if life >= MAX_LIVES:
 				set_state(State.GAMEOVER)
 			else:
@@ -191,6 +193,7 @@ func start_new_game() -> void:
 	weaken = 1.0
 	player_level = 1
 	player_xp = 0
+	cleared = start_level - 1
 	lives_left = MAX_LIVES - start_level + 1
 	_begin_life(start_level)
 
