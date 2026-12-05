@@ -10,11 +10,18 @@ const PotatoScene := preload("res://scenes/mobs/potato.tscn")
 const SpikesScene := preload("res://scenes/objects/spikes.tscn")
 const DarkSlavScene := preload("res://scenes/mobs/dark_slav.tscn")
 const RobeBossScene := preload("res://scenes/mobs/robe_boss.tscn")
+const GunnerScene := preload("res://scenes/mobs/gunner.tscn")
+const MassBossScene := preload("res://scenes/mobs/mass_boss.tscn")
+const FinalBossScene := preload("res://scenes/mobs/final_boss.tscn")
 const MobScenes := {
 	"zombie": preload("res://scenes/mobs/zombie.tscn"),
 	"runner": preload("res://scenes/mobs/runner.tscn"),
 	"tank": preload("res://scenes/mobs/tank.tscn"),
 	"spitter": preload("res://scenes/mobs/spitter.tscn"),
+	"healer": preload("res://scenes/mobs/healer.tscn"),
+	"mage": preload("res://scenes/mobs/mage.tscn"),
+	"bomber": preload("res://scenes/mobs/bomber.tscn"),
+	"armored": preload("res://scenes/mobs/armored.tscn"),
 }
 
 const W := 960.0
@@ -28,10 +35,11 @@ var wave_active := false
 var wave_spawned := 0
 var wave_quota := 0
 var wave_break := 0.0
-var boss_spawned := false
 var spike_timer := 5.0
-var vanguard_spawned := false
 var arena_timer := 0.0
+var healer_count := 0
+var mage_count := 0
+var weapon_boss_spawned := false
 
 var rng := RandomNumberGenerator.new()
 
@@ -39,6 +47,7 @@ var rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	add_to_group("main")
 	rng.randomize()
 	Game.state_changed.connect(_on_state_changed)
 	Game.blood_requested.connect(_spawn_blood)
@@ -105,11 +114,12 @@ func _start_life() -> void:
 	spawn_timer = 0.4
 	spike_timer = rng.randf_range(4.0, 7.0)
 	wave_active = true
-	vanguard_spawned = false
+	healer_count = 0
+	mage_count = 0
 	wave_spawned = 0
 	wave_break = 0.0
-	boss_spawned = false
-	if Game.life == Game.BOSS_LIFE:
+	weapon_boss_spawned = false
+	if Game.life == 3 or Game.life == 5 or Game.life == Game.BOSS_LIFE:
 		wave_quota = 16
 	else:
 		wave_quota = 8 + Game.life * 2 + Game.wave_index * 2
@@ -127,14 +137,14 @@ func _start_life() -> void:
 	player.shot_fired.connect(_on_player_shot)
 	player.hurt.connect(_on_player_hurt)
 	if Game.life == 1:
-		_spawn_pickup(Vector2(W / 2.0 + 40.0, H / 2.0 + 10.0), "rifle")
+		_spawn_pickup(Vector2(W / 2.0 + 40.0, H / 2.0 + 10.0), "pistol")
 	else:
 		var ex = MobScenes["zombie"].instantiate()
 		ex.position = Vector2(W / 2.0 + 130.0, H / 2.0)
 		ex.dormant = true
 		ex.hp = 40.0 * Game.weaken
 		ex.max_hp = ex.hp
-		ex.speed = 45.0 * (0.6 + 0.4 * Game.weaken)
+		ex.speed = 45.0 * 0.9 * (0.6 + 0.4 * Game.weaken)
 		ex.dmg = maxf(1.0, 8.0 * Game.weaken)
 		ex.modulate = Color(0.75, 0.8, 0.75)
 		add_child(ex)
@@ -171,8 +181,13 @@ func _tick_play(delta: float) -> void:
 		if wave_break <= 0.0:
 			Game.wave_index += 1
 			wave_spawned = 0
+			healer_count = 0
+			mage_count = 0
 			spawn_timer = 0.4
-			wave_quota = 8 + Game.life * 2 + Game.wave_index * 2
+			if Game.life == 3 or Game.life == 5 or Game.life == Game.BOSS_LIFE:
+				wave_quota = 16
+			else:
+				wave_quota = 8 + Game.life * 2 + Game.wave_index * 2
 			Game.push_msg("Волна %d/%d" % [Game.wave_index, Game.WAVES_PER_LIFE], Color("ffe9a0"))
 		return
 	if wave_spawned < wave_quota:
@@ -183,25 +198,32 @@ func _tick_play(delta: float) -> void:
 				spawn_timer *= 0.7
 			_spawn_mob(_pick_mob_type())
 	elif get_tree().get_nodes_in_group("zombies").is_empty():
-		if Game.life == 5 and Game.wave_index == Game.WAVES_PER_LIFE and not vanguard_spawned:
-			_spawn_vanguard()
-		elif Game.life == Game.BOSS_LIFE:
-			if not boss_spawned:
-				_spawn_boss()
-		elif Game.wave_index < Game.WAVES_PER_LIFE:
+		if Game.wave_index < Game.WAVES_PER_LIFE:
 			wave_break = 3.0
 			Game.push_msg("Волна %d зачищена! Следующая через 3 секунды…" % Game.wave_index, Color("9adf8a"))
-		else:
-			Game.set_state(Game.State.INTERLUDE)
+		elif not weapon_boss_spawned:
+			weapon_boss_spawned = true
+			if Game.life == Game.BOSS_LIFE:
+				_spawn_final_boss()
+			else:
+				_spawn_weapon_boss()
 
 
 func _pick_mob_type() -> String:
 	var roll := rng.randf()
-	if Game.life >= 4 and roll < 0.18:
-		return "tank"
-	if Game.life >= 4 and roll < 0.36:
+	if Game.life >= 3 and healer_count < 3 and roll < 0.10:
+		healer_count += 1
+		return "healer"
+	if Game.life >= 6 and mage_count < 2 and roll < 0.18:
+		mage_count += 1
+		return "mage"
+	if Game.life >= 7 and roll < 0.28:
+		return "armored"
+	if Game.life >= 4 and roll < 0.44:
+		return "bomber" if rng.randf() < 0.4 else "tank"
+	if Game.life >= 4 and roll < 0.60:
 		return "spitter"
-	if Game.life >= 2 and roll < 0.58:
+	if Game.life >= 2 and roll < 0.78:
 		return "runner"
 	return "zombie"
 
@@ -224,14 +246,13 @@ func _edge_spawn_point() -> Vector2:
 
 
 func _spawn_mob(type: String) -> void:
-	var scene = PotatoScene if Game.life == Game.BOSS_LIFE else MobScenes[type]
-	var z = scene.instantiate()
+	var z = MobScenes[type].instantiate()
 	z.position = _edge_spawn_point()
 	var hard := 1.6 if Game.hardcore else 1.0
-	z.max_hp = z.max_hp * (1.0 + (Game.life - 1) * 0.35) * Game.weaken * hard
+	z.max_hp = (z.max_hp + 5.0 * float(Game.life - 1)) * (1.0 + (Game.life - 1) * 0.35) * Game.weaken * hard
 	z.hp = z.max_hp
 	z.dmg = maxf(1.0, z.dmg * (1.0 + (Game.life - 1) * 0.25) * Game.weaken * hard)
-	z.speed = (z.speed + (Game.life - 1) * 6.0) * (0.6 + 0.4 * Game.weaken)
+	z.speed = (z.speed + (Game.life - 1) * 6.0) * (0.6 + 0.4 * Game.weaken) * 0.9
 	if Game.hardcore:
 		z.speed *= 1.15
 	add_child(z)
@@ -248,8 +269,7 @@ func _start_arena() -> void:
 	wave_active = false
 	wave_spawned = 0
 	wave_break = 0.0
-	boss_spawned = false
-	vanguard_spawned = false
+	weapon_boss_spawned = false
 	Game.clear_messages()
 	Game.boss = null
 	_make_decorations()
@@ -274,13 +294,92 @@ func _start_arena() -> void:
 	Game.push_msg("АРЕНА: ПОБЕДИ СОПЕРНИКА!", Color("ff8080"))
 
 
+func _spawn_weapon_boss() -> void:
+	if Game.life == 5:
+		_spawn_vanguard()
+		return
+	var g = GunnerScene.instantiate()
+	g.position = _edge_spawn_point()
+	var hard := 1.6 if Game.hardcore else 1.0
+	g.max_hp = (260.0 + 90.0 * float(Game.life - 1)) * Game.weaken * hard
+	g.hp = g.max_hp
+	g.dmg = maxf(1.0, 10.0 * Game.weaken)
+	g.drops_weapon = Game.life
+	add_child(g)
+	g.mob_died.connect(_on_mob_died)
+	var wname: String = Game.WEAPONS[mini(Game.life, Game.WEAPONS.size() - 1)].name
+	Game.push_msg("ОРУЖЕЙНИК: у него %s! Отбери его." % wname, Color("ff8080"))
+	Sfx.play("boss")
+
+
+func _on_weapon_taken() -> void:
+	if Game.life == 3:
+		_spawn_lukashenko()
+	elif Game.life == 5:
+		_spawn_mass()
+	else:
+		Game.set_state(Game.State.INTERLUDE)
+
+
+func _spawn_lukashenko() -> void:
+	var b = BossScene.instantiate()
+	b.position = _edge_spawn_point()
+	var hard := 1.6 if Game.hardcore else 1.0
+	b.hp = 900.0 * Game.weaken * hard
+	b.max_hp = b.hp
+	b.speed = 63.0 * 0.9 * (1.15 if Game.hardcore else 1.0)
+	b.dmg = maxf(2.0, 26.0 * Game.weaken * hard)
+	add_child(b)
+	b.mob_died.connect(_on_mob_died)
+	Game.boss = b
+	for k in 6:
+		var pt = PotatoScene.instantiate()
+		pt.position = b.position + Vector2(cos(TAU * float(k) / 6.0), sin(TAU * float(k) / 6.0)) * 80.0
+		pt.max_hp = (85.0 + 5.0 * float(Game.life - 1)) * Game.weaken * hard
+		pt.hp = pt.max_hp
+		pt.speed = 40.0 * 0.9 * (0.6 + 0.4 * Game.weaken)
+		pt.dmg = maxf(1.0, 15.0 * Game.weaken * hard)
+		add_child(pt)
+		pt.mob_died.connect(_on_mob_died)
+	Game.push_msg("ЗОМБАРЬ ЛУКАШЕНКО И ЕГО КАРТОШКА!", Color("ff8080"))
+	Sfx.play("boss")
+
+
+func _spawn_mass() -> void:
+	var m = MassBossScene.instantiate()
+	m.position = _edge_spawn_point()
+	var hard := 1.6 if Game.hardcore else 1.0
+	m.hp = 600.0 * Game.weaken * hard
+	m.max_hp = m.hp
+	m.speed = 34.0 * 0.9
+	m.dmg = maxf(2.0, 22.0 * Game.weaken * hard)
+	add_child(m)
+	m.mob_died.connect(_on_mob_died)
+	Game.boss = m
+	Game.push_msg("ЗОМБИ-МАССА РАСПОЛЗАЕТСЯ!", Color("ff8080"))
+	Sfx.play("boss")
+
+
+func _spawn_final_boss() -> void:
+	var f = FinalBossScene.instantiate()
+	var hard := 1.6 if Game.hardcore else 1.0
+	f.hp = 1500.0 * Game.weaken * hard
+	f.max_hp = f.hp
+	f.position = Vector2(W / 2.0, -20.0)
+	add_child(f)
+	f.mob_died.connect(_on_mob_died)
+	Game.boss = f
+	Game.push_msg("КОЛОСС ПУСТОШИ ПРОСНУЛСЯ. БЕЙ ПО ГОЛОВЕ!", Color("ff8080"))
+	Sfx.play("boss")
+
+
 func _spawn_vanguard() -> void:
-	vanguard_spawned = true
 	var boss = RobeBossScene.instantiate()
 	boss.position = _edge_spawn_point()
 	boss.max_hp = 400.0 * (1.0 + (Game.life - 1) * 0.18) * Game.weaken
 	boss.hp = boss.max_hp
 	boss.dmg = maxf(1.0, boss.dmg * (1.0 + (Game.life - 1) * 0.2) * Game.weaken)
+	boss.drops_weapon = 5
 	add_child(boss)
 	boss.mob_died.connect(_on_mob_died)
 	for k in 6:
@@ -296,26 +395,11 @@ func _spawn_vanguard() -> void:
 	Sfx.play("boss")
 
 
-func _spawn_boss() -> void:
-	var b = BossScene.instantiate()
-	b.position = _edge_spawn_point()
-	var hard := 1.6 if Game.hardcore else 1.0
-	b.hp = 900.0 * Game.weaken * hard
-	b.max_hp = b.hp
-	b.speed = 63.0 * (1.15 if Game.hardcore else 1.0)
-	b.dmg = maxf(2.0, 26.0 * Game.weaken * hard)
-	add_child(b)
-	b.mob_died.connect(_on_mob_died)
-	Game.boss = b
-	boss_spawned = true
-	Game.push_msg("ЗОМБАРЬ ЛУКАШЕНКО ИДЁТ ЗА ТОБОЙ", Color("ff8080"))
-	Sfx.play("boss")
-
-
-func _spawn_pickup(pos: Vector2, kind: String) -> void:
+func _spawn_pickup(pos: Vector2, kind: String, windex := 0) -> void:
 	var p = PickupScene.instantiate()
 	p.position = pos
 	p.kind = kind
+	p.windex = windex
 	add_child(p)
 
 
@@ -341,7 +425,14 @@ func _on_mob_died(mob: Node2D) -> void:
 	_spawn_blood(mob.position, Color("5a7a2a"), 14)
 	if mob == Game.boss:
 		Game.boss = null
-		Game.boss_defeated()
+		if mob.get("is_final", false):
+			Game.boss_defeated()
+		else:
+			Game.set_state(Game.State.INTERLUDE)
+		return
+	if int(mob.get("drops_weapon", -1)) >= 0:
+		_spawn_pickup(mob.position, "weapon", int(mob.get("drops_weapon")))
+		Game.push_msg("Оружие выпало! Подбери его.", Color("ffe9a0"))
 		return
 	var roll := rng.randf()
 	var r := 0.5 if Game.hardcore else 1.0
@@ -383,18 +474,19 @@ func _draw() -> void:
 	if shake > 0.0:
 		offset = Vector2(rng.randf_range(-shake, shake) * 0.5, rng.randf_range(-shake, shake) * 0.5)
 	draw_set_transform(offset, 0.0, Vector2.ONE)
-	draw_rect(Rect2(0.0, 0.0, W, H), Color("b09468"))
+	var mp: Dictionary = Game.MAPS[Game.map_index]
+	draw_rect(Rect2(0.0, 0.0, W, H), mp.ground)
 	for d in decorations:
 		if d.t == 0:
-			draw_circle(d.pos, 9.0 * d.s, Color("8f7c58"))
-			draw_circle(d.pos + Vector2(-2.0, -2.0), 5.0 * d.s, Color("a5906a"))
+			draw_circle(d.pos, 9.0 * d.s, mp.spot)
+			draw_circle(d.pos + Vector2(-2.0, -2.0), 5.0 * d.s, mp.spot2)
 		elif d.t == 1:
 			for k in 5:
 				var a := float(k) / 5.0 * TAU
-				draw_line(d.pos, d.pos + Vector2(cos(a), sin(a)) * 8.0 * d.s, Color("7a6a45"), 1.5)
+				draw_line(d.pos, d.pos + Vector2(cos(a), sin(a)) * 8.0 * d.s, mp.grass, 1.5)
 		else:
-			draw_line(d.pos, d.pos + Vector2(14.0 * d.s, 4.0 * d.s), Color(0.35, 0.29, 0.19, 0.5), 1.0)
-			draw_line(d.pos + Vector2(14.0 * d.s, 4.0 * d.s), d.pos + Vector2(26.0 * d.s, -3.0 * d.s), Color(0.35, 0.29, 0.19, 0.5), 1.0)
+			draw_line(d.pos, d.pos + Vector2(14.0 * d.s, 4.0 * d.s), mp.crack, 1.0)
+			draw_line(d.pos + Vector2(14.0 * d.s, 4.0 * d.s), d.pos + Vector2(26.0 * d.s, -3.0 * d.s), mp.crack, 1.0)
 	for p in particles:
 		var c: Color = p.color
 		c.a = clampf(p.t / p.max_t, 0.0, 1.0)

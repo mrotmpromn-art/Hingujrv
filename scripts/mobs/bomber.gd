@@ -1,0 +1,33 @@
+extends "res://scripts/mobs/mob_base.gd"
+
+## Зомби-бомбер: быстрый, при смерти взрывается и ранит игрока рядом.
+
+func _init() -> void:
+	radius = 14.0
+	max_hp = 45.0
+	hp = 45.0
+	speed = 58.0
+	dmg = 10.0
+	xp_value = 2
+	display_name = "ЗОМБИ-БОМБЕР"
+
+
+func _die() -> void:
+	var player = _nearest_player()
+	if player != null and position.distance_to(player.position) < 95.0:
+		player.take_damage(maxf(6.0, dmg * 1.8), "взрыв зомби-бомбера")
+	Game.request_blood(position, Color("ff8040"), 26)
+	Sfx.play("boom")
+	super._die()
+
+
+func _draw() -> void:
+	super._draw()
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 8.0)
+	draw_circle(Vector2(0.0, 2.0), 12.0, Color("8a4030"))
+	draw_circle(Vector2(0.0, 2.0), 7.0, Color(1.0, 0.45, 0.2, 0.5 + pulse * 0.4))
+	draw_circle(Vector2(0.0, -11.0), 6.0, Color("a85848"))
+	draw_circle(Vector2(-2.0, -12.0), 1.2, Color("ffd0a0"))
+	draw_circle(Vector2(2.0, -12.0), 1.2, Color("ffd0a0"))
+	draw_line(Vector2(0.0, -17.0), Vector2(3.0, -22.0), Color("603820", 0.9), 2.0)
+	draw_circle(Vector2(3.5, -23.0), 1.5 + pulse * 1.5, Color("ffb040"))

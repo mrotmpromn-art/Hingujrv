@@ -3,6 +3,7 @@ extends Node2D
 ## Предмет на земле: патроны, аптечка, еда, ружьё.
 
 var kind := "ammo"
+var windex := 0
 
 
 func _ready() -> void:
@@ -10,7 +11,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if Game.state == Game.State.PLAY and kind != "rifle":
+	if Game.state == Game.State.PLAY and kind != "rifle" and kind != "pistol":
 		var player = null
 		var pd := 1000000000.0
 		for p in get_tree().get_nodes_in_group("player"):
@@ -40,6 +41,9 @@ func _collect(player: Node2D) -> void:
 			Game.push_msg("Подобрана рыба. Есть риск… (2 — съесть)")
 		"boots":
 			player.apply_boots()
+		"weapon":
+			player.unlock_weapon(windex)
+			get_tree().call_group("main", "_on_weapon_taken")
 	Sfx.play("pick")
 	queue_free()
 
@@ -48,6 +52,21 @@ func _draw() -> void:
 	var bob := sin(Time.get_ticks_msec() / 1000.0 * 3.0) * 1.5
 	var y := bob
 	match kind:
+		"pistol":
+			draw_rect(Rect2(-9.0, -3.0 + y, 18.0, 6.0), Color("4a4a52"))
+			draw_rect(Rect2(-9.0, -3.5 + y, 18.0, 2.0), Color("33333a"))
+			draw_rect(Rect2(-4.0, 3.0 + y, 6.0, 8.0), Color("2c2c30"))
+			draw_rect(Rect2(-4.0, 3.0 + y, 6.0, 2.0), Color("1e1e22"))
+			draw_circle(Vector2(7.0, -2.0 + y), 2.0, Color("c0a040"))
+			var player = null
+			var pd := 1000000000.0
+			for p in get_tree().get_nodes_in_group("player"):
+				var d = position.distance_to(p.position)
+				if d < pd:
+					pd = d
+					player = p
+			if player != null and pd < 60.0:
+				_label("E — взять пистолет", -26.0)
 		"rifle":
 			draw_line(Vector2(-20.0, 6.0 + y), Vector2(-10.0, -1.0 + y), Color("6a4a28"), 6.0)
 			draw_line(Vector2(-10.0, -1.0 + y), Vector2(18.0, -4.0 + y), Color("4a3620"), 5.0)
@@ -87,6 +106,25 @@ func _draw() -> void:
 			draw_polygon(PackedVector2Array([Vector2(-12.0, y), Vector2(-6.0, -5.0 + y), Vector2(8.0, -4.0 + y), Vector2(12.0, y), Vector2(8.0, 4.0 + y), Vector2(-6.0, 5.0 + y)]), PackedColorArray([Color("6fa3c8"), Color("8fb8d8"), Color("6fa3c8"), Color("6fa3c8"), Color("8fb8d8"), Color("6fa3c8")]))
 			draw_polygon(PackedVector2Array([Vector2(-12.0, y), Vector2(-18.0, -5.0 + y), Vector2(-17.0, y), Vector2(-18.0, 5.0 + y)]), PackedColorArray([Color("5a8ab0"), Color("5a8ab0"), Color("5a8ab0"), Color("5a8ab0")]))
 			draw_circle(Vector2(8.0, -1.0 + y), 1.5, Color("202020"))
+		"weapon":
+			var wname: String = Game.WEAPONS[clampi(windex, 0, Game.WEAPONS.size() - 1)].name
+			draw_rect(Rect2(-14.0, -2.0 + y, 30.0, 4.0), Color("3a3a40"))
+			draw_rect(Rect2(-14.0, -3.0 + y, 30.0, 1.5), Color("26262c"))
+			draw_rect(Rect2(-6.0, 2.0 + y, 6.0, 8.0), Color("26262c"))
+			draw_rect(Rect2(-6.0, 2.0 + y, 6.0, 2.5), Color("1a1a1e"))
+			draw_rect(Rect2(10.0, -6.0 + y, 5.0, 5.0), Color("2e2e34"))
+			draw_circle(Vector2(-2.0, -5.0 + y), 2.0, Color("c0a040"))
+			var glow := 0.25 + sin(Time.get_ticks_msec() / 1000.0 * 5.0) * 0.12
+			draw_circle(Vector2(0.0, y), 24.0, Color(1.0, 0.91, 0.63, glow))
+			var player2 = null
+			var pd2 := 1000000000.0
+			for p2 in get_tree().get_nodes_in_group("player"):
+				var d2 = position.distance_to(p2.position)
+				if d2 < pd2:
+					pd2 = d2
+					player2 = p2
+			if player2 != null and pd2 < 60.0:
+				_label(wname, -30.0)
 		"boots":
 			draw_rect(Rect2(-11.0, -9.0 + y, 7.0, 12.0), Color("8a5a2a"))
 			draw_rect(Rect2(-12.0, 3.0 + y, 12.0, 5.0), Color("5c3d1c"))

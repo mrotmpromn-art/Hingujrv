@@ -26,7 +26,7 @@ const SKINS := [
 ## spread — разброс; speed — скорость пули; splash/radius — урон по площади;
 ## pierce — сколько врагов пробивает одна пуля.
 const WEAPONS := [
-	{"name": "Пистолет", "dmg": 22.0, "interval": 0.28, "mag": 12, "pellets": 1, "spread": 0.03, "speed": 840.0, "splash": 0.0, "radius": 0.0, "pierce": 1},
+	{"name": "Пистолет", "dmg": 22.0, "interval": 0.28, "mag": 12, "pellets": 1, "spread": 0.03, "speed": 840.0, "splash": 0.0, "radius": 0.0, "pierce": 1, "reload": 3.0},
 	{"name": "Дробовик", "dmg": 13.0, "interval": 0.85, "mag": 6, "pellets": 5, "spread": 0.22, "speed": 760.0, "splash": 0.0, "radius": 0.0, "pierce": 1},
 	{"name": "Автомат", "dmg": 16.0, "interval": 0.13, "mag": 30, "pellets": 1, "spread": 0.06, "speed": 900.0, "splash": 0.0, "radius": 0.0, "pierce": 1},
 	{"name": "Винтовка", "dmg": 70.0, "interval": 1.0, "mag": 5, "pellets": 1, "spread": 0.005, "speed": 1400.0, "splash": 0.0, "radius": 0.0, "pierce": 2},
@@ -58,8 +58,15 @@ var hardcore := false
 var menu_row := 0
 var game_mode := 0
 var arena_winner := 0
+var map_index := 0
 
 const MODES := ["Одиночный", "Арена"]
+
+const MAPS := [
+	{"name": "Пустошь", "ground": Color("b09468"), "spot": Color("8f7c58"), "spot2": Color("a5906a"), "grass": Color("7a6a45"), "crack": Color(0.35, 0.29, 0.19, 0.5)},
+	{"name": "Гниющий лес", "ground": Color("5a6b42"), "spot": Color("42522f"), "spot2": Color("4e5f38"), "grass": Color("33421f"), "crack": Color(0.12, 0.18, 0.08, 0.5)},
+	{"name": "Мёртвый город", "ground": Color("6e6e72"), "spot": Color("58585e"), "spot2": Color("626268"), "grass": Color("4a4a50"), "crack": Color(0.15, 0.15, 0.17, 0.6)},
+]
 
 var story_lines: Array[String] = []
 var story_chars := 0.0
@@ -85,7 +92,7 @@ func skin() -> Dictionary:
 
 
 func menu_move(delta: int) -> void:
-	menu_row = clampi(menu_row + delta, 0, 3)
+	menu_row = clampi(menu_row + delta, 0, 4)
 
 
 func menu_adjust(delta: int) -> void:
@@ -95,8 +102,10 @@ func menu_adjust(delta: int) -> void:
 		1:
 			skin_index = wrapi(skin_index + delta, 0, SKINS.size())
 		2:
-			hardcore = not hardcore
+			map_index = wrapi(map_index + delta, 0, MAPS.size())
 		3:
+			hardcore = not hardcore
+		4:
 			game_mode = wrapi(game_mode + delta, 0, MODES.size())
 
 
@@ -223,8 +232,12 @@ func _begin_life(n: int) -> void:
 	wave_index = 1
 	if n == 1:
 		story_lines = base_story()
+	elif n == 3:
+		story_lines = lukashenko_story()
+	elif n == 5:
+		story_lines = mass_story()
 	elif n == BOSS_LIFE:
-		story_lines = boss_story()
+		story_lines = final_story()
 	else:
 		story_lines = next_story(n)
 	story_chars = 0.0
@@ -281,9 +294,9 @@ func next_story(n: int) -> Array[String]:
 	]
 
 
-func boss_story() -> Array[String]:
+func lukashenko_story() -> Array[String]:
 	return [
-		"Уровень %d. Земля гудит, как трактор на рассвете." % BOSS_LIFE,
+		"Уровень %d. Земля гудит, как трактор на рассвете." % 3,
 		"Вокруг толпятся зомби-картошки — его любимое войско.",
 		"А из бурьяна поднимается ОН. Зомбарь Лукашенко.",
 		"Усы. Взгляд. И поле мёртвой картошки до горизонта.",
@@ -291,9 +304,27 @@ func boss_story() -> Array[String]:
 	]
 
 
+func mass_story() -> Array[String]:
+	return [
+		"Уровень %d. Воздух дрожит, земля проваливается." % 5,
+		"Из землянок поднимается ЗОМБИ-МАССА — клубок тел.",
+		"Каждые 7 секунд она выплёвывает трёх новых зомби.",
+		"Жуй патроны. Она — жуёт тебя.",
+	]
+
+
+func final_story() -> Array[String]:
+	return [
+		"Уровень %d. Небо наливается зелёным." % BOSS_LIFE,
+		"Из-за горизонта поднимается ГОЛОВА. Огромная. Зрячая.",
+		"Руки Колосса бьют по земле. Пасть плюётся смертями.",
+		"Бей по голове — тело не твоя забота. Голова — да.",
+	]
+
+
 func ending_lines() -> Array[String]:
 	return [
-		"Лукашенко падает. Пустошь замолкает впервые за всё время.",
+		"Колосс пустоши рассыпается. Пустошь замолкает впервые за всё время.",
 		"И тогда — вспышка. Память возвращается. Вся. До самого конца.",
 		"Ты не человек. Ты никогда им не был.",
 		"Ты — вирус. Мутировавший штамм, обретший сознание.",

@@ -13,7 +13,6 @@ const BulletScene := preload("res://scenes/objects/bullet.tscn")
 const W := 960.0
 const H := 640.0
 const HOTBAR := Rect2(280.0, 542.0, 400.0, 86.0)
-const RELOAD_TIME := 15.0
 const POISON_TIME := 3.2
 const POISON_DPS := 33.0
 
@@ -41,6 +40,7 @@ var inv_fish := 0
 var inv_medkit := 0
 var boots_count := 0
 var poison_time := 0.0
+var poison_dps := 33.0
 var poison_cause := ""
 var poison_puff_cd := 0.0
 var super_cd := 0.0
@@ -180,7 +180,7 @@ func _tick(delta: float) -> void:
 				if i == weapon_index:
 					Sfx.play("reload")
 	reloading = cur_reload()
-	reload_total = RELOAD_TIME
+	reload_total = float(weapon().get("reload", 15.0))
 	var firing := false
 	if player_index == 0:
 		firing = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -196,7 +196,7 @@ func _tick(delta: float) -> void:
 				_reload()
 	if poison_time > 0.0:
 		poison_time -= delta
-		hp -= POISON_DPS * delta
+		hp -= poison_dps * delta
 		poison_puff_cd -= delta
 		if poison_puff_cd <= 0.0:
 			poison_puff_cd = 0.2
@@ -289,7 +289,7 @@ func _reload() -> void:
 	var w: Dictionary = weapon()
 	if cur_mag() >= int(w.mag) or reserve <= 0:
 		return
-	reload_left[weapon_index] = RELOAD_TIME
+	reload_left[weapon_index] = float(w.get("reload", 15.0))
 
 
 func eat(kind: String) -> void:
@@ -298,8 +298,8 @@ func eat(kind: String) -> void:
 			return
 		inv_canned -= 1
 		if randf() < 0.6:
-			Game.push_msg("Этот консерв протух…", Color("9adf8a"))
-			_start_poison("отравление протухшими консервами")
+			Game.push_msg("Этот консерв протух… −25 HP", Color("9adf8a"))
+			_food_poison("отравление протухшими консервами")
 			return
 		hp = minf(hp + 25.0, max_hp)
 		Game.push_msg("+25 HP. Консервы были съедобны.", Color("c0ffd0"))
@@ -309,8 +309,8 @@ func eat(kind: String) -> void:
 			return
 		inv_fish -= 1
 		if randf() < 0.6:
-			Game.push_msg("Рыба была протухшей…", Color("9adf8a"))
-			_start_poison("отравление съеденной рыбой")
+			Game.push_msg("Рыба была протухшей… −25 HP", Color("9adf8a"))
+			_food_poison("отравление съеденной рыбой")
 			return
 		hp = minf(hp + 25.0, max_hp)
 		Game.push_msg("+25 HP. Рыба, на удивление, свежая.", Color("c0ffd0"))
@@ -324,8 +324,8 @@ func use_medkit() -> void:
 		Game.push_msg("Аптечка не нужна: здоровье полное.")
 		return
 	inv_medkit -= 1
-	hp = minf(hp + 20.0, max_hp)
-	Game.push_msg("+20 HP. Аптечка выручила.", Color("c0ffd0"))
+	hp = minf(hp + 50.0, max_hp)
+	Game.push_msg("+50 HP. Аптечка выручила.", Color("c0ffd0"))
 	Sfx.play("heal")
 
 
@@ -343,6 +343,8 @@ func use_super() -> void:
 	var lvl := Game.player_level
 	super_ring_radius = 120.0 + 22.0 * float(lvl - 1)
 	var dmg := 45.0 + 15.0 * float(lvl - 1) + damage_bonus
+	var zhp := (55.0 + 5.0 * float(Game.life - 1)) * Game.weaken
+	dmg = minf(dmg, zhp * 0.6)
 	super_cd_max = 12.0
 	super_cd = super_cd_max
 	super_ring_t = 0.0
@@ -362,13 +364,19 @@ func use_super() -> void:
 
 
 func apply_boots() -> void:
+	var old_pct := mini(boots_count * 12, 50)
 	boots_count += 1
-	speed *= 1.12
+	var new_pct := mini(boots_count * 12, 50)
+	if new_pct > old_pct:
+		speed *= 1.12
+	else:
+		Game.push_msg("Предел ботинок: скорость больше не растёт (+50% макс).", Color("c7b48a"))
+		return
 	if leg_l != null:
 		leg_l.color = Color("5c3d1c")
 	if leg_r != null:
 		leg_r.color = Color("4a2f14")
-	Game.push_msg("Ботинки: +12%% к скорости (всего +%d%%)" % (boots_count * 12), Color("ffe9a0"))
+	Game.push_msg("Ботинки: +12%% к скорости (всего +%d%%)" % new_pct, Color("ffe9a0"))
 	Sfx.play("pick")
 
 
@@ -388,19 +396,29 @@ func _p2_aim() -> float:
 	return (target.position - position).angle()
 
 
-func _start_poison(cause: String) -> void:
-	poison_time = POISON_TIME
+func _start_poison(cause: String, time := POISON_TIME, dps := POISON_DPS) -> void:
+	poison_time = time
+	poison_dps = dps
 	poison_cause = cause
+
+
+func _food_poison(cause: String) -> void:
+	hp -= 25.0
+	invuln = 0.4
+	Sfx.play("hurt")
+	hurt.emit()
+	if hp <= 0.0:
+		_die(cause)
 	Game.push_msg("Ты чувствуешь, как яд расстекается по телу…", Color("9adf8a"))
 	Sfx.play("hurt")
 
 
 func interact() -> void:
 	for p in get_tree().get_nodes_in_group("pickup"):
-		if p.kind == "rifle" and position.distance_to(p.position) < 60.0:
+		if (p.kind == "rifle" or p.kind == "pistol") and position.distance_to(p.position) < 60.0:
 			p.queue_free()
 			give_rifle()
-			Game.push_msg("Ружьё в руках. Пора.", Color("ffe9a0"))
+			Game.push_msg("Пистолет в руках. Пора.", Color("ffe9a0"))
 			return
 	for z in get_tree().get_nodes_in_group("zombies"):
 		if z.dormant and position.distance_to(z.position) < 60.0:
@@ -421,6 +439,21 @@ func give_rifle() -> void:
 	_build_gun()
 	Sfx.play("pick")
 	rifle_taken.emit()
+
+
+func unlock_weapon(idx: int) -> void:
+	if idx < 0 or idx >= Game.WEAPONS.size():
+		return
+	if idx >= weapons_unlocked:
+		weapons_unlocked = idx + 1
+		while mags.size() < weapons_unlocked:
+			mags.append(Game.WEAPONS[mags.size()].mag)
+			reload_left.append(0.0)
+	Game.cleared = maxi(Game.cleared, idx)
+	Game.push_msg("НОВОЕ ОРУЖИЕ: %s (слот %d)" % [Game.WEAPONS[idx].name, idx + 1], Color("ffe9a0"))
+	Sfx.play("levelup")
+	weapon_index = idx
+	_build_gun()
 
 
 func take_damage(dmg: float, cause: String) -> void:

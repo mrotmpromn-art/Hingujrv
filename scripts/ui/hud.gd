@@ -68,10 +68,11 @@ func _draw() -> void:
 func _draw_menu() -> void:
 	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.04, 0.03, 0.015, 0.72))
 	_center("ПУСТОШЬ ПОМНИТ", 130.0, 48, Color("c8a03a"))
-	_center("10 уровней · 3 жизни · зомбарь Лукашенко ждёт в конце", 172.0, 15, Color("8a6f3c"))
+	_center("10 уровней · 3 жизни · 3 босса: Лукашенко, Зомби-масса и Колосс", 172.0, 15, Color("8a6f3c"))
 	var rows := [
 		"Уровень старта: %d" % Game.start_level,
 		"Скин: %s" % Game.SKINS[Game.skin_index].name,
+		"Карта: %s" % Game.MAPS[Game.map_index].name,
 		"Сложность: %s" % ("ХАРДКОР" if Game.hardcore else "Норма"),
 		"Режим: %s" % Game.MODES[Game.game_mode],
 	]
@@ -81,13 +82,14 @@ func _draw_menu() -> void:
 		var text: String = rows[i]
 		if sel:
 			text = "· " + text + " ·"
-		_center(text, 225.0 + i * 34.0, 18, col)
+		_center(text, 225.0 + i * 30.0, 17, col)
 	_center("W/S — строка   A/D — изменить   ENTER — старт", 358.0, 13, Color("8a6f3c"))
 	var lines := [
 		"WASD — движение · мышь — прицел · ЛКМ — огонь",
 		"R — перезарядка · E — подобрать · 1 — консервы · 2 — рыба · 3 — аптечка",
 "ПРОБЕЛ — супер-сила: −20 HP, мощнее с уровнем, не бьёт боссов",
-		"Ходячие, бегуны, здоровяки, плевуны. На 10-м уровне — картошка.",
+		"Хиллеры лечат стаю, маги травят, бомберы взрываются, броневики держат удар.",
+		"На 3-м уровне — зомбарь Лукашенко с картошкой, на 5-м — Зомби-масса, на 10-м — Колосс.",
 		"Игрок 2 (арена): стрелки · / — огонь · . — перезарядка · , — подобрать · M — супер",
 	]
 	for i in lines.size():
@@ -196,7 +198,7 @@ func _draw_hotbar(p) -> void:
 		var label := str((i + 1) % 10) if i < p.weapons_unlocked else "✕"
 		draw_string(font, Vector2(slot.position.x, slot.position.y + 19.0), label, HORIZONTAL_ALIGNMENT_CENTER, 36.0, 13, Color("f2e4c0") if not locked else Color(0.4, 0.36, 0.3, 0.7))
 		if i < p.reload_left.size() and p.reload_left[i] > 0.0:
-			var prog := 1.0 - clampf(p.reload_left[i] / 15.0, 0.0, 1.0)
+			var prog := 1.0 - clampf(p.reload_left[i] / float(Game.WEAPONS[i].get("reload", 15.0)), 0.0, 1.0)
 			draw_rect(Rect2(slot.position.x, slot.position.y + slot.size.y - 5.0, slot.size.x, 3.0), Color(0.0, 0.0, 0.0, 0.5))
 			draw_rect(Rect2(slot.position.x, slot.position.y + slot.size.y - 5.0, slot.size.x * prog, 3.0), Color("ffe9a0"))
 	_item_icon("canned", Vector2(hb.position.x + 28.0, hb.position.y + 66.0), p.inv_canned, "1")
@@ -241,7 +243,7 @@ func _draw_death() -> void:
 	_center("ТЫ ПОГИБ", 240.0, 44, Color("ff5a4a"))
 	_center("Причина: " + Game.last_death_cause, 295.0, 16, Color("e8b0a0"))
 	_center("Но пустошь не отпускает. Придёт другой. И другой.", 345.0, 15, Color("c7b48a"))
-	_center("Зомби стали слабее на 15%  (всего −" + str(Game.weaken_pct()) + "%)", 385.0, 15, Color("9adf8a"))
+	_center("Зомби стали слабее на 5%  (всего −" + str(Game.weaken_pct()) + "%)", 385.0, 15, Color("9adf8a"))
 	_center("Осталось жизней: %d из %d" % [Game.lives_left, Game.MAX_LIVES], 420.0, 15, Color("ffe9a0"))
 	if _blink():
 		_center("[ ENTER — новая жизнь ]", 470.0, 18, Color("e8d5a8"))

@@ -16,6 +16,7 @@ var dmg := 12.0
 var xp_value := 1
 var dormant := false
 var is_boss := false
+var drops_weapon := -1
 var display_name := "ГЛАВНЫЙ ЗОМБАРЬ"
 var ranged := false
 var preferred_range := 230.0
@@ -136,7 +137,7 @@ func _animate() -> void:
 func _spit(dir: Vector2) -> void:
 	var a = projectile_scene.instantiate()
 	a.position = position + dir * (radius + 6.0)
-	a.velocity = dir * 240.0
+	a.velocity = dir * 216.0
 	a.damage = maxf(1.0, dmg)
 	get_parent().add_child(a)
 	Sfx.play("spit")
