@@ -33,7 +33,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _hotbar_rect().has_point(mpos) and is_instance_valid(pl):
 			var idx := int((mpos.x - 286.0) / 39.0)
 			if idx >= 0 and idx < 10:
-				pl.select_weapon(idx)
+				if Net.active and not Net.is_host:
+					Net.send_action("weapon", idx)
+				else:
+					pl.select_weapon(idx)
 				get_viewport().set_input_as_handled()
 
 
@@ -75,25 +78,34 @@ func _draw_menu() -> void:
 		"Сложность: %s" % ("ХАРДКОР" if Game.hardcore else "Норма"),
 		"Режим: %s" % Game.MODES[Game.game_mode],
 	]
+	if Game.game_mode == 3:
+		rows.append("Сеть: %s" % ("ХОСТ (создать)" if Game.net_role == 0 else "ПОДКЛЮЧИТЬСЯ"))
+		var ip_text: String = "IP: " + Game.net_ip
+		if Game.menu_row == 5:
+			ip_text += "_"
+		rows.append(ip_text)
 	for i in rows.size():
 		var sel: bool = i == Game.menu_row
 		var col := Color("ffe9a0") if sel else Color("c7b48a")
 		var text: String = rows[i]
 		if sel:
 			text = "· " + text + " ·"
-		_center(text, 225.0 + i * 34.0, 18, col)
-	_center("W/S — строка   A/D — изменить   ENTER — старт", 358.0, 13, Color("8a6f3c"))
+		_center(text, 225.0 + i * 30.0, 17, col)
+	if Game.net_error != "" and Game.game_mode == 3:
+		_center(Game.net_error, 396.0, 13, Color("ff8080"))
+	_center("W/S — строка   A/D — изменить   ENTER — старт", 415.0, 13, Color("8a6f3c"))
 	var lines := [
 		"WASD — движение · мышь — прицел · ЛКМ — огонь",
 		"R — перезарядка · E — подобрать · 1 — консервы · 2 — рыба · 3 — аптечка",
 "ПРОБЕЛ — супер-сила: −20 HP, мощнее с уровнем, не бьёт боссов",
 		"Ходячие, бегуны, здоровяки, плевуны. На 10-м уровне — картошка.",
 		"Игрок 2 (кооп/арена): стрелки · / — огонь · . — перезарядка · , — подобрать · M — супер",
+		"Сетевой кооп: хост жмёт ENTER, второй вводит IP хоста и ENTER",
 	]
 	for i in lines.size():
-		_center(lines[i], 400.0 + i * 26.0, 14, Color("c7b48a"))
+		_center(lines[i], 445.0 + i * 24.0, 13, Color("c7b48a"))
 	if _blink():
-		_center("[ ENTER — начать ]", H - 50.0, 20, Color("e8d5a8"))
+		_center("[ ENTER — начать ]", H - 40.0, 20, Color("e8d5a8"))
 
 
 func _draw_story() -> void:
@@ -241,7 +253,7 @@ func _draw_death() -> void:
 	_center("ТЫ ПОГИБ", 240.0, 44, Color("ff5a4a"))
 	_center("Причина: " + Game.last_death_cause, 295.0, 16, Color("e8b0a0"))
 	_center("Но пустошь не отпускает. Придёт другой. И другой.", 345.0, 15, Color("c7b48a"))
-	_center("Зомби стали слабее на 15%  (всего −" + str(Game.weaken_pct()) + "%)", 385.0, 15, Color("9adf8a"))
+	_center("Зомби стали слабее на 5%  (всего −" + str(Game.weaken_pct()) + "%)", 385.0, 15, Color("9adf8a"))
 	_center("Осталось жизней: %d из %d" % [Game.lives_left, Game.MAX_LIVES], 420.0, 15, Color("ffe9a0"))
 	if _blink():
 		_center("[ ENTER — новая жизнь ]", 470.0, 18, Color("e8d5a8"))

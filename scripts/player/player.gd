@@ -18,6 +18,7 @@ const POISON_TIME := 3.2
 const POISON_DPS := 33.0
 
 var player_index := 0
+var mirror := false
 var radius := 13.0
 var max_hp := 100.0
 var hp := 100.0
@@ -133,30 +134,39 @@ func _physics_process(delta: float) -> void:
 
 func _tick(delta: float) -> void:
 	tick_frame += 1
+	if mirror:
+		return
+	var net_host := Net.active and Net.is_host
+	var net_client := Net.active and not Net.is_host
+	var no_input := (net_host and player_index == 1) or net_client and player_index == 0
+	var no_sim := net_client
 	var dir := Vector2.ZERO
-	if player_index == 0:
-		if Input.is_physical_key_pressed(KEY_W):
-			dir.y -= 1.0
-		if Input.is_physical_key_pressed(KEY_S):
-			dir.y += 1.0
-		if Input.is_physical_key_pressed(KEY_A):
-			dir.x -= 1.0
-		if Input.is_physical_key_pressed(KEY_D):
-			dir.x += 1.0
-	else:
-		if Input.is_physical_key_pressed(KEY_UP):
-			dir.y -= 1.0
-		if Input.is_physical_key_pressed(KEY_DOWN):
-			dir.y += 1.0
-		if Input.is_physical_key_pressed(KEY_LEFT):
-			dir.x -= 1.0
-		if Input.is_physical_key_pressed(KEY_RIGHT):
-			dir.x += 1.0
+	if not no_input:
+		if player_index == 0:
+			if Input.is_physical_key_pressed(KEY_W):
+				dir.y -= 1.0
+			if Input.is_physical_key_pressed(KEY_S):
+				dir.y += 1.0
+			if Input.is_physical_key_pressed(KEY_A):
+				dir.x -= 1.0
+			if Input.is_physical_key_pressed(KEY_D):
+				dir.x += 1.0
+		else:
+			if Input.is_physical_key_pressed(KEY_UP):
+				dir.y -= 1.0
+			if Input.is_physical_key_pressed(KEY_DOWN):
+				dir.y += 1.0
+			if Input.is_physical_key_pressed(KEY_LEFT):
+				dir.x -= 1.0
+			if Input.is_physical_key_pressed(KEY_RIGHT):
+				dir.x += 1.0
 	if dir != Vector2.ZERO:
 		position += dir.normalized() * speed * delta
 		position = position.clamp(Vector2(10.0, 10.0), Vector2(W - 10.0, H - 10.0))
 		walk_t += 0.3
-	if player_index == 0:
+	if no_input:
+		pass
+	elif player_index == 0:
 		aim = (get_global_mouse_position() - position).angle()
 	elif dir != Vector2.ZERO:
 		aim = dir.angle()
@@ -169,32 +179,34 @@ func _tick(delta: float) -> void:
 		super_ring_t += delta
 		if super_ring_t > 0.5:
 			super_ring_t = -1.0
-	for i in reload_left.size():
-		if reload_left[i] > 0.0:
-			reload_left[i] = maxf(0.0, reload_left[i] - delta)
-			if reload_left[i] <= 0.0:
-				var w: Dictionary = Game.WEAPONS[i]
-				var take := mini(int(w.mag) - int(mags[i]), reserve)
-				mags[i] = int(mags[i]) + take
-				reserve -= take
-				if i == weapon_index:
-					Sfx.play("reload")
+	if not no_sim:
+		for i in reload_left.size():
+			if reload_left[i] > 0.0:
+				reload_left[i] = maxf(0.0, reload_left[i] - delta)
+				if reload_left[i] <= 0.0:
+					var w: Dictionary = Game.WEAPONS[i]
+					var take := mini(int(w.mag) - int(mags[i]), reserve)
+					mags[i] = int(mags[i]) + take
+					reserve -= take
+					if i == weapon_index:
+						Sfx.play("reload")
 	reloading = cur_reload()
 	reload_total = RELOAD_TIME
-	var firing := false
-	if player_index == 0:
-		firing = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	else:
-		firing = Input.is_physical_key_pressed(KEY_SLASH)
-	if firing and has_rifle and fire_cd <= 0.0 and reloading <= 0.0:
-		if player_index == 1 or not HOTBAR.has_point(get_global_mouse_position()):
-			if cur_mag() > 0:
-				mags[weapon_index] = cur_mag() - 1
-				fire_cd = float(weapon().interval)
-				_shoot()
-			else:
-				_reload()
-	if poison_time > 0.0:
+	if not no_input:
+		var firing := false
+		if player_index == 0:
+			firing = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		else:
+			firing = Input.is_physical_key_pressed(KEY_SLASH)
+		if firing and has_rifle and fire_cd <= 0.0 and reloading <= 0.0:
+			if player_index == 1 or not HOTBAR.has_point(get_global_mouse_position()):
+				if cur_mag() > 0:
+					mags[weapon_index] = cur_mag() - 1
+					fire_cd = float(weapon().interval)
+					_shoot()
+				else:
+					_reload()
+	if not no_sim and poison_time > 0.0:
 		poison_time -= delta
 		hp -= POISON_DPS * delta
 		poison_puff_cd -= delta
@@ -228,7 +240,30 @@ func _animate() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if Game.state != Game.State.PLAY:
 		return
+	if mirror:
+		return
+	var net_client := Net.active and not Net.is_host
+	var net_locked := Net.active and ((Net.is_host and player_index == 1) or (net_client and player_index == 0))
 	if event is InputEventKey and event.pressed and not event.echo:
+		if net_client and player_index == 1:
+			match event.physical_keycode:
+				KEY_PERIOD:
+					Net.send_action("reload", 0)
+				KEY_COMMA:
+					Net.send_action("interact", 0)
+				KEY_M, KEY_SHIFT:
+					Net.send_action("super", 0)
+				KEY_1:
+					Net.send_action("canned", 0)
+				KEY_2:
+					Net.send_action("fish", 0)
+				KEY_3:
+					Net.send_action("medkit", 0)
+				_:
+					pass
+			return
+		if net_locked:
+			return
 		if player_index == 1:
 			match event.physical_keycode:
 				KEY_PERIOD:
@@ -258,13 +293,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			_:
 				pass
 	elif event is InputEventMouseButton and event.pressed:
+		if net_client and player_index == 1:
+			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+				Net.send_action("cycle", -1)
+			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				Net.send_action("cycle", 1)
+			return
+		if net_locked:
+			return
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			cycle_weapon(-1)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			cycle_weapon(1)
 
 
-func _shoot() -> void:
+func _shoot(from_net := false) -> void:
 	var w: Dictionary = weapon()
 	Game.request_blood(position + Vector2(cos(aim), sin(aim)) * 30.0, Color("ffe08a") if float(w.splash) <= 0.0 else Color("ffc46a"), 8 if float(w.splash) > 0.0 else 4)
 	var pellets := int(w.pellets)
@@ -281,6 +324,8 @@ func _shoot() -> void:
 		get_parent().add_child(b)
 	shot_fired.emit()
 	Sfx.play("shot")
+	if Net.active and not mirror and not from_net:
+		Net.send_shoot(self)
 
 
 func _reload() -> void:
@@ -424,7 +469,7 @@ func give_rifle() -> void:
 
 
 func take_damage(dmg: float, cause: String) -> void:
-	if invuln > 0.0 or poison_time > 0.0:
+	if mirror or invuln > 0.0 or poison_time > 0.0:
 		return
 	hp -= dmg
 	invuln = 0.5
@@ -434,22 +479,28 @@ func take_damage(dmg: float, cause: String) -> void:
 		_die(cause)
 
 
-func apply_level_up() -> void:
+func apply_level_up(quiet := false) -> void:
 	match (Game.player_level - 1) % 3:
 		0:
 			max_hp += 15.0
 			hp = minf(hp + 15.0, max_hp)
-			Game.push_msg("УРОВЕНЬ %d: +15 макс. HP" % Game.player_level, Color("ffe9a0"))
+			if not quiet:
+				Game.push_msg("УРОВЕНЬ %d: +15 макс. HP" % Game.player_level, Color("ffe9a0"))
 		1:
 			speed *= 1.12
-			Game.push_msg("УРОВЕНЬ %d: +12%% к скорости" % Game.player_level, Color("ffe9a0"))
+			if not quiet:
+				Game.push_msg("УРОВЕНЬ %d: +12%% к скорости" % Game.player_level, Color("ffe9a0"))
 		2:
 			damage_bonus += 6.0
-			Game.push_msg("УРОВЕНЬ %d: +6 к урону" % Game.player_level, Color("ffe9a0"))
-	Sfx.play("levelup")
+			if not quiet:
+				Game.push_msg("УРОВЕНЬ %d: +6 к урону" % Game.player_level, Color("ffe9a0"))
+	if not quiet:
+		Sfx.play("levelup")
 
 
 func _die(cause: String) -> void:
+	if mirror:
+		return
 	hp = 0.0
 	died.emit(cause)
 

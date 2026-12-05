@@ -6,6 +6,7 @@ extends Node
 signal state_changed(new_state: int)
 signal blood_requested(pos: Vector2, color: Color, count: int)
 signal leveled_up(new_level: int)
+signal msg_pushed(text: String, color: Color)
 
 enum State { MENU, STORY, PLAY, DEATH, INTERLUDE, ENDING, GAMEOVER }
 
@@ -58,8 +59,11 @@ var hardcore := false
 var menu_row := 0
 var game_mode := 0
 var arena_winner := 0
+var net_role := 0
+var net_ip := "127.0.0.1"
+var applied_level := 1
 
-const MODES := ["Одиночный", "Кооператив", "Арена"]
+const MODES := ["Одиночный", "Кооператив", "Арена", "Кооп по сети"]
 
 var story_lines: Array[String] = []
 var story_chars := 0.0
@@ -84,8 +88,15 @@ func skin() -> Dictionary:
 	return SKINS[skin_index]
 
 
+func is_coop() -> bool:
+	return game_mode == 1 or game_mode == 3
+
+
 func menu_move(delta: int) -> void:
-	menu_row = clampi(menu_row + delta, 0, 3)
+	var mx := 3
+	if game_mode == 3:
+		mx = 5
+	menu_row = clampi(menu_row + delta, 0, mx)
 
 
 func menu_adjust(delta: int) -> void:
@@ -98,12 +109,18 @@ func menu_adjust(delta: int) -> void:
 			hardcore = not hardcore
 		3:
 			game_mode = wrapi(game_mode + delta, 0, MODES.size())
+			menu_row = clampi(menu_row, 0, 3)
+		4:
+			net_role = 1 - net_role
+		_:
+			pass
 
 
 func push_msg(text: String, color: Color = Color("f2e4c0")) -> void:
 	messages.append({"text": text, "color": color, "t": 260})
 	if messages.size() > 5:
 		messages.pop_front()
+	msg_pushed.emit(text, color)
 
 
 func clear_messages() -> void:
@@ -130,6 +147,7 @@ func add_xp(amount: int) -> void:
 	while player_xp >= xp_needed():
 		player_xp -= xp_needed()
 		player_level += 1
+		applied_level = player_level
 		leveled_up.emit(player_level)
 
 
@@ -199,7 +217,21 @@ func start_new_game() -> void:
 	weaken = 1.0
 	player_level = 1
 	player_xp = 0
+	applied_level = 1
 	arena_winner = 0
+	if game_mode == 3:
+		net_error = ""
+		if not Net.active or not Net.connected:
+			if net_role == 0:
+				if not Net.host_game():
+					net_error = Net.net_error
+					return
+			else:
+				if not Net.join_game(net_ip):
+					net_error = Net.net_error
+					return
+		if net_role == 1 and not Net.connected:
+			return
 	if game_mode == 2:
 		cleared = 0
 		lives_left = 2
@@ -221,6 +253,9 @@ func go_next_life() -> void:
 func _begin_life(n: int) -> void:
 	life = n
 	wave_index = 1
+	if game_mode == 3:
+		set_state(State.PLAY)
+		return
 	if n == 1:
 		story_lines = base_story()
 	elif n == BOSS_LIFE:

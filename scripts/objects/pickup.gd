@@ -3,6 +3,8 @@ extends Node2D
 ## Предмет на земле: патроны, аптечка, еда, ружьё.
 
 var kind := "ammo"
+var mirror := false
+var net_id := -1
 
 
 func _ready() -> void:
@@ -10,7 +12,10 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if Game.state == Game.State.PLAY and kind != "rifle":
+	if mirror:
+		queue_redraw()
+		return
+	if Game.state == Game.State.PLAY and kind != "rifle" and not (Net.active and not Net.is_host):
 		var player = null
 		var pd := 1000000000.0
 		for p in get_tree().get_nodes_in_group("player"):
@@ -41,6 +46,8 @@ func _collect(player: Node2D) -> void:
 		"boots":
 			player.apply_boots()
 	Sfx.play("pick")
+	if Net.active and Net.is_host:
+		Net.send_pickup_gone(net_id)
 	queue_free()
 
 

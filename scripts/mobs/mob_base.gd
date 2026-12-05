@@ -16,6 +16,8 @@ var dmg := 12.0
 var xp_value := 1
 var dormant := false
 var is_boss := false
+var mirror := false
+var net_id := -1
 var display_name := "ГЛАВНЫЙ ЗОМБАРЬ"
 var ranged := false
 var preferred_range := 230.0
@@ -58,10 +60,12 @@ func _nearest_player():
 func wake_up() -> void:
 	dormant = false
 	modulate = Color.WHITE
+	if Net.active and Net.is_host:
+		Net.send_wake(net_id)
 
 
 func take_damage(amount: float) -> void:
-	if hp <= 0.0:
+	if mirror or hp <= 0.0:
 		return
 	hp -= amount
 	hit_t = 0.12
@@ -79,6 +83,10 @@ func _die() -> void:
 func _physics_process(delta: float) -> void:
 	wob += 9.0 * delta
 	hit_t = maxf(0.0, hit_t - delta)
+	if mirror:
+		_animate()
+		queue_redraw()
+		return
 	var player = _nearest_player()
 	if player == null or Game.state != Game.State.PLAY or dormant:
 		_animate()
@@ -140,6 +148,8 @@ func _spit(dir: Vector2) -> void:
 	a.damage = maxf(1.0, dmg)
 	get_parent().add_child(a)
 	Sfx.play("spit")
+	if Net.active and Net.is_host:
+		Net.send_projectile(a)
 
 
 func _draw() -> void:
