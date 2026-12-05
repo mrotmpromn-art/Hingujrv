@@ -235,7 +235,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_reload()
 				KEY_COMMA:
 					interact()
-				KEY_M, KEY_RIGHT_SHIFT:
+				KEY_M, KEY_SHIFT:
 					use_super()
 				_:
 					pass
