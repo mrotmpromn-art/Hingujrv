@@ -298,14 +298,14 @@ func _on_mob_died(mob: Node2D) -> void:
 	var r := 0.5 if Game.hardcore else 1.0
 	if roll < 0.38 * r:
 		_spawn_pickup(mob.position, "ammo")
-	elif roll < 0.48 * r:
-		_spawn_pickup(mob.position, "medkit")
-	elif roll < 0.60 * r:
+	elif roll < 0.52 * r:
 		_spawn_pickup(mob.position, "canned")
-	elif roll < 0.66 * r:
+	elif roll < 0.58 * r:
 		_spawn_pickup(mob.position, "boots")
-	elif roll < 0.72 * r:
+	elif roll < 0.64 * r:
 		_spawn_pickup(mob.position, "fish")
+	elif roll < 0.68 * r:
+		_spawn_pickup(mob.position, "medkit")
 
 
 func _spawn_blood(pos: Vector2, color: Color, count: int) -> void:

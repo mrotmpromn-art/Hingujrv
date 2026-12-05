@@ -13,6 +13,7 @@ const BulletScene := preload("res://scenes/objects/bullet.tscn")
 const W := 960.0
 const H := 640.0
 const HOTBAR := Rect2(280.0, 542.0, 400.0, 86.0)
+const RELOAD_TIME := 15.0
 const POISON_TIME := 3.2
 const POISON_DPS := 33.0
 
@@ -25,6 +26,7 @@ var has_rifle := false
 var weapons_unlocked := 1
 var weapon_index := 0
 var mags: Array = []
+var reload_left: Array = []
 var reserve := 0
 var fire_cd := 0.0
 var reloading := 0.0
@@ -81,8 +83,10 @@ func setup_weapons() -> void:
 	weapons_unlocked = clampi(Game.cleared + 1, 1, Game.WEAPONS.size())
 	weapon_index = mini(weapon_index, weapons_unlocked - 1)
 	mags.clear()
+	reload_left.clear()
 	for i in weapons_unlocked:
 		mags.append(Game.WEAPONS[i].mag)
+		reload_left.append(0.0)
 
 
 func weapon() -> Dictionary:
@@ -95,11 +99,16 @@ func cur_mag() -> int:
 	return 0
 
 
+func cur_reload() -> float:
+	if weapon_index < reload_left.size():
+		return reload_left[weapon_index]
+	return 0.0
+
+
 func cycle_weapon(dir: int) -> void:
 	if not has_rifle or weapons_unlocked <= 1:
 		return
 	weapon_index = wrapi(weapon_index + dir, 0, weapons_unlocked)
-	reloading = 0.0
 	_build_gun()
 	Sfx.play("reload")
 
@@ -108,7 +117,6 @@ func select_weapon(i: int) -> void:
 	if not has_rifle or i < 0 or i >= weapons_unlocked or i == weapon_index:
 		return
 	weapon_index = i
-	reloading = 0.0
 	_build_gun()
 	Sfx.play("reload")
 
@@ -142,15 +150,18 @@ func _tick(delta: float) -> void:
 		super_ring_t += delta
 		if super_ring_t > 0.5:
 			super_ring_t = -1.0
-	if reloading > 0.0:
-		reloading -= delta
-		if reloading <= 0.0:
-			reloading = 0.0
-			var w: Dictionary = weapon()
-			var take := mini(int(w.mag) - cur_mag(), reserve)
-			mags[weapon_index] = cur_mag() + take
-			reserve -= take
-			Sfx.play("reload")
+	for i in reload_left.size():
+		if reload_left[i] > 0.0:
+			reload_left[i] = maxf(0.0, reload_left[i] - delta)
+			if reload_left[i] <= 0.0:
+				var w: Dictionary = Game.WEAPONS[i]
+				var take := mini(int(w.mag) - int(mags[i]), reserve)
+				mags[i] = int(mags[i]) + take
+				reserve -= take
+				if i == weapon_index:
+					Sfx.play("reload")
+	reloading = cur_reload()
+	reload_total = RELOAD_TIME
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and has_rifle and fire_cd <= 0.0 and reloading <= 0.0:
 		if not HOTBAR.has_point(get_global_mouse_position()):
 			if cur_mag() > 0:
@@ -237,13 +248,12 @@ func _shoot() -> void:
 
 
 func _reload() -> void:
-	if not has_rifle or reloading > 0.0:
+	if not has_rifle or cur_reload() > 0.0:
 		return
 	var w: Dictionary = weapon()
 	if cur_mag() >= int(w.mag) or reserve <= 0:
 		return
-	reload_total = 1.0 + float(w.mag) * 0.015
-	reloading = reload_total
+	reload_left[weapon_index] = RELOAD_TIME
 
 
 func eat(kind: String) -> void:
@@ -251,7 +261,7 @@ func eat(kind: String) -> void:
 		if inv_canned <= 0:
 			return
 		inv_canned -= 1
-		if randf() < 0.15:
+		if randf() < 0.6:
 			Game.push_msg("Этот консерв протух…", Color("9adf8a"))
 			_start_poison("отравление протухшими консервами")
 			return
@@ -262,12 +272,12 @@ func eat(kind: String) -> void:
 		if inv_fish <= 0:
 			return
 		inv_fish -= 1
-		if randf() < 0.35:
+		if randf() < 0.6:
 			Game.push_msg("Рыба была протухшей…", Color("9adf8a"))
 			_start_poison("отравление съеденной рыбой")
 			return
-		hp = minf(hp + 40.0, max_hp)
-		Game.push_msg("+40 HP. Рыба, на удивление, свежая.", Color("c0ffd0"))
+		hp = minf(hp + 25.0, max_hp)
+		Game.push_msg("+25 HP. Рыба, на удивление, свежая.", Color("c0ffd0"))
 		Sfx.play("pick")
 
 
@@ -278,8 +288,8 @@ func use_medkit() -> void:
 		Game.push_msg("Аптечка не нужна: здоровье полное.")
 		return
 	inv_medkit -= 1
-	hp = minf(hp + 50.0, max_hp)
-	Game.push_msg("+50 HP. Аптечка выручила.", Color("c0ffd0"))
+	hp = minf(hp + 20.0, max_hp)
+	Game.push_msg("+20 HP. Аптечка выручила.", Color("c0ffd0"))
 	Sfx.play("heal")
 
 
@@ -297,7 +307,7 @@ func use_super() -> void:
 	var lvl := Game.player_level
 	super_ring_radius = 120.0 + 22.0 * float(lvl - 1)
 	var dmg := 45.0 + 15.0 * float(lvl - 1) + damage_bonus
-	super_cd_max = maxf(6.0, 15.0 - float(lvl) * 0.6)
+	super_cd_max = 12.0
 	super_cd = super_cd_max
 	super_ring_t = 0.0
 	for z in get_tree().get_nodes_in_group("zombies"):

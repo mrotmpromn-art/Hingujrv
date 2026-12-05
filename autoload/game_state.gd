@@ -141,7 +141,7 @@ func confirm() -> void:
 			else:
 				set_state(State.PLAY)
 		State.DEATH:
-			go_next_life()
+			_begin_life(life)
 		State.INTERLUDE:
 			cleared = maxi(cleared, life)
 			if life >= BOSS_LIFE:
@@ -218,7 +218,7 @@ func _begin_life(n: int) -> void:
 
 func player_died(cause: String) -> void:
 	deaths += 1
-	weaken *= 0.85
+	weaken *= 0.95
 	lives_left -= 1
 	last_death_cause = cause
 	if lives_left <= 0:
