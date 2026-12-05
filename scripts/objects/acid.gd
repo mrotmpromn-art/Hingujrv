@@ -17,7 +17,7 @@ func _physics_process(delta: float) -> void:
 		if lifetime <= 0.0 or position.x < -20.0 or position.x > W + 20.0 or position.y < -20.0 or position.y > H + 20.0:
 			queue_free()
 			return
-		var player: Node2D = get_tree().get_first_node_in_group("player")
+		var player = get_tree().get_first_node_in_group("player")
 		if player != null and position.distance_to(player.position) < player.radius + 5.0:
 			player.take_damage(damage, "кислотный плевок мутанта")
 			Game.request_blood(position, Color("9adf3a"), 6)

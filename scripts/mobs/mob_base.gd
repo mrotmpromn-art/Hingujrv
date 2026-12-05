@@ -34,10 +34,10 @@ var head_base_y := 0.0
 func _ready() -> void:
 	add_to_group("zombies")
 	wob = randf_range(0.0, TAU)
-	visual = get_node_or_null("Visual")
-	arm_l = get_node_or_null("Visual/ArmL")
-	arm_r = get_node_or_null("Visual/ArmR")
-	head = get_node_or_null("Visual/Head")
+	visual = get_node_or_null("Visual") as Node2D
+	arm_l = get_node_or_null("Visual/ArmL") as Polygon2D
+	arm_r = get_node_or_null("Visual/ArmR") as Polygon2D
+	head = get_node_or_null("Visual/Head") as Sprite2D
 	if head != null:
 		head_base_y = head.position.y
 
@@ -66,7 +66,7 @@ func _die() -> void:
 func _physics_process(delta: float) -> void:
 	wob += 9.0 * delta
 	hit_t = maxf(0.0, hit_t - delta)
-	var player: Node2D = get_tree().get_first_node_in_group("player")
+	var player = get_tree().get_first_node_in_group("player")
 	if player == null or Game.state != Game.State.PLAY or dormant:
 		_animate()
 		queue_redraw()
@@ -121,7 +121,7 @@ func _animate() -> void:
 
 
 func _spit(dir: Vector2) -> void:
-	var a := AcidScene.instantiate()
+	var a = AcidScene.instantiate()
 	a.position = position + dir * (radius + 6.0)
 	a.velocity = dir * 240.0
 	a.damage = maxf(1.0, dmg)
@@ -137,7 +137,7 @@ func _draw() -> void:
 		draw_rect(Rect2(-w * 0.5, -radius - 16.0, w * frac, 4.0), Color("c02020") if frac < 0.35 else Color("8adf5a"))
 	if dormant:
 		draw_string(ThemeDB.fallback_font, Vector2(-20.0, -radius - 24.0), "z z z", HORIZONTAL_ALIGNMENT_CENTER, 40.0, 12, Color(1.0, 1.0, 1.0, 0.6))
-		var player: Node2D = get_tree().get_first_node_in_group("player")
+		var player = get_tree().get_first_node_in_group("player")
 		if player != null and position.distance_to(player.position) < 60.0:
 			var size := ThemeDB.fallback_font.get_string_size("E — забрать ружьё", HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
 			draw_rect(Rect2(-size.x / 2.0 - 6.0, -radius - 48.0, size.x + 12.0, 18.0), Color(0.08, 0.055, 0.024, 0.8))

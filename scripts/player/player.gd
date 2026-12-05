@@ -45,10 +45,10 @@ var leg_r: Polygon2D = null
 
 
 func _ready() -> void:
-	visual = get_node_or_null("Visual")
-	gun = get_node_or_null("Visual/Gun")
-	leg_l = get_node_or_null("Visual/LegL")
-	leg_r = get_node_or_null("Visual/LegR")
+	visual = get_node_or_null("Visual") as Node2D
+	gun = get_node_or_null("Visual/Gun") as Node2D
+	leg_l = get_node_or_null("Visual/LegL") as Polygon2D
+	leg_r = get_node_or_null("Visual/LegR") as Polygon2D
 	if gun != null:
 		gun.visible = false
 
@@ -140,7 +140,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _shoot() -> void:
 	var a := aim + randf_range(-0.03, 0.03)
-	var b := BulletScene.instantiate()
+	var b = BulletScene.instantiate()
 	b.position = position + Vector2(cos(a), sin(a)) * 20.0
 	b.velocity = Vector2(cos(a), sin(a)) * 840.0
 	b.damage = 34.0 + damage_bonus

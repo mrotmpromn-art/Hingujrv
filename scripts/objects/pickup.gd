@@ -11,7 +11,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if Game.state == Game.State.PLAY and kind != "rifle":
-		var player: Node2D = get_tree().get_first_node_in_group("player")
+		var player = get_tree().get_first_node_in_group("player")
 		if player != null and position.distance_to(player.position) < 24.0:
 			_collect(player)
 			return
@@ -41,7 +41,7 @@ func _draw() -> void:
 		"rifle":
 			draw_line(Vector2(-14.0, 4.0), Vector2(14.0, -4.0), Color("4a3620"), 5.0)
 			draw_line(Vector2(2.0, -2.0), Vector2(16.0, -6.0), Color("2c2c2c"), 3.0)
-			var player: Node2D = get_tree().get_first_node_in_group("player")
+			var player = get_tree().get_first_node_in_group("player")
 			if player != null and position.distance_to(player.position) < 60.0:
 				_label("E — взять ружьё", -26.0)
 		"ammo":

@@ -28,7 +28,7 @@ var boss_spawned := false
 
 var rng := RandomNumberGenerator.new()
 
-@onready var hud: Node2D = $Hud
+@onready var hud = $Hud
 
 
 func _ready() -> void:
@@ -66,8 +66,9 @@ func _on_state_changed(new_state: int) -> void:
 
 
 func _on_level_up(_lvl: int) -> void:
-	if is_instance_valid(Game.player):
-		Game.player.apply_level_up()
+	var pl = Game.player
+	if is_instance_valid(pl):
+		pl.apply_level_up()
 
 
 func _start_life() -> void:
@@ -90,7 +91,7 @@ func _start_life() -> void:
 	Game.boss = null
 	_make_decorations()
 
-	var player := PlayerScene.instantiate()
+	var player = PlayerScene.instantiate()
 	player.position = Vector2(W / 2.0, H / 2.0)
 	add_child(player)
 	Game.player = player
@@ -187,7 +188,7 @@ func _spawn_mob(type: String) -> void:
 
 
 func _spawn_boss() -> void:
-	var b := BossScene.instantiate()
+	var b = BossScene.instantiate()
 	b.position = _edge_spawn_point()
 	b.hp = 650.0 * Game.weaken
 	b.max_hp = b.hp
@@ -202,7 +203,7 @@ func _spawn_boss() -> void:
 
 
 func _spawn_pickup(pos: Vector2, kind: String) -> void:
-	var p := PickupScene.instantiate()
+	var p = PickupScene.instantiate()
 	p.position = pos
 	p.kind = kind
 	add_child(p)
