@@ -13,7 +13,6 @@ const RADIUS := 46.0
 var phase := 0
 var phase_t := 0.0
 var hit_cd := 0.0
-var mirror := false
 
 
 func _ready() -> void:
@@ -30,7 +29,7 @@ func _physics_process(delta: float) -> void:
 				phase_t = 0.0
 				Sfx.play("spit")
 		1:
-			if not mirror and hit_cd <= 0.0:
+			if hit_cd <= 0.0:
 				var pl = null
 				var pd := 1000000000.0
 				for p in get_tree().get_nodes_in_group("player"):

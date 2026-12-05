@@ -8,7 +8,6 @@ const H := 640.0
 var velocity := Vector2.ZERO
 var damage := 8.0
 var lifetime := 2.4
-var mirror := false
 
 
 func _physics_process(delta: float) -> void:
@@ -26,7 +25,7 @@ func _physics_process(delta: float) -> void:
 			if d < pd:
 				pd = d
 				player = p
-		if not mirror and player != null and pd < player.radius + 6.0:
+		if player != null and pd < player.radius + 6.0:
 			player.take_damage(damage, "зига чёрного славянина")
 			Game.request_blood(position, Color("50405a"), 6)
 			queue_free()

@@ -46,46 +46,8 @@ func _ready() -> void:
 	_make_decorations()
 
 
-func _ip_char(key: int) -> String:
-	match key:
-		KEY_0, KEY_KP_0:
-			return "0"
-		KEY_1, KEY_KP_1:
-			return "1"
-		KEY_2, KEY_KP_2:
-			return "2"
-		KEY_3, KEY_KP_3:
-			return "3"
-		KEY_4, KEY_KP_4:
-			return "4"
-		KEY_5, KEY_KP_5:
-			return "5"
-		KEY_6, KEY_KP_6:
-			return "6"
-		KEY_7, KEY_KP_7:
-			return "7"
-		KEY_8, KEY_KP_8:
-			return "8"
-		KEY_9, KEY_KP_9:
-			return "9"
-		KEY_PERIOD, KEY_KP_PERIOD:
-			return "."
-		_:
-			return ""
-
-
 func _unhandled_input(event: InputEvent) -> void:
-	if Net.active and not Net.is_host:
-		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if Game.state == Game.State.MENU and Game.game_mode == 3 and Game.menu_row == 5:
-			if event.physical_keycode == KEY_BACKSPACE:
-				Game.net_ip = Game.net_ip.substr(0, maxi(0, Game.net_ip.length() - 1))
-				return
-			var ch := _ip_char(event.physical_keycode)
-			if ch != "" and Game.net_ip.length() < 15:
-				Game.net_ip += ch
-				return
 		if Game.state == Game.State.MENU:
 			match event.physical_keycode:
 				KEY_W, KEY_UP:
@@ -122,29 +84,22 @@ func _physics_process(delta: float) -> void:
 
 
 func _on_state_changed(new_state: int) -> void:
-	if Net.active and not Net.is_host:
-		return
 	if new_state == Game.State.STORY:
-		_start_life()
-	elif new_state == Game.State.PLAY and Game.game_mode == 3 and Net.active:
 		_start_life()
 	elif new_state == Game.State.PLAY and not is_instance_valid(Game.player):
 		_start_arena()
 
 
 func _on_level_up(_lvl: int) -> void:
-	var first := true
-	for pl in get_tree().get_nodes_in_group("player"):
-		pl.apply_level_up(first == false and Net.active == false)
-		first = false
+	var pl = Game.player
+	if is_instance_valid(pl):
+		pl.apply_level_up()
 
 
 func _start_life() -> void:
 	for child in get_children():
 		if child != hud:
 			child.queue_free()
-	if Net.active and Net.is_host:
-		Net.send_reset_world()
 	particles.clear()
 	shake = 0.0
 	spawn_timer = 0.4
@@ -171,19 +126,6 @@ func _start_life() -> void:
 	player.died.connect(_on_player_died.bind(0))
 	player.shot_fired.connect(_on_player_shot)
 	player.hurt.connect(_on_player_hurt)
-	if Game.game_mode == 1:
-		var p2 = PlayerScene.instantiate()
-		p2.position = Vector2(W / 2.0 - 60.0, H / 2.0 + 30.0)
-		p2.player_index = 1
-		add_child(p2)
-		p2.died.connect(_on_player_died.bind(1))
-		p2.shot_fired.connect(_on_player_shot)
-		p2.hurt.connect(_on_player_hurt)
-		if Net.active and Net.is_host:
-			Net.send_player_spawn(1, p2.position)
-
-	if Net.active and Net.is_host:
-		Net.send_player_spawn(0, player.position)
 	if Game.life == 1:
 		_spawn_pickup(Vector2(W / 2.0 + 40.0, H / 2.0 + 10.0), "rifle")
 	else:
@@ -197,10 +139,6 @@ func _start_life() -> void:
 		ex.modulate = Color(0.75, 0.8, 0.75)
 		add_child(ex)
 		ex.mob_died.connect(_on_mob_died)
-		if Net.active and Net.is_host:
-			Net.register_mob(ex, "zombie")
-	if Game.is_coop():
-		_spawn_pickup(Vector2(W / 2.0 - 20.0, H / 2.0 + 60.0), "rifle")
 
 
 func _tick_play(delta: float) -> void:
@@ -209,8 +147,6 @@ func _tick_play(delta: float) -> void:
 		particles[i].t -= delta
 		if particles[i].t <= 0.0:
 			particles.remove_at(i)
-	if Net.active and not Net.is_host:
-		return
 	if Game.life > 5:
 		spike_timer -= delta
 		if spike_timer <= 0.0:
@@ -222,8 +158,6 @@ func _tick_play(delta: float) -> void:
 			var ang := rng.randf_range(0.0, TAU)
 			sp.position = (base + Vector2(cos(ang), sin(ang)) * rng.randf_range(90.0, 320.0)).clamp(Vector2(60.0, 60.0), Vector2(W - 60.0, H - 60.0))
 			add_child(sp)
-			if Net.active and Net.is_host:
-				Net.send_spike(sp.position)
 	if Game.game_mode == 2:
 		arena_timer -= delta
 		if arena_timer <= 0.0:
@@ -302,8 +236,6 @@ func _spawn_mob(type: String) -> void:
 		z.speed *= 1.15
 	add_child(z)
 	z.mob_died.connect(_on_mob_died)
-	if Net.active and Net.is_host:
-		Net.register_mob(z, "potato" if Game.life == Game.BOSS_LIFE else type)
 	wave_spawned += 1
 
 
@@ -351,8 +283,6 @@ func _spawn_vanguard() -> void:
 	boss.dmg = maxf(1.0, boss.dmg * (1.0 + (Game.life - 1) * 0.2) * Game.weaken)
 	add_child(boss)
 	boss.mob_died.connect(_on_mob_died)
-	if Net.active and Net.is_host:
-		Net.register_mob(boss, "robe_boss")
 	for k in 6:
 		var s = DarkSlavScene.instantiate()
 		s.position = boss.position + Vector2(cos(TAU * float(k) / 6.0), sin(TAU * float(k) / 6.0)) * 70.0
@@ -361,8 +291,6 @@ func _spawn_vanguard() -> void:
 		s.dmg = maxf(1.0, s.dmg * (1.0 + (Game.life - 1) * 0.2) * Game.weaken)
 		add_child(s)
 		s.mob_died.connect(_on_mob_died)
-		if Net.active and Net.is_host:
-			Net.register_mob(s, "dark_slav")
 	Game.push_msg("АРМИЯ ЧЁРНЫХ СЛАВЯН КИДАЕТ ЗИГИ!", Color("ff8080"))
 	Game.push_msg("ВЛАДЫКА В БЕЛО-КРАСНОЙ РЯСЕ ВЕДЁТ ИХ", Color("ffd0d0"))
 	Sfx.play("boss")
@@ -378,8 +306,6 @@ func _spawn_boss() -> void:
 	b.dmg = maxf(2.0, 26.0 * Game.weaken * hard)
 	add_child(b)
 	b.mob_died.connect(_on_mob_died)
-	if Net.active and Net.is_host:
-		Net.register_mob(b, "boss")
 	Game.boss = b
 	boss_spawned = true
 	Game.push_msg("ЗОМБАРЬ ЛУКАШЕНКО ИДЁТ ЗА ТОБОЙ", Color("ff8080"))
@@ -391,8 +317,6 @@ func _spawn_pickup(pos: Vector2, kind: String) -> void:
 	p.position = pos
 	p.kind = kind
 	add_child(p)
-	if Net.active and Net.is_host:
-		Net.register_pickup(p)
 
 
 func _on_player_died(cause: String, idx: int = 0) -> void:
@@ -415,8 +339,6 @@ func _on_player_hurt() -> void:
 
 func _on_mob_died(mob: Node2D) -> void:
 	_spawn_blood(mob.position, Color("5a7a2a"), 14)
-	if Net.active and Net.is_host:
-		Net.send_mob_die(mob.net_id)
 	if mob == Game.boss:
 		Game.boss = null
 		Game.boss_defeated()

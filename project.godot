@@ -15,7 +15,6 @@ config/icon="res://icon.svg"
 
 Game="*res://autoload/game_state.gd"
 Sfx="*res://autoload/sfx.gd"
-Net="*res://autoload/net.gd"
 
 [display]
 

@@ -5,7 +5,6 @@ extends Node
 
 var _player: AudioStreamPlayer
 var _sounds := {}
-var _last_played := {}
 
 
 func _ready() -> void:
@@ -27,15 +26,7 @@ func _ready() -> void:
 	}
 
 
-func play(sfx_name: String, forwarded := false) -> void:
-	if Net.active:
-		if Net.is_host and not forwarded:
-			Net.send_sfx(sfx_name)
-		elif forwarded and not Net.is_host:
-			var now := Time.get_ticks_msec()
-			if _last_played.has(sfx_name) and now - int(_last_played[sfx_name]) < 90:
-				return
-	_last_played[sfx_name] = Time.get_ticks_msec()
+func play(sfx_name: String) -> void:
 	if _sounds.has(sfx_name):
 		_player.stream = _sounds[sfx_name]
 		_player.play()
