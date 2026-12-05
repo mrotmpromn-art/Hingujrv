@@ -100,9 +100,9 @@ func _start_life() -> void:
 	wave_break = 0.0
 	boss_spawned = false
 	if Game.life == Game.BOSS_LIFE:
-		wave_quota = 8
+		wave_quota = 16
 	else:
-		wave_quota = 4 + Game.life + Game.wave_index
+		wave_quota = 8 + Game.life * 2 + Game.wave_index * 2
 	Game.clear_messages()
 	Game.push_msg("Волна 1/%d" % Game.WAVES_PER_LIFE, Color("ffe9a0"))
 	Game.boss = null
@@ -145,7 +145,7 @@ func _tick_play(delta: float) -> void:
 			Game.wave_index += 1
 			wave_spawned = 0
 			spawn_timer = 0.4
-			wave_quota = 4 + Game.life + Game.wave_index
+			wave_quota = 8 + Game.life * 2 + Game.wave_index * 2
 			Game.push_msg("Волна %d/%d" % [Game.wave_index, Game.WAVES_PER_LIFE], Color("ffe9a0"))
 		return
 	if wave_spawned < wave_quota:
@@ -253,13 +253,15 @@ func _on_mob_died(mob: Node2D) -> void:
 		return
 	var roll := rng.randf()
 	var r := 0.5 if Game.hardcore else 1.0
-	if roll < 0.30 * r:
+	if roll < 0.34 * r:
 		_spawn_pickup(mob.position, "ammo")
-	elif roll < 0.44 * r:
+	elif roll < 0.48 * r:
 		_spawn_pickup(mob.position, "medkit")
-	elif roll < 0.56 * r:
+	elif roll < 0.60 * r:
 		_spawn_pickup(mob.position, "canned")
-	elif roll < 0.64 * r:
+	elif roll < 0.66 * r:
+		_spawn_pickup(mob.position, "boots")
+	elif roll < 0.72 * r:
 		_spawn_pickup(mob.position, "fish")
 
 

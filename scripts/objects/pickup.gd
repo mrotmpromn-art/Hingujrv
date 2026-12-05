@@ -21,8 +21,8 @@ func _physics_process(delta: float) -> void:
 func _collect(player: Node2D) -> void:
 	match kind:
 		"ammo":
-			player.reserve += 10
-			Game.push_msg("+10 патронов", Color("ffe9a0"))
+			player.reserve += 25
+			Game.push_msg("+25 патронов (общий запас)", Color("ffe9a0"))
 		"medkit":
 			player.inv_medkit += 1
 			Game.push_msg("Подобрана аптечка (3 — использовать)", Color("c0ffd0"))
@@ -32,6 +32,8 @@ func _collect(player: Node2D) -> void:
 		"fish":
 			player.inv_fish += 1
 			Game.push_msg("Подобрана рыба. Есть риск… (2 — съесть)")
+		"boots":
+			player.apply_boots()
 	Sfx.play("pick")
 	queue_free()
 
@@ -52,6 +54,9 @@ func _draw() -> void:
 			_box(Color("9aa4ae"), "K")
 		"fish":
 			_box(Color("7aa7c0"), "F")
+		"boots":
+			draw_rect(Rect2(-5.0, -8.0, 6.0, 12.0), Color("8a5a2a"))
+			draw_rect(Rect2(-5.0, 2.0, 12.0, 4.0), Color("6a4520"))
 
 
 func _box(c: Color, glyph: String) -> void:

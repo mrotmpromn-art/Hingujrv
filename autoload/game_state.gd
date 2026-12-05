@@ -21,6 +21,23 @@ const SKINS := [
 	{"name": "Картошка", "body": Color(0.85, 0.68, 0.38), "head": Color(0.92, 0.8, 0.52), "legs": Color(0.4, 0.32, 0.18)},
 ]
 
+## Арсенал: оружие i открывается на уровне (жизни) i+1.
+## dmg — урон; interval — между выстрелами; mag — магазин; pellets — пуль за выстрел;
+## spread — разброс; speed — скорость пули; splash/radius — урон по площади;
+## pierce — сколько врагов пробивает одна пуля.
+const WEAPONS := [
+	{"name": "Пистолет", "dmg": 22.0, "interval": 0.28, "mag": 12, "pellets": 1, "spread": 0.03, "speed": 840.0, "splash": 0.0, "radius": 0.0, "pierce": 1},
+	{"name": "Дробовик", "dmg": 13.0, "interval": 0.85, "mag": 6, "pellets": 5, "spread": 0.22, "speed": 760.0, "splash": 0.0, "radius": 0.0, "pierce": 1},
+	{"name": "Автомат", "dmg": 16.0, "interval": 0.13, "mag": 30, "pellets": 1, "spread": 0.06, "speed": 900.0, "splash": 0.0, "radius": 0.0, "pierce": 1},
+	{"name": "Винтовка", "dmg": 70.0, "interval": 1.0, "mag": 5, "pellets": 1, "spread": 0.005, "speed": 1400.0, "splash": 0.0, "radius": 0.0, "pierce": 2},
+	{"name": "Пулемёт", "dmg": 18.0, "interval": 0.09, "mag": 50, "pellets": 1, "spread": 0.09, "speed": 950.0, "splash": 0.0, "radius": 0.0, "pierce": 1},
+	{"name": "Гранатомёт", "dmg": 55.0, "interval": 1.1, "mag": 4, "pellets": 1, "spread": 0.0, "speed": 520.0, "splash": 60.0, "radius": 70.0, "pierce": 1},
+	{"name": "Тесла", "dmg": 30.0, "interval": 0.35, "mag": 14, "pellets": 1, "spread": 0.0, "speed": 1100.0, "splash": 0.0, "radius": 0.0, "pierce": 3},
+	{"name": "Миниган", "dmg": 20.0, "interval": 0.06, "mag": 80, "pellets": 1, "spread": 0.12, "speed": 1000.0, "splash": 0.0, "radius": 0.0, "pierce": 1},
+	{"name": "Рельсотрон", "dmg": 160.0, "interval": 1.3, "mag": 3, "pellets": 1, "spread": 0.0, "speed": 2000.0, "splash": 0.0, "radius": 0.0, "pierce": 99},
+	{"name": "Ракетница", "dmg": 120.0, "interval": 1.2, "mag": 4, "pellets": 1, "spread": 0.0, "speed": 560.0, "splash": 130.0, "radius": 95.0, "pierce": 1},
+]
+
 var state: int = State.MENU
 var life := 1
 var wave_index := 1

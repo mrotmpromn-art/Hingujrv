@@ -1,7 +1,7 @@
 extends Node2D
 
-## Игрок: движение, прицел через узел Gun, стрельба, инвентарь,
-## отравление едой и прокачка уровней (Game.add_xp -> apply_level_up).
+## Игрок: движение, прицел, арсенал оружия (пистолет…ракетница),
+## общий запас патронов, инвентарь (консервы, рыба, аптечка), ботинки.
 
 signal died(cause: String)
 signal shot_fired
@@ -12,8 +12,7 @@ const BulletScene := preload("res://scenes/objects/bullet.tscn")
 
 const W := 960.0
 const H := 640.0
-const FIRE_INTERVAL := 0.33
-const RELOAD_TIME := 1.2
+const HOTBAR := Rect2(280.0, 542.0, 400.0, 86.0)
 const POISON_TIME := 3.2
 const POISON_DPS := 33.0
 
@@ -23,8 +22,9 @@ var hp := 100.0
 var speed := 156.0
 var damage_bonus := 0.0
 var has_rifle := false
-var mag := 0
-var mag_size := 8
+var weapons_unlocked := 1
+var weapon_index := 0
+var mags: Array = []
 var reserve := 0
 var fire_cd := 0.0
 var reloading := 0.0
@@ -35,6 +35,7 @@ var tick_frame := 0
 var inv_canned := 0
 var inv_fish := 0
 var inv_medkit := 0
+var boots_count := 0
 var poison_time := 0.0
 var poison_cause := ""
 var poison_puff_cd := 0.0
@@ -54,6 +55,7 @@ func _ready() -> void:
 	if gun != null:
 		gun.visible = false
 	apply_skin()
+	setup_weapons()
 
 
 func apply_skin() -> void:
@@ -68,6 +70,40 @@ func apply_skin() -> void:
 		leg_l.color = s.legs
 	if leg_r != null:
 		leg_r.color = s.legs
+
+
+func setup_weapons() -> void:
+	weapons_unlocked = mini(Game.life, Game.WEAPONS.size())
+	weapon_index = mini(weapon_index, weapons_unlocked - 1)
+	mags.clear()
+	for i in weapons_unlocked:
+		mags.append(Game.WEAPONS[i].mag)
+
+
+func weapon() -> Dictionary:
+	return Game.WEAPONS[weapon_index]
+
+
+func cur_mag() -> int:
+	if weapon_index < mags.size():
+		return mags[weapon_index]
+	return 0
+
+
+func cycle_weapon(dir: int) -> void:
+	if not has_rifle or weapons_unlocked <= 1:
+		return
+	weapon_index = wrapi(weapon_index + dir, 0, weapons_unlocked)
+	reloading = 0.0
+	Sfx.play("reload")
+
+
+func select_weapon(i: int) -> void:
+	if not has_rifle or i < 0 or i >= weapons_unlocked or i == weapon_index:
+		return
+	weapon_index = i
+	reloading = 0.0
+	Sfx.play("reload")
 
 
 func _physics_process(delta: float) -> void:
@@ -98,17 +134,19 @@ func _tick(delta: float) -> void:
 		reloading -= delta
 		if reloading <= 0.0:
 			reloading = 0.0
-			var take := mini(mag_size - mag, reserve)
-			mag += take
+			var w: Dictionary = weapon()
+			var take := mini(int(w.mag) - cur_mag(), reserve)
+			mags[weapon_index] = cur_mag() + take
 			reserve -= take
 			Sfx.play("reload")
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and has_rifle and fire_cd <= 0.0 and reloading <= 0.0:
-		if mag > 0:
-			mag -= 1
-			fire_cd = FIRE_INTERVAL
-			_shoot()
-		else:
-			_reload()
+		if not HOTBAR.has_point(get_global_mouse_position()):
+			if cur_mag() > 0:
+				mags[weapon_index] = cur_mag() - 1
+				fire_cd = float(weapon().interval)
+				_shoot()
+			else:
+				_reload()
 	if poison_time > 0.0:
 		poison_time -= delta
 		hp -= POISON_DPS * delta
@@ -155,23 +193,41 @@ func _unhandled_input(event: InputEvent) -> void:
 				use_medkit()
 			KEY_E:
 				interact()
+			KEY_Q:
+				cycle_weapon(1)
+			_:
+				pass
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			cycle_weapon(-1)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			cycle_weapon(1)
 
 
 func _shoot() -> void:
-	var a := aim + randf_range(-0.03, 0.03)
-	var b = BulletScene.instantiate()
-	b.position = position + Vector2(cos(a), sin(a)) * 20.0
-	b.velocity = Vector2(cos(a), sin(a)) * 840.0
-	b.damage = 34.0 + damage_bonus
-	get_parent().add_child(b)
+	var w: Dictionary = weapon()
+	var pellets := int(w.pellets)
+	for k in pellets:
+		var a := aim + randf_range(-float(w.spread), float(w.spread))
+		var b = BulletScene.instantiate()
+		b.position = position + Vector2(cos(a), sin(a)) * 20.0
+		b.velocity = Vector2(cos(a), sin(a)) * float(w.speed)
+		b.damage = float(w.dmg) + damage_bonus
+		b.splash = float(w.splash)
+		b.splash_radius = float(w.radius)
+		b.pierce = int(w.pierce)
+		get_parent().add_child(b)
 	shot_fired.emit()
 	Sfx.play("shot")
 
 
 func _reload() -> void:
-	if not has_rifle or reloading > 0.0 or mag >= mag_size or reserve <= 0:
+	if not has_rifle or reloading > 0.0:
 		return
-	reloading = RELOAD_TIME
+	var w: Dictionary = weapon()
+	if cur_mag() >= int(w.mag) or reserve <= 0:
+		return
+	reloading = 1.0 + float(w.mag) * 0.015
 
 
 func eat(kind: String) -> void:
@@ -211,6 +267,13 @@ func use_medkit() -> void:
 	Sfx.play("heal")
 
 
+func apply_boots() -> void:
+	boots_count += 1
+	speed *= 1.12
+	Game.push_msg("Ботинки: +12% к скорости (всего +%d%%)" % (boots_count * 12), Color("ffe9a0"))
+	Sfx.play("pick")
+
+
 func _start_poison(cause: String) -> void:
 	poison_time = POISON_TIME
 	poison_cause = cause
@@ -236,8 +299,9 @@ func interact() -> void:
 
 func give_rifle() -> void:
 	has_rifle = true
-	mag = mag_size
-	reserve = 40
+	reserve = 80
+	setup_weapons()
+	weapon_index = 0
 	if gun != null:
 		gun.visible = true
 	Sfx.play("pick")
@@ -266,7 +330,7 @@ func apply_level_up() -> void:
 			Game.push_msg("УРОВЕНЬ %d: +12% к скорости" % Game.player_level, Color("ffe9a0"))
 		2:
 			damage_bonus += 6.0
-			Game.push_msg("УРОВЕНЬ %d: +6 к урону ружья" % Game.player_level, Color("ffe9a0"))
+			Game.push_msg("УРОВЕНЬ %d: +6 к урону" % Game.player_level, Color("ffe9a0"))
 	Sfx.play("levelup")
 
 

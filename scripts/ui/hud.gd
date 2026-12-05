@@ -20,6 +20,23 @@ func _blink() -> bool:
 	return fmod(t, 1.0) < 0.66
 
 
+func _hotbar_rect() -> Rect2:
+	return Rect2(280.0, H - 98.0, 400.0, 86.0)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if Game.state != Game.State.PLAY:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var mpos := get_global_mouse_position()
+		var pl = Game.player
+		if _hotbar_rect().has_point(mpos) and is_instance_valid(pl):
+			var idx := int((mpos.x - 286.0) / 39.0)
+			if idx >= 0 and idx < 10:
+				pl.select_weapon(idx)
+				get_viewport().set_input_as_handled()
+
+
 func _center(text: String, y: float, size: int, color: Color) -> void:
 	draw_string(font, Vector2(0.0, y), text, HORIZONTAL_ALIGNMENT_CENTER, W, size, color)
 
@@ -111,19 +128,23 @@ func _draw_play_hud() -> void:
 	var frac := clampf(float(Game.player_xp) / float(Game.xp_needed()), 0.0, 1.0)
 	draw_rect(Rect2(lx + 8.0, ly + 44.0, 234.0 * frac, 6.0), Color("8adf5a"))
 	draw_string(font, Vector2(lx + 8.0, ly + 68.0), "Ур. %d · XP %d/%d · Убито: %d" % [Game.player_level, Game.player_xp, Game.xp_needed(), Game.total_kills], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("f2e4c0"))
-	draw_string(font, Vector2(lx + 8.0, ly + 82.0), "Уровень %d из %d" % [Game.life, Game.BOSS_LIFE], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("c7b48a"))
+	var boots_txt := "Ботинки +%d%%" % (p.boots_count * 12) if p.boots_count > 0 else "ботинок нет"
+	draw_string(font, Vector2(lx + 8.0, ly + 82.0), "Уровень %d/%d · %s" % [Game.life, Game.BOSS_LIFE, boots_txt], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("c7b48a"))
 
 	var rx := W - 232.0
 	_panel(Rect2(rx, ly, 220.0, 86.0))
 	if p.has_rifle:
-		var ammo_text := "ПЕРЕЗАРЯДКА…" if p.reloading > 0.0 else "%d / %d" % [p.mag, p.reserve]
-		draw_string(font, Vector2(rx, ly + 22.0), ammo_text, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 15, Color("f2e4c0"))
+		var wname: String = p.weapon().name
+		var ammo_text := "ПЕРЕЗАРЯДКА…" if p.reloading > 0.0 else "%s  %d/%d" % [wname, p.cur_mag(), p.reserve]
+		draw_string(font, Vector2(rx, ly + 22.0), ammo_text, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 14, Color("ffe9a0"))
 		draw_string(font, Vector2(rx, ly + 44.0), "консервы x%d · рыба x%d" % [p.inv_canned, p.inv_fish], HORIZONTAL_ALIGNMENT_CENTER, 220.0, 12, Color("f2e4c0"))
 		draw_string(font, Vector2(rx, ly + 62.0), "аптечка x%d (клавиша 3)" % p.inv_medkit, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 12, Color("c0ffd0"))
 	else:
 		draw_string(font, Vector2(rx, ly + 30.0), "Найди ружьё", HORIZONTAL_ALIGNMENT_CENTER, 220.0, 14, Color("f2e4c0"))
 		draw_string(font, Vector2(rx, ly + 52.0), "(жёлтая метка E)", HORIZONTAL_ALIGNMENT_CENTER, 220.0, 12, Color("f2e4c0"))
 	draw_string(font, Vector2(rx, ly + 80.0), "Жизни: %d/%d · Смертей: %d" % [Game.lives_left, Game.MAX_LIVES, Game.deaths], HORIZONTAL_ALIGNMENT_CENTER, 220.0, 12, Color("c7b48a"))
+
+	_draw_hotbar(p)
 
 	var zw := 300.0
 	_panel(Rect2(W / 2.0 - zw / 2.0, 12.0, zw, 24.0))
@@ -150,6 +171,27 @@ func _draw_play_hud() -> void:
 		var pulse := 0.18 + sin(t * 18.0) * 0.08
 		draw_rect(Rect2(0.0, 0.0, W, H), Color(0.23, 0.63, 0.16, pulse))
 		_center("ОТРАВЛЕНИЕ!", 90.0, 22, Color("c8ffc0"))
+
+
+func _draw_hotbar(p) -> void:
+	var hb := _hotbar_rect()
+	_panel(hb)
+	draw_string(font, Vector2(hb.position.x + 6.0, hb.position.y + 14.0), "ОРУЖИЕ (Q/E, колесо или клик)", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("8a6f3c"))
+	var cur_name: String = p.weapon().name if p.has_rifle else "—"
+	draw_string(font, Vector2(hb.position.x + hb.size.x - 6.0, hb.position.y + 14.0), cur_name, HORIZONTAL_ALIGNMENT_RIGHT, -1, 11, Color("ffe9a0"))
+	for i in 10:
+		var slot := Rect2(hb.position.x + 6.0 + i * 39.0, hb.position.y + 20.0, 36.0, 28.0)
+		var locked: bool = i >= p.weapons_unlocked
+		var selected: bool = i == p.weapon_index and p.has_rifle
+		var bg := Color("5a4516") if selected else Color(0.16, 0.13, 0.07, 0.9)
+		if locked:
+			bg = Color(0.08, 0.07, 0.05, 0.6)
+		draw_rect(slot, bg)
+		var border := Color("ffe9a0") if selected else Color(0.35, 0.28, 0.15, 1.0)
+		draw_rect(slot, border, false, 1.5)
+		var label := str((i + 1) % 10) if i < p.weapons_unlocked else "✕"
+		draw_string(font, Vector2(slot.position.x, slot.position.y + 19.0), label, HORIZONTAL_ALIGNMENT_CENTER, 36.0, 13, Color("f2e4c0") if not locked else Color(0.4, 0.36, 0.3, 0.7))
+	draw_string(font, Vector2(hb.position.x + 6.0, hb.position.y + 74.0), "1 — консервы x%d   2 — рыба x%d   3 — аптечка x%d   патроны: %d" % [p.inv_canned, p.inv_fish, p.inv_medkit, p.reserve], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("c7b48a"))
 
 
 func _draw_death() -> void:

@@ -13,6 +13,7 @@ func _ready() -> void:
 	add_child(_player)
 	_sounds = {
 		"shot": _make_wav(900.0, 200.0, 0.08, "noise", 0.30),
+		"boom": _make_wav(130.0, 30.0, 0.3, "noise", 0.32),
 		"hit": _make_wav(340.0, 190.0, 0.07, "sine", 0.22),
 		"die": _make_wav(150.0, 45.0, 0.32, "sine", 0.30),
 		"pick": _make_wav(520.0, 760.0, 0.09, "sine", 0.20),
