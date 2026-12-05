@@ -40,6 +40,10 @@ var boots_count := 0
 var poison_time := 0.0
 var poison_cause := ""
 var poison_puff_cd := 0.0
+var super_cd := 0.0
+var super_cd_max := 1.0
+var super_ring_t := -1.0
+var super_ring_radius := 0.0
 
 var visual: Node2D = null
 var gun: Node2D = null
@@ -133,6 +137,11 @@ func _tick(delta: float) -> void:
 	aim = (get_global_mouse_position() - position).angle()
 	invuln = maxf(0.0, invuln - delta)
 	fire_cd = maxf(0.0, fire_cd - delta)
+	super_cd = maxf(0.0, super_cd - delta)
+	if super_ring_t >= 0.0:
+		super_ring_t += delta
+		if super_ring_t > 0.5:
+			super_ring_t = -1.0
 	if reloading > 0.0:
 		reloading -= delta
 		if reloading <= 0.0:
@@ -198,6 +207,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				interact()
 			KEY_Q:
 				cycle_weapon(1)
+			KEY_SPACE, KEY_F:
+				use_super()
 			_:
 				pass
 	elif event is InputEventMouseButton and event.pressed:
@@ -270,6 +281,31 @@ func use_medkit() -> void:
 	hp = minf(hp + 50.0, max_hp)
 	Game.push_msg("+50 HP. Аптечка выручила.", Color("c0ffd0"))
 	Sfx.play("heal")
+
+
+func use_super() -> void:
+	if not has_rifle:
+		Game.push_msg("Сначала найди ружьё (E).", Color("c7b48a"))
+		return
+	if super_cd > 0.0:
+		Game.push_msg("Супер-сила не готова: ещё %d с" % int(ceil(super_cd)), Color("c7b48a"))
+		return
+	var lvl := Game.player_level
+	super_ring_radius = 90.0 + 18.0 * float(lvl - 1)
+	var dmg := 30.0 + 12.0 * float(lvl - 1) + damage_bonus
+	super_cd_max = maxf(3.0, 10.0 - float(lvl) * 0.5)
+	super_cd = super_cd_max
+	super_ring_t = 0.0
+	for z in get_tree().get_nodes_in_group("zombies"):
+		var d = position.distance_to(z.position)
+		if d < super_ring_radius + float(z.radius):
+			z.take_damage(dmg)
+			if z.hp > 0.0:
+				var push = (z.position - position).normalized()
+				z.position += push * (10.0 if z.is_boss else 48.0)
+	Game.request_blood(position, Color("ffe08a"), 20)
+	Sfx.play("boom")
+	Game.push_msg("СУПЕР-СИЛА (ур. %d): урон %d, радиус %d" % [lvl, int(dmg), int(super_ring_radius)], Color("ffe08a"))
 
 
 func apply_boots() -> void:
@@ -421,3 +457,11 @@ func _build_gun() -> void:
 
 func _draw() -> void:
 	draw_circle(Vector2(0.0, 15.0), 9.0, Color(0.0, 0.0, 0.0, 0.18))
+	if super_ring_t >= 0.0:
+		var prog := clampf(super_ring_t / 0.5, 0.0, 1.0)
+		var rr := super_ring_radius * (0.25 + 0.75 * prog)
+		draw_arc(Vector2.ZERO, rr, 0.0, TAU, 48, Color(1.0, 0.88, 0.4, 1.0 - prog), 4.0)
+		draw_arc(Vector2.ZERO, rr * 0.7, 0.0, TAU, 40, Color(1.0, 0.7, 0.2, (1.0 - prog) * 0.5), 2.0)
+	if super_cd > 0.0:
+		var left := 1.0 - super_cd / super_cd_max
+		draw_arc(Vector2.ZERO, 22.0, -PI / 2.0, -PI / 2.0 + TAU * left, 24, Color(1.0, 0.85, 0.35, 0.5), 2.0)
