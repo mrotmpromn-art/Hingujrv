@@ -45,6 +45,7 @@ var leg_r: Polygon2D = null
 
 
 func _ready() -> void:
+	add_to_group("player")
 	visual = get_node_or_null("Visual") as Node2D
 	gun = get_node_or_null("Visual/Gun") as Node2D
 	leg_l = get_node_or_null("Visual/LegL") as Polygon2D
