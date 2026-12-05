@@ -3,7 +3,7 @@ extends Node2D
 ## Медленный большой снаряд изо рта Колосса: большой, медленный, больно бьёт.
 
 var velocity := Vector2.ZERO
-var damage := 18.0
+@export var damage := 18.0
 var lifetime := 6.0
 
 

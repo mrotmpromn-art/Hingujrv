@@ -2,6 +2,10 @@ extends "res://scripts/mobs/mob_base.gd"
 
 ## Зомби-бомбер: быстрый, при смерти взрывается и ранит игрока рядом.
 
+@export var explosion_radius := 95.0
+@export var explosion_dmg_mult := 1.8
+
+
 func _init() -> void:
 	radius = 14.0
 	max_hp = 45.0
@@ -14,8 +18,8 @@ func _init() -> void:
 
 func _die() -> void:
 	var player = _nearest_player()
-	if player != null and position.distance_to(player.position) < 95.0:
-		player.take_damage(maxf(6.0, dmg * 1.8), "взрыв зомби-бомбера")
+	if player != null and position.distance_to(player.position) < explosion_radius:
+		player.take_damage(maxf(6.0, dmg * explosion_dmg_mult), "взрыв зомби-бомбера")
 	Game.request_blood(position, Color("ff8040"), 26)
 	Sfx.play("boom")
 	super._die()

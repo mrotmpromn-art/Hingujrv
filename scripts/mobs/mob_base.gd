@@ -8,18 +8,26 @@ signal mob_died(mob)
 const AcidScene := preload("res://scenes/objects/acid.tscn")
 var projectile_scene: PackedScene = AcidScene
 
-var radius := 13.0
-var max_hp := 60.0
-var hp := 60.0
-var speed := 50.0
-var dmg := 12.0
-var xp_value := 1
+@export var radius := 13.0
+@export var max_hp := 60.0
+@export var hp := 60.0
+@export var speed := 50.0
+@export var dmg := 12.0
+@export var xp_value := 1
 var dormant := false
 var is_boss := false
 var drops_weapon := -1
 var display_name := "ГЛАВНЫЙ ЗОМБАРЬ"
-var ranged := false
-var preferred_range := 230.0
+@export var ranged := false
+@export var preferred_range := 230.0
+@export_group("ИИ моба")
+@export var attack_interval := 0.9
+@export var spit_interval := 2.2
+@export var spit_range := 340.0
+@export var spit_speed := 216.0
+@export var charge_interval := 5.3
+@export var charge_time := 1.15
+@export var charge_boost := 2.6
 var hit_t := 0.0
 var atk_cd := 0.0
 var spit_cd := 1.0
@@ -94,30 +102,30 @@ func _physics_process(delta: float) -> void:
 	if is_boss:
 		charge_cd -= delta
 		if charge_cd <= 0.0 and charging <= 0.0:
-			charging = 1.15
-			charge_cd = 5.3
+			charging = charge_time
+			charge_cd = charge_interval
 			Game.push_msg("Зомбарь яростно мчится к тебе!", Color("ff8080"))
 		if charging > 0.0:
 			charging -= delta
 
-	var boost := 2.6 if charging > 0.0 else 1.0
+	var boost := charge_boost if charging > 0.0 else 1.0
 	var want_close = radius + player.radius + 2.0
 	if ranged:
 		if d > preferred_range:
 			position += dir * speed * delta
 		spit_cd -= delta
-		if d < 340.0 and spit_cd <= 0.0:
-			spit_cd = 2.2
+		if d < spit_range and spit_cd <= 0.0:
+			spit_cd = spit_interval
 			_spit(dir)
 	else:
 		if d > want_close * 0.8 or charging > 0.0:
 			position += dir * speed * boost * delta
 		atk_cd -= delta
 		if d < want_close and atk_cd <= 0.0:
-			atk_cd = 0.9
+			atk_cd = attack_interval
 			var cause := "удар главного зомбаря" if is_boss else "зомби разорвали тебя"
 			player.take_damage(dmg, cause)
-	position = position.clamp(Vector2(-40.0, -40.0), Vector2(1000.0, 680.0))
+	position = position.clamp(Vector2(-40.0, -40.0), Vector2(Game.world_w + 40.0, Game.world_h + 40.0))
 
 	_animate()
 	queue_redraw()
@@ -137,7 +145,7 @@ func _animate() -> void:
 func _spit(dir: Vector2) -> void:
 	var a = projectile_scene.instantiate()
 	a.position = position + dir * (radius + 6.0)
-	a.velocity = dir * 216.0
+	a.velocity = dir * spit_speed
 	a.damage = maxf(1.0, dmg)
 	get_parent().add_child(a)
 	Sfx.play("spit")

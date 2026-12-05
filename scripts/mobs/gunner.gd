@@ -3,6 +3,11 @@ extends "res://scripts/mobs/mob_base.gd"
 ## Оружейник — мини-босс в конце уровня. Носит новое оружие и стреляет им,
 ## но урон пуль уменьшен на 80%. При смерти роняет оружие (drops_weapon).
 
+@export var dmg_cut := 0.2
+@export var bullet_speed_min := 240.0
+@export var bullet_speed_frac := 0.5
+
+
 func _init() -> void:
 	radius = 16.0
 	max_hp = 260.0
@@ -21,8 +26,8 @@ func _spit(dir: Vector2) -> void:
 	var w: Dictionary = Game.WEAPONS[widx]
 	var b = projectile_scene.instantiate()
 	b.position = position + dir * (radius + 10.0)
-	b.velocity = dir * maxf(240.0, float(w.speed) * 0.5)
-	b.damage = maxf(1.0, float(w.dmg) * 0.2)
+	b.velocity = dir * maxf(bullet_speed_min, float(w.speed) * bullet_speed_frac)
+	b.damage = maxf(1.0, float(w.dmg) * dmg_cut)
 	get_parent().add_child(b)
 	Sfx.play("shot")
 

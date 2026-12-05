@@ -5,6 +5,10 @@ extends "res://scripts/mobs/mob_base.gd"
 
 const ZombieScene := preload("res://scenes/mobs/zombie.tscn")
 
+@export var spawn_interval := 7.0
+@export var spawn_count := 3
+@export var zombie_cap := 24
+
 var spawn_cd := 7.0
 
 
@@ -25,10 +29,10 @@ func _physics_process(delta: float) -> void:
 		return
 	spawn_cd -= delta
 	if spawn_cd <= 0.0:
-		spawn_cd = 7.0
-		if get_tree().get_nodes_in_group("zombies").size() < 24:
+		spawn_cd = spawn_interval
+		if get_tree().get_nodes_in_group("zombies").size() < zombie_cap:
 			var main_node = get_parent()
-			for k in 3:
+			for k in spawn_count:
 				var z = ZombieScene.instantiate()
 				z.position = position + Vector2(cos(TAU * float(k) / 3.0 + randf() * TAU), sin(TAU * float(k) / 3.0 + randf() * TAU)) * (radius + 14.0)
 				z.max_hp = maxf(10.0, z.max_hp * Game.weaken)

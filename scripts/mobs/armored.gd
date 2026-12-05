@@ -3,6 +3,9 @@ extends "res://scripts/mobs/mob_base.gd"
 ## Зомби-броневик: медленный и толстый, получает вдвое меньше урона
 ## благодаря ржавому бронелисту на груди.
 
+@export var armor_factor := 0.5
+
+
 func _init() -> void:
 	radius = 15.0
 	max_hp = 110.0
@@ -14,7 +17,7 @@ func _init() -> void:
 
 
 func take_damage(amount: float) -> void:
-	super.take_damage(amount * 0.5)
+	super.take_damage(amount * armor_factor)
 
 
 func _draw() -> void:

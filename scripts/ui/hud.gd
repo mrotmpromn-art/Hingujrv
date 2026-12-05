@@ -133,7 +133,7 @@ func _draw_play_hud() -> void:
 	var frac := clampf(float(Game.player_xp) / float(Game.xp_needed()), 0.0, 1.0)
 	draw_rect(Rect2(lx + 8.0, ly + 44.0, 234.0 * frac, 6.0), Color("8adf5a"))
 	draw_string(font, Vector2(lx + 8.0, ly + 68.0), "Ур. %d · XP %d/%d · Убито: %d" % [Game.player_level, Game.player_xp, Game.xp_needed(), Game.total_kills], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("f2e4c0"))
-	var boots_txt := "Ботинки +%d%%" % (p.boots_count * 12) if p.boots_count > 0 else "ботинок нет"
+	var boots_txt := "Ботинки +%d%%" % (p.boots_count * int(p.boots_bonus_pct)) if p.boots_count > 0 else "ботинок нет"
 	draw_string(font, Vector2(lx + 8.0, ly + 82.0), "Уровень %d/%d · %s" % [Game.life, Game.BOSS_LIFE, boots_txt], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("c7b48a"))
 
 	var rx := W - 232.0

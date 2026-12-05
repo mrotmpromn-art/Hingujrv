@@ -9,8 +9,16 @@ signal mob_died(mob)
 
 const MouthScene := preload("res://scenes/objects/mouth_shot.tscn")
 
-const ZONE_W := 336.0
 const HEAD_R := 55.0
+
+@export_group("Руки")
+@export var arm_interval := 6.0
+@export var arm_telegraph := 1.3
+@export var arm_zone_pct := 0.35
+@export var arm_damage := 28.0
+@export_group("Пасть")
+@export var mouth_interval := 4.5
+@export var mouth_speed := 110.0
 
 var hp := 1500.0
 var max_hp := 1500.0
@@ -23,6 +31,10 @@ var display_name := "КОЛОСС ПУСТОШИ"
 var arm_cd_l := 4.0
 var arm_cd_r := 6.0
 var mouth_cd := 3.0
+
+
+func zone_w() -> float:
+	return Game.world_w * clampf(arm_zone_pct, 0.05, 1.0)
 var telegraph_l := -1.0
 var telegraph_r := -1.0
 var zone_l := 0.0
@@ -43,12 +55,12 @@ func _physics_process(delta: float) -> void:
 	_arm_tick(delta, false)
 	mouth_cd -= delta
 	if mouth_cd <= 0.0:
-		mouth_cd = 4.5
+		mouth_cd = mouth_interval
 		var player = _nearest_player()
 		if player != null:
 			var m = MouthScene.instantiate()
 			m.position = Vector2(Game.world_w / 2.0, 10.0)
-			m.velocity = (player.position - m.position).normalized() * 110.0
+			m.velocity = (player.position - m.position).normalized() * mouth_speed
 			get_parent().add_child(m)
 			Sfx.play("spit")
 	queue_redraw()
@@ -61,22 +73,22 @@ func _arm_tick(delta: float, left: bool) -> void:
 		tel -= delta
 		if tel <= 0.0:
 			tel = -1.0
-			cd = 6.0
+			cd = arm_interval
 			var zone := zone_l if left else zone_r
 			var player = _nearest_player()
-			if player != null and player.position.x > zone and player.position.x < zone + ZONE_W:
-				player.take_damage(28.0, "удар руки Колосса")
+			if player != null and player.position.x > zone and player.position.x < zone + zone_w():
+				player.take_damage(arm_damage, "удар руки Колосса")
 			var main_node = get_parent()
 			if main_node != null and "shake" in main_node:
 				main_node.shake = 14.0
-			Game.request_blood(Vector2(zone + ZONE_W / 2.0, Game.world_h - 40.0), Color("8a6a40"), 18)
+			Game.request_blood(Vector2(zone + zone_w() / 2.0, Game.world_h - 40.0), Color("8a6a40"), 18)
 			Sfx.play("boom")
 	else:
 		cd -= delta
 		if cd <= 0.0:
-			cd = 6.0
-			tel = 1.3
-			var zone := randf_range(ZONE_W / 2.0, Game.world_w - ZONE_W / 2.0)
+			cd = arm_interval
+			tel = arm_telegraph
+			var zone := randf_range(zone_w() / 2.0, Game.world_w - zone_w() / 2.0)
 			if left:
 				zone_l = zone
 			else:
@@ -136,11 +148,11 @@ func _draw_arm(left: bool) -> void:
 	var tel := telegraph_l if left else telegraph_r
 	var zone := zone_l if left else zone_r
 	var arm_x := -Game.world_w / 2.0 + 60.0 if left else Game.world_w / 2.0 - 60.0
-	var reach_x := zone + ZONE_W / 2.0 - position.x
+	var reach_x := zone + zone_w() / 2.0 - position.x
 	if tel >= 0.0:
 		var pulse := 0.18 + 0.14 * absf(sin(Time.get_ticks_msec() / 1000.0 * 9.0))
-		draw_rect(Rect2(zone - position.x, 0.0, ZONE_W, Game.world_h), Color(0.9, 0.15, 0.1, pulse))
-		draw_rect(Rect2(zone - position.x, 0.0, ZONE_W, Game.world_h), Color(1.0, 0.3, 0.2, 0.7), false, 3.0)
+		draw_rect(Rect2(zone - position.x, 0.0, zone_w(), Game.world_h), Color(0.9, 0.15, 0.1, pulse))
+		draw_rect(Rect2(zone - position.x, 0.0, zone_w(), Game.world_h), Color(1.0, 0.3, 0.2, 0.7), false, 3.0)
 	var lift := -140.0 if tel < 0.0 else -40.0 + (1.3 - tel) * 220.0
 	var base := Vector2(arm_x, -position.y + 60.0)
 	var hand := Vector2(reach_x if tel >= 0.0 else arm_x * 0.3, lift - position.y + 60.0)

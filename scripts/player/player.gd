@@ -13,6 +13,23 @@ const BulletScene := preload("res://scenes/objects/bullet.tscn")
 @export_group("Персонаж")
 @export var body_size := 1.0 : set = _set_body_size
 @export var speed_mult := 1.0
+@export_group("Еда и аптечка")
+@export var food_heal := 25.0
+@export var food_poison_chance := 0.6
+@export var food_poison_dmg := 25.0
+@export var medkit_heal := 50.0
+@export_group("Супер-сила")
+@export var super_cost_hp := 20.0
+@export var super_min_hp := 20.0
+@export var super_dmg_base := 45.0
+@export var super_dmg_per_level := 15.0
+@export var super_radius_base := 120.0
+@export var super_radius_per_level := 22.0
+@export var super_cooldown := 12.0
+@export var super_cap_pct := 0.6
+@export_group("Ботинки")
+@export var boots_bonus_pct := 12.0
+@export var boots_cap_pct := 50.0
 
 const W := 960.0
 const H := 640.0
@@ -22,7 +39,7 @@ const POISON_DPS := 33.0
 
 var player_index := 0
 var radius := 13.0
-var max_hp := 100.0
+@export var max_hp := 100.0
 var hp := 100.0
 var speed := 156.0
 var damage_bonus := 0.0
@@ -75,6 +92,7 @@ func _ready() -> void:
 	scale = Vector2.ONE * body_size
 	radius = radius * body_size
 	speed = speed * maxf(0.2, speed_mult)
+	hp = max_hp
 
 
 func apply_skin() -> void:
@@ -284,7 +302,7 @@ func _shoot() -> void:
 		var b = BulletScene.instantiate()
 		b.position = position + Vector2(cos(a), sin(a)) * 20.0
 		b.velocity = Vector2(cos(a), sin(a)) * float(w.speed)
-		b.damage = float(w.dmg) + damage_bonus
+		b.damage = float(w.dmg) * Game.weapon_dmg_mult + damage_bonus
 		b.splash = float(w.splash)
 		b.splash_radius = float(w.radius)
 		b.pierce = int(w.pierce)
@@ -308,23 +326,23 @@ func eat(kind: String) -> void:
 		if inv_canned <= 0:
 			return
 		inv_canned -= 1
-		if randf() < 0.6:
-			Game.push_msg("Этот консерв протух… −25 HP", Color("9adf8a"))
+		if randf() < food_poison_chance:
+			Game.push_msg("Этот консерв протух… −%d HP" % int(food_poison_dmg), Color("9adf8a"))
 			_food_poison("отравление протухшими консервами")
 			return
-		hp = minf(hp + 25.0, max_hp)
-		Game.push_msg("+25 HP. Консервы были съедобны.", Color("c0ffd0"))
+		hp = minf(hp + food_heal, max_hp)
+		Game.push_msg("+%d HP. Консервы были съедобны." % int(food_heal), Color("c0ffd0"))
 		Sfx.play("pick")
 	else:
 		if inv_fish <= 0:
 			return
 		inv_fish -= 1
-		if randf() < 0.6:
-			Game.push_msg("Рыба была протухшей… −25 HP", Color("9adf8a"))
+		if randf() < food_poison_chance:
+			Game.push_msg("Рыба была протухшей… −%d HP" % int(food_poison_dmg), Color("9adf8a"))
 			_food_poison("отравление съеденной рыбой")
 			return
-		hp = minf(hp + 25.0, max_hp)
-		Game.push_msg("+25 HP. Рыба, на удивление, свежая.", Color("c0ffd0"))
+		hp = minf(hp + food_heal, max_hp)
+		Game.push_msg("+%d HP. Рыба, на удивление, свежая." % int(food_heal), Color("c0ffd0"))
 		Sfx.play("pick")
 
 
@@ -335,8 +353,8 @@ func use_medkit() -> void:
 		Game.push_msg("Аптечка не нужна: здоровье полное.")
 		return
 	inv_medkit -= 1
-	hp = minf(hp + 50.0, max_hp)
-	Game.push_msg("+50 HP. Аптечка выручила.", Color("c0ffd0"))
+	hp = minf(hp + medkit_heal, max_hp)
+	Game.push_msg("+%d HP. Аптечка выручила." % int(medkit_heal), Color("c0ffd0"))
 	Sfx.play("heal")
 
 
@@ -347,16 +365,16 @@ func use_super() -> void:
 	if super_cd > 0.0:
 		Game.push_msg("Супер-сила не готова: ещё %d с" % int(ceil(super_cd)), Color("c7b48a"))
 		return
-	if hp <= 20.0:
-		Game.push_msg("Слишком мало здоровья: супер-сила забирает 20 HP.", Color("ff8080"))
+	if hp <= super_min_hp:
+		Game.push_msg("Слишком мало здоровья: супер-сила забирает %d HP." % int(super_cost_hp), Color("ff8080"))
 		return
-	hp -= 20.0
+	hp -= super_cost_hp
 	var lvl := Game.player_level
-	super_ring_radius = 120.0 + 22.0 * float(lvl - 1)
-	var dmg := 45.0 + 15.0 * float(lvl - 1) + damage_bonus
+	super_ring_radius = super_radius_base + super_radius_per_level * float(lvl - 1)
+	var dmg := super_dmg_base + super_dmg_per_level * float(lvl - 1) + damage_bonus
 	var zhp := (55.0 + 5.0 * float(Game.life - 1)) * Game.weaken
-	dmg = minf(dmg, zhp * 0.6)
-	super_cd_max = 12.0
+	dmg = minf(dmg, zhp * super_cap_pct)
+	super_cd_max = super_cooldown
 	super_cd = super_cd_max
 	super_ring_t = 0.0
 	for z in get_tree().get_nodes_in_group("zombies"):
@@ -371,23 +389,23 @@ func use_super() -> void:
 	Game.request_blood(position, Color("ffd0a0"), 24)
 	Sfx.play("boom")
 	hurt.emit()
-	Game.push_msg("СУПЕР-СИЛА (ур. %d): урон %d, радиус %d, −20 HP" % [lvl, int(dmg), int(super_ring_radius)], Color("ffe08a"))
+	Game.push_msg("СУПЕР-СИЛА (ур. %d): урон %d, радиус %d, −%d HP" % [lvl, int(dmg), int(super_ring_radius), int(super_cost_hp)], Color("ffe08a"))
 
 
 func apply_boots() -> void:
-	var old_pct := mini(boots_count * 12, 50)
+	var old_pct := mini(int(boots_count * boots_bonus_pct), int(boots_cap_pct))
 	boots_count += 1
-	var new_pct := mini(boots_count * 12, 50)
+	var new_pct := mini(int(boots_count * boots_bonus_pct), int(boots_cap_pct))
 	if new_pct > old_pct:
-		speed *= 1.12
+		speed *= 1.0 + boots_bonus_pct / 100.0
 	else:
-		Game.push_msg("Предел ботинок: скорость больше не растёт (+50% макс).", Color("c7b48a"))
+		Game.push_msg("Предел ботинок: скорость больше не растёт (+%d%% макс)." % int(boots_cap_pct), Color("c7b48a"))
 		return
 	if leg_l != null:
 		leg_l.color = Color("5c3d1c")
 	if leg_r != null:
 		leg_r.color = Color("4a2f14")
-	Game.push_msg("Ботинки: +12%% к скорости (всего +%d%%)" % new_pct, Color("ffe9a0"))
+	Game.push_msg("Ботинки: +%d%% к скорости (всего +%d%%)" % [int(boots_bonus_pct), new_pct], Color("ffe9a0"))
 	Sfx.play("pick")
 
 
@@ -414,7 +432,7 @@ func _start_poison(cause: String, time := POISON_TIME, dps := POISON_DPS) -> voi
 
 
 func _food_poison(cause: String) -> void:
-	hp -= 25.0
+	hp -= food_poison_dmg
 	invuln = 0.4
 	Sfx.play("hurt")
 	hurt.emit()
@@ -442,7 +460,7 @@ func interact() -> void:
 
 func give_rifle() -> void:
 	has_rifle = true
-	reserve = 120
+	reserve = Game.start_reserve
 	setup_weapons()
 	weapon_index = 0
 	if gun != null:

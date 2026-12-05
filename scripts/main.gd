@@ -37,6 +37,28 @@ const H := 640.0
 @export var mob_speed_mult := 1.0
 @export var spawn_rate_mult := 1.0
 @export var loot_chance_mult := 1.0
+@export_group("Правила")
+@export var lives_count := 3
+@export var boss_level := 10
+@export var waves_per_level := 3
+@export var weaken_step_pct := 5.0
+@export var hardcore_mult := 1.6
+@export var hardcore_loot_mult := 0.5
+@export var xp_base := 6
+@export var xp_per_level := 4
+@export var weapon_dmg_mult := 1.0
+@export var ammo_per_pickup := 40
+@export var start_reserve := 120
+@export_group("Боссы")
+@export var lukashenko_hp := 900.0
+@export var potato_count := 6
+@export var robe_hp := 400.0
+@export var gunner_base_hp := 260.0
+@export var gunner_hp_per_level := 90.0
+@export var mass_hp := 600.0
+@export var final_hp := 1500.0
+@export_group("Звук")
+@export var sfx_volume := 1.0
 
 var decorations: Array = []
 var particles: Array = []
@@ -71,6 +93,16 @@ func _ready() -> void:
 	wh = world_size.y
 	Game.world_w = ww
 	Game.world_h = wh
+	Game.MAX_LIVES = maxi(1, lives_count)
+	Game.BOSS_LIFE = clampi(boss_level, 2, 99)
+	Game.WAVES_PER_LIFE = maxi(1, waves_per_level)
+	Game.weaken_step = clampf(weaken_step_pct / 100.0, 0.0, 0.9)
+	Game.xp_base = maxi(1, xp_base)
+	Game.xp_step = maxi(0, xp_per_level)
+	Game.weapon_dmg_mult = maxf(0.1, weapon_dmg_mult)
+	Game.ammo_per_pickup = maxi(1, ammo_per_pickup)
+	Game.start_reserve = maxi(0, start_reserve)
+	Sfx.volume_mult = clampf(sfx_volume, 0.0, 3.0)
 	var cl := CanvasLayer.new()
 	cl.layer = 100
 	add_child(cl)
@@ -293,7 +325,7 @@ func _edge_spawn_point() -> Vector2:
 func _spawn_mob(type: String) -> void:
 	var z = MobScenes[type].instantiate()
 	z.position = _edge_spawn_point()
-	var hard := 1.6 if Game.hardcore else 1.0
+	var hard := hardcore_mult if Game.hardcore else 1.0
 	z.max_hp = (z.max_hp + 5.0 * float(Game.life - 1)) * (1.0 + (Game.life - 1) * 0.35) * Game.weaken * hard * mob_hp_mult
 	z.hp = z.max_hp
 	z.dmg = maxf(1.0, z.dmg * (1.0 + (Game.life - 1) * 0.25) * Game.weaken * hard)
@@ -345,8 +377,8 @@ func _spawn_weapon_boss() -> void:
 		return
 	var g = GunnerScene.instantiate()
 	g.position = _edge_spawn_point()
-	var hard := 1.6 if Game.hardcore else 1.0
-	g.max_hp = (260.0 + 90.0 * float(Game.life - 1)) * Game.weaken * hard
+	var hard := hardcore_mult if Game.hardcore else 1.0
+	g.max_hp = (gunner_base_hp + gunner_hp_per_level * float(Game.life - 1)) * Game.weaken * hard
 	g.hp = g.max_hp
 	g.dmg = maxf(1.0, 10.0 * Game.weaken)
 	g.drops_weapon = Game.life
@@ -369,15 +401,15 @@ func _on_weapon_taken() -> void:
 func _spawn_lukashenko() -> void:
 	var b = BossScene.instantiate()
 	b.position = _edge_spawn_point()
-	var hard := 1.6 if Game.hardcore else 1.0
-	b.hp = 900.0 * Game.weaken * hard
+	var hard := hardcore_mult if Game.hardcore else 1.0
+	b.hp = lukashenko_hp * Game.weaken * hard
 	b.max_hp = b.hp
 	b.speed = 63.0 * 0.9 * (1.15 if Game.hardcore else 1.0)
 	b.dmg = maxf(2.0, 26.0 * Game.weaken * hard)
 	add_child(b)
 	b.mob_died.connect(_on_mob_died)
 	Game.boss = b
-	for k in 6:
+	for k in potato_count:
 		var pt = PotatoScene.instantiate()
 		pt.position = b.position + Vector2(cos(TAU * float(k) / 6.0), sin(TAU * float(k) / 6.0)) * 80.0
 		pt.max_hp = (85.0 + 5.0 * float(Game.life - 1)) * Game.weaken * hard
@@ -393,8 +425,8 @@ func _spawn_lukashenko() -> void:
 func _spawn_mass() -> void:
 	var m = MassBossScene.instantiate()
 	m.position = _edge_spawn_point()
-	var hard := 1.6 if Game.hardcore else 1.0
-	m.hp = 600.0 * Game.weaken * hard
+	var hard := hardcore_mult if Game.hardcore else 1.0
+	m.hp = mass_hp * Game.weaken * hard
 	m.max_hp = m.hp
 	m.speed = 34.0 * 0.9
 	m.dmg = maxf(2.0, 22.0 * Game.weaken * hard)
@@ -407,8 +439,8 @@ func _spawn_mass() -> void:
 
 func _spawn_final_boss() -> void:
 	var f = FinalBossScene.instantiate()
-	var hard := 1.6 if Game.hardcore else 1.0
-	f.hp = 1500.0 * Game.weaken * hard
+	var hard := hardcore_mult if Game.hardcore else 1.0
+	f.hp = final_hp * Game.weaken * hard
 	f.max_hp = f.hp
 	f.position = Vector2(ww / 2.0, -20.0)
 	add_child(f)
@@ -421,7 +453,7 @@ func _spawn_final_boss() -> void:
 func _spawn_vanguard() -> void:
 	var boss = RobeBossScene.instantiate()
 	boss.position = _edge_spawn_point()
-	boss.max_hp = 400.0 * (1.0 + (Game.life - 1) * 0.18) * Game.weaken
+	boss.max_hp = robe_hp * (1.0 + (Game.life - 1) * 0.18) * Game.weaken
 	boss.hp = boss.max_hp
 	boss.dmg = maxf(1.0, boss.dmg * (1.0 + (Game.life - 1) * 0.2) * Game.weaken)
 	boss.drops_weapon = 5
@@ -480,7 +512,7 @@ func _on_mob_died(mob: Node2D) -> void:
 		Game.push_msg("Оружие выпало! Подбери его.", Color("ffe9a0"))
 		return
 	var roll := rng.randf()
-	var r := 0.5 if Game.hardcore else 1.0
+	var r := hardcore_loot_mult if Game.hardcore else 1.0
 	var lr := maxf(0.0, loot_chance_mult)
 	if roll < minf(0.95, 0.38 * r * lr):
 		_spawn_pickup(mob.position, "ammo")

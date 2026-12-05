@@ -28,8 +28,8 @@ func _physics_process(delta: float) -> void:
 func _collect(player: Node2D) -> void:
 	match kind:
 		"ammo":
-			player.reserve += 40
-			Game.push_msg("+40 патронов (общий запас)", Color("ffe9a0"))
+			player.reserve += Game.ammo_per_pickup
+			Game.push_msg("+%d патронов (общий запас)" % Game.ammo_per_pickup, Color("ffe9a0"))
 		"medkit":
 			player.inv_medkit += 1
 			Game.push_msg("Подобрана аптечка (3 — использовать)", Color("c0ffd0"))

@@ -9,9 +9,9 @@ signal leveled_up(new_level: int)
 
 enum State { MENU, STORY, PLAY, DEATH, INTERLUDE, ENDING, GAMEOVER }
 
-const BOSS_LIFE := 10
-const WAVES_PER_LIFE := 3
-const MAX_LIVES := 3
+var BOSS_LIFE := 10
+var WAVES_PER_LIFE := 3
+var MAX_LIVES := 3
 
 const SKINS := [
 	{"name": "Сталкер", "body": Color(1, 1, 1), "head": Color(1, 1, 1), "legs": Color(0.3, 0.25, 0.18)},
@@ -45,6 +45,12 @@ var wave_index := 1
 var deaths := 0
 var total_kills := 0
 var weaken := 1.0
+var weaken_step := 0.05
+var xp_base := 6
+var xp_step := 4
+var weapon_dmg_mult := 1.0
+var ammo_per_pickup := 40
+var start_reserve := 120
 var player_level := 1
 var player_xp := 0
 var lives_left := MAX_LIVES
@@ -133,7 +139,7 @@ func weaken_pct() -> int:
 
 
 func xp_needed() -> int:
-	return 6 + (player_level - 1) * 4
+	return xp_base + (player_level - 1) * xp_step
 
 
 func add_xp(amount: int) -> void:
@@ -249,7 +255,7 @@ func _begin_life(n: int) -> void:
 
 func player_died(cause: String) -> void:
 	deaths += 1
-	weaken *= 0.95
+	weaken = maxf(0.1, weaken - weaken_step)
 	lives_left -= 1
 	last_death_cause = cause
 	if lives_left <= 0:

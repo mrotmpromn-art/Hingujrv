@@ -5,6 +5,7 @@ extends Node
 
 var _player: AudioStreamPlayer
 var _sounds := {}
+var volume_mult := 1.0
 
 
 func _ready() -> void:
@@ -28,6 +29,7 @@ func _ready() -> void:
 
 func play(sfx_name: String) -> void:
 	if _sounds.has(sfx_name):
+		_player.volume_db = -8.0 + linear_to_db(clampf(volume_mult, 0.05, 3.0))
 		_player.stream = _sounds[sfx_name]
 		_player.play()
 
