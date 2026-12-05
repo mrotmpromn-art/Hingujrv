@@ -290,27 +290,38 @@ func use_super() -> void:
 	if super_cd > 0.0:
 		Game.push_msg("Супер-сила не готова: ещё %d с" % int(ceil(super_cd)), Color("c7b48a"))
 		return
+	if hp <= 20.0:
+		Game.push_msg("Слишком мало здоровья: супер-сила забирает 20 HP.", Color("ff8080"))
+		return
+	hp -= 20.0
 	var lvl := Game.player_level
-	super_ring_radius = 90.0 + 18.0 * float(lvl - 1)
-	var dmg := 30.0 + 12.0 * float(lvl - 1) + damage_bonus
-	super_cd_max = maxf(3.0, 10.0 - float(lvl) * 0.5)
+	super_ring_radius = 120.0 + 22.0 * float(lvl - 1)
+	var dmg := 45.0 + 15.0 * float(lvl - 1) + damage_bonus
+	super_cd_max = maxf(6.0, 15.0 - float(lvl) * 0.6)
 	super_cd = super_cd_max
 	super_ring_t = 0.0
 	for z in get_tree().get_nodes_in_group("zombies"):
+		if z.is_boss:
+			continue
 		var d = position.distance_to(z.position)
 		if d < super_ring_radius + float(z.radius):
 			z.take_damage(dmg)
 			if z.hp > 0.0:
 				var push = (z.position - position).normalized()
-				z.position += push * (10.0 if z.is_boss else 48.0)
-	Game.request_blood(position, Color("ffe08a"), 20)
+				z.position += push * 60.0
+	Game.request_blood(position, Color("ffd0a0"), 24)
 	Sfx.play("boom")
-	Game.push_msg("СУПЕР-СИЛА (ур. %d): урон %d, радиус %d" % [lvl, int(dmg), int(super_ring_radius)], Color("ffe08a"))
+	hurt.emit()
+	Game.push_msg("СУПЕР-СИЛА (ур. %d): урон %d, радиус %d, −20 HP" % [lvl, int(dmg), int(super_ring_radius)], Color("ffe08a"))
 
 
 func apply_boots() -> void:
 	boots_count += 1
 	speed *= 1.12
+	if leg_l != null:
+		leg_l.color = Color("5c3d1c")
+	if leg_r != null:
+		leg_r.color = Color("4a2f14")
 	Game.push_msg("Ботинки: +12%% к скорости (всего +%d%%)" % (boots_count * 12), Color("ffe9a0"))
 	Sfx.play("pick")
 
@@ -457,6 +468,12 @@ func _build_gun() -> void:
 
 func _draw() -> void:
 	draw_circle(Vector2(0.0, 15.0), 9.0, Color(0.0, 0.0, 0.0, 0.18))
+	draw_string(ThemeDB.fallback_font, Vector2(-20.0, -28.0), "УР. %d" % Game.player_level, HORIZONTAL_ALIGNMENT_CENTER, 40.0, 10, Color(1.0, 1.0, 1.0, 0.8))
+	if boots_count > 0:
+		draw_rect(Rect2(-8.0, 20.0, 7.0, 5.0), Color("5c3d1c"))
+		draw_rect(Rect2(1.0, 20.0, 7.0, 5.0), Color("4a2f14"))
+		draw_rect(Rect2(-9.0, 24.0, 9.0, 2.5), Color("3a2a14"))
+		draw_rect(Rect2(0.0, 24.0, 9.0, 2.5), Color("3a2a14"))
 	if super_ring_t >= 0.0:
 		var prog := clampf(super_ring_t / 0.5, 0.0, 1.0)
 		var rr := super_ring_radius * (0.25 + 0.75 * prog)

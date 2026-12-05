@@ -11,7 +11,7 @@ enum State { MENU, STORY, PLAY, DEATH, INTERLUDE, ENDING, GAMEOVER }
 
 const BOSS_LIFE := 10
 const WAVES_PER_LIFE := 3
-const MAX_LIVES := 12
+const MAX_LIVES := 3
 
 const SKINS := [
 	{"name": "Сталкер", "body": Color(1, 1, 1), "head": Color(1, 1, 1), "legs": Color(0.3, 0.25, 0.18)},
@@ -87,7 +87,7 @@ func menu_move(delta: int) -> void:
 func menu_adjust(delta: int) -> void:
 	match menu_row:
 		0:
-			start_level = clampi(start_level + delta, 1, MAX_LIVES)
+			start_level = clampi(start_level + delta, 1, BOSS_LIFE)
 		1:
 			skin_index = wrapi(skin_index + delta, 0, SKINS.size())
 		2:
@@ -144,7 +144,7 @@ func confirm() -> void:
 			go_next_life()
 		State.INTERLUDE:
 			cleared = maxi(cleared, life)
-			if life >= MAX_LIVES:
+			if life >= BOSS_LIFE:
 				set_state(State.GAMEOVER)
 			else:
 				go_next_life()
@@ -194,7 +194,7 @@ func start_new_game() -> void:
 	player_level = 1
 	player_xp = 0
 	cleared = start_level - 1
-	lives_left = MAX_LIVES - start_level + 1
+	lives_left = clampi(MAX_LIVES - start_level + 1, 1, MAX_LIVES)
 	_begin_life(start_level)
 
 
