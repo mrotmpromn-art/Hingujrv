@@ -71,9 +71,9 @@ func _physics_process(delta: float) -> void:
 		_animate()
 		queue_redraw()
 		return
-	var to_player := player.position - position
-	var d := maxf(to_player.length(), 0.001)
-	var dir := to_player / d
+	var to_player = player.position - position
+	var d = maxf(to_player.length(), 0.001)
+	var dir = to_player / d
 	if visual != null:
 		visual.scale.x = -1.0 if to_player.x < 0.0 else 1.0
 
@@ -87,7 +87,7 @@ func _physics_process(delta: float) -> void:
 			charging -= delta
 
 	var boost := 2.6 if charging > 0.0 else 1.0
-	var want_close := radius + player.radius + 2.0
+	var want_close = radius + player.radius + 2.0
 	if ranged:
 		if d > preferred_range:
 			position += dir * speed * delta
