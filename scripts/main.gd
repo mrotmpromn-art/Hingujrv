@@ -27,6 +27,17 @@ const MobScenes := {
 const W := 960.0
 const H := 640.0
 
+@export_group("Карта (мир)")
+@export var world_size := Vector2(960.0, 640.0) : set = _set_world_size
+@export var decor_count := 60
+@export var camera_zoom := 1.0
+@export_group("Баланс")
+@export var wave_size_mult := 1.0
+@export var mob_hp_mult := 1.0
+@export var mob_speed_mult := 1.0
+@export var spawn_rate_mult := 1.0
+@export var loot_chance_mult := 1.0
+
 var decorations: Array = []
 var particles: Array = []
 var spawn_timer := 0.0
@@ -42,13 +53,34 @@ var mage_count := 0
 var weapon_boss_spawned := false
 
 var rng := RandomNumberGenerator.new()
+var ww := 960.0
+var wh := 640.0
+var cam: Camera2D = null
 
 @onready var hud = $Hud
+
+
+func _set_world_size(v: Vector2) -> void:
+	world_size = Vector2(maxf(480.0, v.x), maxf(320.0, v.y))
 
 
 func _ready() -> void:
 	add_to_group("main")
 	rng.randomize()
+	ww = world_size.x
+	wh = world_size.y
+	Game.world_w = ww
+	Game.world_h = wh
+	var cl := CanvasLayer.new()
+	cl.layer = 100
+	add_child(cl)
+	hud.get_parent().remove_child(hud)
+	cl.add_child(hud)
+	cam = Camera2D.new()
+	cam.zoom = Vector2.ONE * maxf(0.25, camera_zoom)
+	add_child(cam)
+	cam.position = Vector2(ww / 2.0, wh / 2.0)
+	cam.make_current()
 	Game.state_changed.connect(_on_state_changed)
 	Game.blood_requested.connect(_spawn_blood)
 	Game.leveled_up.connect(_on_level_up)
@@ -89,6 +121,19 @@ func _physics_process(delta: float) -> void:
 			Game.tick_ending()
 	Game.tick_messages()
 	shake = maxf(0.0, shake - 30.0 * delta)
+	if cam != null:
+		var target := Vector2(ww / 2.0, wh / 2.0)
+		var players = []
+		if Game.state == Game.State.PLAY or Game.state == Game.State.DEATH:
+			players = get_tree().get_nodes_in_group("player")
+		if players.size() > 0:
+			var acc := Vector2.ZERO
+			for pl in players:
+				acc += pl.position
+			target = acc / float(players.size())
+		target.x = clampf(target.x, 480.0, maxf(480.0, ww - 480.0))
+		target.y = clampf(target.y, 320.0, maxf(320.0, wh - 320.0))
+		cam.position = target
 	queue_redraw()
 
 
@@ -120,16 +165,16 @@ func _start_life() -> void:
 	wave_break = 0.0
 	weapon_boss_spawned = false
 	if Game.life == 3 or Game.life == 5 or Game.life == Game.BOSS_LIFE:
-		wave_quota = 16
+		wave_quota = int(round(16.0 * wave_size_mult))
 	else:
-		wave_quota = 8 + Game.life * 2 + Game.wave_index * 2
+		wave_quota = int(round((8.0 + Game.life * 2.0 + Game.wave_index * 2.0) * wave_size_mult))
 	Game.clear_messages()
 	Game.push_msg("Волна 1/%d" % Game.WAVES_PER_LIFE, Color("ffe9a0"))
 	Game.boss = null
 	_make_decorations()
 
 	var player = PlayerScene.instantiate()
-	player.position = Vector2(W / 2.0, H / 2.0)
+	player.position = Vector2(ww / 2.0, wh / 2.0)
 	player.player_index = 0
 	add_child(player)
 	Game.player = player
@@ -137,10 +182,10 @@ func _start_life() -> void:
 	player.shot_fired.connect(_on_player_shot)
 	player.hurt.connect(_on_player_hurt)
 	if Game.life == 1:
-		_spawn_pickup(Vector2(W / 2.0 + 40.0, H / 2.0 + 10.0), "pistol")
+		_spawn_pickup(Vector2(ww / 2.0 + 40.0, wh / 2.0 + 10.0), "pistol")
 	else:
 		var ex = MobScenes["zombie"].instantiate()
-		ex.position = Vector2(W / 2.0 + 130.0, H / 2.0)
+		ex.position = Vector2(ww / 2.0 + 130.0, wh / 2.0)
 		ex.dormant = true
 		ex.hp = 40.0 * Game.weaken
 		ex.max_hp = ex.hp
@@ -166,13 +211,13 @@ func _tick_play(delta: float) -> void:
 			if is_instance_valid(Game.player):
 				base = Game.player.position
 			var ang := rng.randf_range(0.0, TAU)
-			sp.position = (base + Vector2(cos(ang), sin(ang)) * rng.randf_range(90.0, 320.0)).clamp(Vector2(60.0, 60.0), Vector2(W - 60.0, H - 60.0))
+			sp.position = (base + Vector2(cos(ang), sin(ang)) * rng.randf_range(90.0, 320.0)).clamp(Vector2(60.0, 60.0), Vector2(ww - 60.0, wh - 60.0))
 			add_child(sp)
 	if Game.game_mode == 2:
 		arena_timer -= delta
 		if arena_timer <= 0.0:
 			arena_timer = 8.0
-			_spawn_pickup(Vector2(rng.randf_range(200.0, W - 200.0), rng.randf_range(160.0, H - 160.0)), "ammo")
+			_spawn_pickup(Vector2(rng.randf_range(200.0, ww - 200.0), rng.randf_range(160.0, wh - 160.0)), "ammo")
 		return
 	if not wave_active:
 		return
@@ -185,15 +230,15 @@ func _tick_play(delta: float) -> void:
 			mage_count = 0
 			spawn_timer = 0.4
 			if Game.life == 3 or Game.life == 5 or Game.life == Game.BOSS_LIFE:
-				wave_quota = 16
+				wave_quota = int(round(16.0 * wave_size_mult))
 			else:
-				wave_quota = 8 + Game.life * 2 + Game.wave_index * 2
+				wave_quota = int(round((8.0 + Game.life * 2.0 + Game.wave_index * 2.0) * wave_size_mult))
 			Game.push_msg("Волна %d/%d" % [Game.wave_index, Game.WAVES_PER_LIFE], Color("ffe9a0"))
 		return
 	if wave_spawned < wave_quota:
 		spawn_timer -= delta
 		if spawn_timer <= 0.0:
-			spawn_timer = maxi(22, 80 - Game.life * 6) / 60.0
+			spawn_timer = maxi(22, 80 - Game.life * 6) / 60.0 / maxf(0.1, spawn_rate_mult)
 			if Game.hardcore:
 				spawn_timer *= 0.7
 			_spawn_mob(_pick_mob_type())
@@ -233,13 +278,13 @@ func _edge_spawn_point() -> Vector2:
 	for tries in 20:
 		var side := rng.randi_range(0, 3)
 		if side == 0:
-			p = Vector2(rng.randf_range(0.0, W), -20.0)
+			p = Vector2(rng.randf_range(0.0, ww), -20.0)
 		elif side == 1:
-			p = Vector2(rng.randf_range(0.0, W), H + 20.0)
+			p = Vector2(rng.randf_range(0.0, ww), wh + 20.0)
 		elif side == 2:
-			p = Vector2(-20.0, rng.randf_range(0.0, H))
+			p = Vector2(-20.0, rng.randf_range(0.0, wh))
 		else:
-			p = Vector2(W + 20.0, rng.randf_range(0.0, H))
+			p = Vector2(ww + 20.0, rng.randf_range(0.0, wh))
 		if is_instance_valid(Game.player) and p.distance_to(Game.player.position) > 240.0:
 			break
 	return p
@@ -249,10 +294,10 @@ func _spawn_mob(type: String) -> void:
 	var z = MobScenes[type].instantiate()
 	z.position = _edge_spawn_point()
 	var hard := 1.6 if Game.hardcore else 1.0
-	z.max_hp = (z.max_hp + 5.0 * float(Game.life - 1)) * (1.0 + (Game.life - 1) * 0.35) * Game.weaken * hard
+	z.max_hp = (z.max_hp + 5.0 * float(Game.life - 1)) * (1.0 + (Game.life - 1) * 0.35) * Game.weaken * hard * mob_hp_mult
 	z.hp = z.max_hp
 	z.dmg = maxf(1.0, z.dmg * (1.0 + (Game.life - 1) * 0.25) * Game.weaken * hard)
-	z.speed = (z.speed + (Game.life - 1) * 6.0) * (0.6 + 0.4 * Game.weaken) * 0.9
+	z.speed = (z.speed + (Game.life - 1) * 6.0) * (0.6 + 0.4 * Game.weaken) * 0.9 * mob_speed_mult
 	if Game.hardcore:
 		z.speed *= 1.15
 	add_child(z)
@@ -274,7 +319,7 @@ func _start_arena() -> void:
 	Game.boss = null
 	_make_decorations()
 	var p1 = PlayerScene.instantiate()
-	p1.position = Vector2(120.0, H / 2.0)
+	p1.position = Vector2(120.0, wh / 2.0)
 	p1.player_index = 0
 	add_child(p1)
 	p1.give_rifle()
@@ -282,7 +327,7 @@ func _start_arena() -> void:
 	p1.shot_fired.connect(_on_player_shot)
 	p1.hurt.connect(_on_player_hurt)
 	var p2 = PlayerScene.instantiate()
-	p2.position = Vector2(W - 120.0, H / 2.0)
+	p2.position = Vector2(ww - 120.0, wh / 2.0)
 	p2.player_index = 1
 	add_child(p2)
 	p2.give_rifle()
@@ -365,7 +410,7 @@ func _spawn_final_boss() -> void:
 	var hard := 1.6 if Game.hardcore else 1.0
 	f.hp = 1500.0 * Game.weaken * hard
 	f.max_hp = f.hp
-	f.position = Vector2(W / 2.0, -20.0)
+	f.position = Vector2(ww / 2.0, -20.0)
 	add_child(f)
 	f.mob_died.connect(_on_mob_died)
 	Game.boss = f
@@ -436,15 +481,16 @@ func _on_mob_died(mob: Node2D) -> void:
 		return
 	var roll := rng.randf()
 	var r := 0.5 if Game.hardcore else 1.0
-	if roll < 0.38 * r:
+	var lr := maxf(0.0, loot_chance_mult)
+	if roll < minf(0.95, 0.38 * r * lr):
 		_spawn_pickup(mob.position, "ammo")
-	elif roll < 0.52 * r:
+	elif roll < minf(0.95, 0.52 * r * lr):
 		_spawn_pickup(mob.position, "canned")
-	elif roll < 0.58 * r:
+	elif roll < minf(0.95, 0.58 * r * lr):
 		_spawn_pickup(mob.position, "boots")
-	elif roll < 0.64 * r:
+	elif roll < minf(0.95, 0.64 * r * lr):
 		_spawn_pickup(mob.position, "fish")
-	elif roll < 0.68 * r:
+	elif roll < minf(0.95, 0.68 * r * lr):
 		_spawn_pickup(mob.position, "medkit")
 
 
@@ -463,7 +509,7 @@ func _make_decorations() -> void:
 	decorations.clear()
 	for i in 60:
 		decorations.append({
-			"pos": Vector2(rng.randf_range(0.0, W), rng.randf_range(0.0, H)),
+			"pos": Vector2(rng.randf_range(0.0, ww), rng.randf_range(0.0, wh)),
 			"t": rng.randi_range(0, 2),
 			"s": rng.randf_range(0.6, 1.6),
 		})
@@ -475,7 +521,7 @@ func _draw() -> void:
 		offset = Vector2(rng.randf_range(-shake, shake) * 0.5, rng.randf_range(-shake, shake) * 0.5)
 	draw_set_transform(offset, 0.0, Vector2.ONE)
 	var mp: Dictionary = Game.MAPS[Game.map_index]
-	draw_rect(Rect2(0.0, 0.0, W, H), mp.ground)
+	draw_rect(Rect2(0.0, 0.0, ww, wh), mp.ground)
 	for d in decorations:
 		if d.t == 0:
 			draw_circle(d.pos, 9.0 * d.s, mp.spot)
@@ -499,5 +545,5 @@ func _draw() -> void:
 		draw_arc(m, 15.0, -PI / 2.0, -PI / 2.0 + TAU * prog, 24, Color("ffe9a0"), 3.0)
 	for seg in [Vector2(-13.0, 0.0), Vector2(-5.0, 0.0), Vector2(5.0, 0.0), Vector2(13.0, 0.0), Vector2(0.0, -13.0), Vector2(0.0, -5.0), Vector2(0.0, 5.0), Vector2(0.0, 13.0)]:
 		draw_line(m + seg * 0.6, m + seg, Color(0.12, 0.08, 0.03, 0.8), 1.5)
-	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.12, 0.07, 0.02, 0.25))
+	draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.12, 0.07, 0.02, 0.25))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -2,9 +2,6 @@ extends Node2D
 
 ## Медленный большой снаряд изо рта Колосса: большой, медленный, больно бьёт.
 
-const W := 960.0
-const H := 640.0
-
 var velocity := Vector2.ZERO
 var damage := 18.0
 var lifetime := 6.0
@@ -14,7 +11,7 @@ func _physics_process(delta: float) -> void:
 	if Game.state == Game.State.PLAY:
 		position += velocity * delta
 		lifetime -= delta
-		if lifetime <= 0.0 or position.x < -30.0 or position.x > W + 30.0 or position.y < -60.0 or position.y > H + 30.0:
+		if lifetime <= 0.0 or position.x < -30.0 or position.x > Game.world_w + 30.0 or position.y < -60.0 or position.y > Game.world_h + 30.0:
 			queue_free()
 			return
 		var player = null

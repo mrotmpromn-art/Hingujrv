@@ -59,6 +59,8 @@ var menu_row := 0
 var game_mode := 0
 var arena_winner := 0
 var map_index := 0
+var world_w := 960.0
+var world_h := 640.0
 
 const MODES := ["Одиночный", "Арена"]
 

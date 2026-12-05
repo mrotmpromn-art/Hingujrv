@@ -2,9 +2,6 @@ extends Node2D
 
 ## Пуля: летит, пробивает (pierce), при splash наносит урон по площади.
 
-const W := 960.0
-const H := 640.0
-
 var velocity := Vector2.ZERO
 var damage := 20.0
 var splash := 0.0
@@ -19,7 +16,7 @@ func _physics_process(delta: float) -> void:
 	if Game.state == Game.State.PLAY:
 		position += velocity * delta
 		lifetime -= delta
-		if lifetime <= 0.0 or position.x < -20.0 or position.x > W + 20.0 or position.y < -20.0 or position.y > H + 20.0:
+		if lifetime <= 0.0 or position.x < -20.0 or position.x > Game.world_w + 20.0 or position.y < -20.0 or position.y > Game.world_h + 20.0:
 			queue_free()
 			return
 		for z in get_tree().get_nodes_in_group("zombies"):

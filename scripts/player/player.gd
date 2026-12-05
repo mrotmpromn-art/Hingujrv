@@ -10,6 +10,10 @@ signal rifle_taken
 
 const BulletScene := preload("res://scenes/objects/bullet.tscn")
 
+@export_group("Персонаж")
+@export var body_size := 1.0 : set = _set_body_size
+@export var speed_mult := 1.0
+
 const W := 960.0
 const H := 640.0
 const HOTBAR := Rect2(280.0, 542.0, 400.0, 86.0)
@@ -49,6 +53,10 @@ var super_ring_t := -1.0
 var super_ring_radius := 0.0
 
 var visual: Node2D = null
+
+
+func _set_body_size(v: float) -> void:
+	body_size = maxf(0.4, v)
 var gun: Node2D = null
 var leg_l: Polygon2D = null
 var leg_r: Polygon2D = null
@@ -64,6 +72,9 @@ func _ready() -> void:
 		gun.visible = false
 	apply_skin()
 	setup_weapons()
+	scale = Vector2.ONE * body_size
+	radius = radius * body_size
+	speed = speed * maxf(0.2, speed_mult)
 
 
 func apply_skin() -> void:
@@ -154,7 +165,7 @@ func _tick(delta: float) -> void:
 			dir.x += 1.0
 	if dir != Vector2.ZERO:
 		position += dir.normalized() * speed * delta
-		position = position.clamp(Vector2(10.0, 10.0), Vector2(W - 10.0, H - 10.0))
+		position = position.clamp(Vector2(10.0, 10.0), Vector2(Game.world_w - 10.0, Game.world_h - 10.0))
 		walk_t += 0.3
 	if player_index == 0:
 		aim = (get_global_mouse_position() - position).angle()

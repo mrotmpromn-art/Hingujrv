@@ -9,8 +9,6 @@ signal mob_died(mob)
 
 const MouthScene := preload("res://scenes/objects/mouth_shot.tscn")
 
-const W := 960.0
-const H := 640.0
 const ZONE_W := 336.0
 const HEAD_R := 55.0
 
@@ -49,7 +47,7 @@ func _physics_process(delta: float) -> void:
 		var player = _nearest_player()
 		if player != null:
 			var m = MouthScene.instantiate()
-			m.position = Vector2(W / 2.0, 10.0)
+			m.position = Vector2(Game.world_w / 2.0, 10.0)
 			m.velocity = (player.position - m.position).normalized() * 110.0
 			get_parent().add_child(m)
 			Sfx.play("spit")
@@ -71,14 +69,14 @@ func _arm_tick(delta: float, left: bool) -> void:
 			var main_node = get_parent()
 			if main_node != null and "shake" in main_node:
 				main_node.shake = 14.0
-			Game.request_blood(Vector2(zone + ZONE_W / 2.0, H - 40.0), Color("8a6a40"), 18)
+			Game.request_blood(Vector2(zone + ZONE_W / 2.0, Game.world_h - 40.0), Color("8a6a40"), 18)
 			Sfx.play("boom")
 	else:
 		cd -= delta
 		if cd <= 0.0:
 			cd = 6.0
 			tel = 1.3
-			var zone := randf_range(ZONE_W / 2.0, W - ZONE_W / 2.0)
+			var zone := randf_range(ZONE_W / 2.0, Game.world_w - ZONE_W / 2.0)
 			if left:
 				zone_l = zone
 			else:
@@ -137,12 +135,12 @@ func _draw() -> void:
 func _draw_arm(left: bool) -> void:
 	var tel := telegraph_l if left else telegraph_r
 	var zone := zone_l if left else zone_r
-	var arm_x := -W / 2.0 + 60.0 if left else W / 2.0 - 60.0
+	var arm_x := -Game.world_w / 2.0 + 60.0 if left else Game.world_w / 2.0 - 60.0
 	var reach_x := zone + ZONE_W / 2.0 - position.x
 	if tel >= 0.0:
 		var pulse := 0.18 + 0.14 * absf(sin(Time.get_ticks_msec() / 1000.0 * 9.0))
-		draw_rect(Rect2(zone - position.x, 0.0, ZONE_W, H), Color(0.9, 0.15, 0.1, pulse))
-		draw_rect(Rect2(zone - position.x, 0.0, ZONE_W, H), Color(1.0, 0.3, 0.2, 0.7), false, 3.0)
+		draw_rect(Rect2(zone - position.x, 0.0, ZONE_W, Game.world_h), Color(0.9, 0.15, 0.1, pulse))
+		draw_rect(Rect2(zone - position.x, 0.0, ZONE_W, Game.world_h), Color(1.0, 0.3, 0.2, 0.7), false, 3.0)
 	var lift := -140.0 if tel < 0.0 else -40.0 + (1.3 - tel) * 220.0
 	var base := Vector2(arm_x, -position.y + 60.0)
 	var hand := Vector2(reach_x if tel >= 0.0 else arm_x * 0.3, lift - position.y + 60.0)

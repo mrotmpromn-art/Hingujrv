@@ -2,9 +2,6 @@ extends Node2D
 
 ## "Зига" — тёмный зигзаг-снаряд чёрного славянина: летит и наносит урон игроку.
 
-const W := 960.0
-const H := 640.0
-
 var velocity := Vector2.ZERO
 var damage := 8.0
 var lifetime := 2.4
@@ -15,7 +12,7 @@ func _physics_process(delta: float) -> void:
 		position += velocity * delta
 		rotation = velocity.angle()
 		lifetime -= delta
-		if lifetime <= 0.0 or position.x < -20.0 or position.x > W + 20.0 or position.y < -20.0 or position.y > H + 20.0:
+		if lifetime <= 0.0 or position.x < -20.0 or position.x > Game.world_w + 20.0 or position.y < -20.0 or position.y > Game.world_h + 20.0:
 			queue_free()
 			return
 		var player = null
