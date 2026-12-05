@@ -8,6 +8,8 @@ const PickupScene := preload("res://scenes/objects/pickup.tscn")
 const BossScene := preload("res://scenes/mobs/boss.tscn")
 const PotatoScene := preload("res://scenes/mobs/potato.tscn")
 const SpikesScene := preload("res://scenes/objects/spikes.tscn")
+const DarkSlavScene := preload("res://scenes/mobs/dark_slav.tscn")
+const RobeBossScene := preload("res://scenes/mobs/robe_boss.tscn")
 const MobScenes := {
 	"zombie": preload("res://scenes/mobs/zombie.tscn"),
 	"runner": preload("res://scenes/mobs/runner.tscn"),
@@ -28,6 +30,7 @@ var wave_quota := 0
 var wave_break := 0.0
 var boss_spawned := false
 var spike_timer := 5.0
+var vanguard_spawned := false
 
 var rng := RandomNumberGenerator.new()
 
@@ -99,6 +102,7 @@ func _start_life() -> void:
 	spawn_timer = 0.4
 	spike_timer = rng.randf_range(4.0, 7.0)
 	wave_active = true
+	vanguard_spawned = false
 	wave_spawned = 0
 	wave_break = 0.0
 	boss_spawned = false
@@ -170,7 +174,9 @@ func _tick_play(delta: float) -> void:
 				spawn_timer *= 0.7
 			_spawn_mob(_pick_mob_type())
 	elif get_tree().get_nodes_in_group("zombies").is_empty():
-		if Game.life == Game.BOSS_LIFE:
+		if Game.life == 5 and Game.wave_index == Game.WAVES_PER_LIFE and not vanguard_spawned:
+			_spawn_vanguard()
+		elif Game.life == Game.BOSS_LIFE:
 			if not boss_spawned:
 				_spawn_boss()
 		elif Game.wave_index < Game.WAVES_PER_LIFE:
@@ -222,6 +228,28 @@ func _spawn_mob(type: String) -> void:
 	add_child(z)
 	z.mob_died.connect(_on_mob_died)
 	wave_spawned += 1
+
+
+func _spawn_vanguard() -> void:
+	vanguard_spawned = true
+	var boss = RobeBossScene.instantiate()
+	boss.position = _edge_spawn_point()
+	boss.max_hp = 400.0 * (1.0 + (Game.life - 1) * 0.18) * Game.weaken
+	boss.hp = boss.max_hp
+	boss.dmg = maxf(1.0, boss.dmg * (1.0 + (Game.life - 1) * 0.2) * Game.weaken)
+	add_child(boss)
+	boss.mob_died.connect(_on_mob_died)
+	for k in 6:
+		var s = DarkSlavScene.instantiate()
+		s.position = boss.position + Vector2(cos(TAU * float(k) / 6.0), sin(TAU * float(k) / 6.0)) * 70.0
+		s.max_hp = 60.0 * (1.0 + (Game.life - 1) * 0.3) * Game.weaken
+		s.hp = s.max_hp
+		s.dmg = maxf(1.0, s.dmg * (1.0 + (Game.life - 1) * 0.2) * Game.weaken)
+		add_child(s)
+		s.mob_died.connect(_on_mob_died)
+	Game.push_msg("АРМИЯ ЧЁРНЫХ СЛАВЯН КИДАЕТ ЗИГИ!", Color("ff8080"))
+	Game.push_msg("ВЛАДЫКА В БЕЛО-КРАСНОЙ РЯСЕ ВЕДЁТ ИХ", Color("ffd0d0"))
+	Sfx.play("boss")
 
 
 func _spawn_boss() -> void:

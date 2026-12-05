@@ -138,8 +138,9 @@ func _draw_play_hud() -> void:
 		var wname: String = p.weapon().name
 		var ammo_text := "ПЕРЕЗАРЯДКА…" if p.reloading > 0.0 else "%s  %d/%d" % [wname, p.cur_mag(), p.reserve]
 		draw_string(font, Vector2(rx, ly + 22.0), ammo_text, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 14, Color("ffe9a0"))
-		draw_string(font, Vector2(rx, ly + 44.0), "консервы x%d · рыба x%d" % [p.inv_canned, p.inv_fish], HORIZONTAL_ALIGNMENT_CENTER, 220.0, 12, Color("f2e4c0"))
-		draw_string(font, Vector2(rx, ly + 62.0), "аптечка x%d (клавиша 3)" % p.inv_medkit, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 12, Color("c0ffd0"))
+		_item_icon("canned", Vector2(rx + 34.0, ly + 52.0), p.inv_canned, "1")
+		_item_icon("fish", Vector2(rx + 108.0, ly + 52.0), p.inv_fish, "2")
+		_item_icon("medkit", Vector2(rx + 182.0, ly + 52.0), p.inv_medkit, "3")
 	else:
 		draw_string(font, Vector2(rx, ly + 30.0), "Найди ружьё", HORIZONTAL_ALIGNMENT_CENTER, 220.0, 14, Color("f2e4c0"))
 		draw_string(font, Vector2(rx, ly + 52.0), "(жёлтая метка E)", HORIZONTAL_ALIGNMENT_CENTER, 220.0, 12, Color("f2e4c0"))
@@ -192,7 +193,41 @@ func _draw_hotbar(p) -> void:
 		draw_rect(slot, border, false, 1.5)
 		var label := str((i + 1) % 10) if i < p.weapons_unlocked else "✕"
 		draw_string(font, Vector2(slot.position.x, slot.position.y + 19.0), label, HORIZONTAL_ALIGNMENT_CENTER, 36.0, 13, Color("f2e4c0") if not locked else Color(0.4, 0.36, 0.3, 0.7))
-	draw_string(font, Vector2(hb.position.x + 6.0, hb.position.y + 74.0), "1 — консервы x%d   2 — рыба x%d   3 — аптечка x%d   патроны: %d" % [p.inv_canned, p.inv_fish, p.inv_medkit, p.reserve], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("c7b48a"))
+	_item_icon("canned", Vector2(hb.position.x + 28.0, hb.position.y + 66.0), p.inv_canned, "1")
+	_item_icon("fish", Vector2(hb.position.x + 106.0, hb.position.y + 66.0), p.inv_fish, "2")
+	_item_icon("medkit", Vector2(hb.position.x + 184.0, hb.position.y + 66.0), p.inv_medkit, "3")
+	_item_icon("ammo", Vector2(hb.position.x + 282.0, hb.position.y + 66.0), p.reserve, "")
+
+
+func _item_icon(kind: String, pos: Vector2, count: int, key_label: String) -> void:
+	draw_string(font, Vector2(pos.x + 12.0, pos.y + 4.0), "x%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("f2e4c0") if count > 0 else Color(0.5, 0.45, 0.35))
+	if key_label != "":
+		draw_string(font, Vector2(pos.x - 8.0, pos.y + 15.0), "[" + key_label + "]", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.55, 0.47, 0.3))
+	var a := 1.0 if count > 0 else 0.35
+	match kind:
+		"canned":
+			draw_rect(Rect2(pos.x - 5.0, pos.y - 7.0, 10.0, 14.0), Color(0.6, 0.64, 0.68, a))
+			draw_rect(Rect2(pos.x - 5.0, pos.y - 2.0, 10.0, 5.0), Color(0.72, 0.27, 0.18, a))
+			draw_rect(Rect2(pos.x - 5.5, pos.y - 8.0, 11.0, 2.0), Color(0.78, 0.8, 0.83, a))
+		"fish":
+			draw_polygon(PackedVector2Array([Vector2(pos.x - 8.0, pos.y), Vector2(pos.x - 4.0, pos.y - 4.0), Vector2(pos.x + 6.0, pos.y - 3.0), Vector2(pos.x + 9.0, pos.y), Vector2(pos.x + 6.0, pos.y + 3.0), Vector2(pos.x - 4.0, pos.y + 4.0)]), PackedColorArray([Color(0.44, 0.64, 0.78, a), Color(0.56, 0.72, 0.85, a), Color(0.44, 0.64, 0.78, a), Color(0.44, 0.64, 0.78, a), Color(0.56, 0.72, 0.85, a), Color(0.44, 0.64, 0.78, a)]))
+			draw_polygon(PackedVector2Array([Vector2(pos.x - 8.0, pos.y), Vector2(pos.x - 12.0, pos.y - 3.0), Vector2(pos.x - 12.0, pos.y + 3.0)]), PackedColorArray([Color(0.35, 0.54, 0.69, a), Color(0.35, 0.54, 0.69, a), Color(0.35, 0.54, 0.69, a)]))
+			draw_circle(Vector2(pos.x + 5.0, pos.y - 1.0), 1.0, Color(0.1, 0.1, 0.1, a))
+		"medkit":
+			draw_rect(Rect2(pos.x - 8.0, pos.y - 6.0, 16.0, 12.0), Color(0.91, 0.91, 0.91, a))
+			draw_rect(Rect2(pos.x - 8.0, pos.y - 6.0, 16.0, 12.0), Color(0.56, 0.56, 0.56, a), false, 1.0)
+			draw_rect(Rect2(pos.x - 1.5, pos.y - 4.5, 3.0, 9.0), Color(0.8, 0.2, 0.2, a))
+			draw_rect(Rect2(pos.x - 4.5, pos.y - 1.5, 9.0, 3.0), Color(0.8, 0.2, 0.2, a))
+		"ammo":
+			draw_rect(Rect2(pos.x - 8.0, pos.y - 2.0, 16.0, 7.0), Color(0.24, 0.29, 0.18, a))
+			draw_rect(Rect2(pos.x - 8.0, pos.y, 16.0, 2.0), Color(0.78, 0.63, 0.23, a))
+			for k in 3:
+				draw_rect(Rect2(pos.x - 6.0 + k * 5.0, pos.y - 7.0, 2.5, 5.0), Color(0.78, 0.63, 0.23, a))
+		"boots":
+			draw_rect(Rect2(pos.x - 8.0, pos.y - 6.0, 6.0, 8.0), Color(0.54, 0.35, 0.16, a))
+			draw_rect(Rect2(pos.x + 2.0, pos.y - 6.0, 6.0, 8.0), Color(0.54, 0.35, 0.16, a))
+			draw_rect(Rect2(pos.x - 9.0, pos.y + 2.0, 8.0, 3.0), Color(0.36, 0.24, 0.11, a))
+			draw_rect(Rect2(pos.x + 1.0, pos.y + 2.0, 8.0, 3.0), Color(0.36, 0.24, 0.11, a))
 
 
 func _draw_death() -> void:

@@ -6,6 +6,7 @@ extends Node2D
 signal mob_died(mob)
 
 const AcidScene := preload("res://scenes/objects/acid.tscn")
+var projectile_scene: PackedScene = AcidScene
 
 var radius := 13.0
 var max_hp := 60.0
@@ -122,7 +123,7 @@ func _animate() -> void:
 
 
 func _spit(dir: Vector2) -> void:
-	var a = AcidScene.instantiate()
+	var a = projectile_scene.instantiate()
 	a.position = position + dir * (radius + 6.0)
 	a.velocity = dir * 240.0
 	a.damage = maxf(1.0, dmg)

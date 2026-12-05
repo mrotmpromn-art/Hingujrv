@@ -1,0 +1,82 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/mobs/dark_slav.gd" id="1_darkslav"]
+
+[sub_resource type="Gradient" id="grad_body"]
+offsets = PackedFloat32Array(0.55, 1.0)
+colors = PackedColorArray(0.13, 0.12, 0.16, 1, 0.05, 0.05, 0.07, 1)
+
+[sub_resource type="GradientTexture2D" id="tex_body"]
+gradient = SubResource("grad_body")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.42)
+fill_to = Vector2(0.5, 1.0)
+
+[sub_resource type="Gradient" id="grad_head"]
+offsets = PackedFloat32Array(0.5, 1.0)
+colors = PackedColorArray(0.16, 0.15, 0.19, 1, 0.08, 0.07, 0.1, 1)
+
+[sub_resource type="GradientTexture2D" id="tex_head"]
+gradient = SubResource("grad_head")
+width = 32
+height = 32
+fill = 1
+fill_from = Vector2(0.5, 0.45)
+fill_to = Vector2(0.5, 1.0)
+
+[node name="DarkSlav" type="Node2D"]
+script = ExtResource("1_darkslav")
+
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="LegL" type="Polygon2D" parent="Visual"]
+position = Vector2(-5, 14)
+color = Color(0.07, 0.06, 0.09, 1)
+polygon = PackedVector2Array(-2, 0, 2, 0, 3, 8, -1, 8)
+
+[node name="LegR" type="Polygon2D" parent="Visual"]
+position = Vector2(5, 14)
+color = Color(0.06, 0.05, 0.08, 1)
+polygon = PackedVector2Array(-2, 0, 2, 0, 1, 8, -3, 8)
+
+[node name="ArmL" type="Polygon2D" parent="Visual"]
+position = Vector2(-8, -4)
+color = Color(0.11, 0.1, 0.14, 1)
+polygon = PackedVector2Array(0, 0, 14, -3, 15, 2, 0, 4)
+
+[node name="ArmR" type="Polygon2D" parent="Visual"]
+position = Vector2(8, -4)
+color = Color(0.1, 0.09, 0.13, 1)
+polygon = PackedVector2Array(0, 0, 14, -3, 15, 2, 0, 4)
+
+[node name="Body" type="Sprite2D" parent="Visual"]
+position = Vector2(0, 4)
+scale = Vector2(0.42, 0.5)
+texture = SubResource("tex_body")
+
+[node name="Belt" type="Polygon2D" parent="Visual"]
+position = Vector2(0, 6)
+color = Color(0.35, 0.1, 0.1, 1)
+polygon = PackedVector2Array(-12, -2, 12, -2, 12, 2, -12, 2)
+
+[node name="Head" type="Sprite2D" parent="Visual"]
+position = Vector2(0, -10)
+scale = Vector2(0.6, 0.55)
+texture = SubResource("tex_head")
+
+[node name="EyeL" type="Polygon2D" parent="Visual/Head"]
+position = Vector2(-4, -2)
+color = Color(0.9, 0.15, 0.1, 1)
+polygon = PackedVector2Array(2.5, 0, 1.75, 1.75, 0, 2.5, -1.75, 1.75, -2.5, 0, -1.75, -1.75, 0, -2.5, 1.75, -1.75)
+
+[node name="EyeR" type="Polygon2D" parent="Visual/Head"]
+position = Vector2(4, -2)
+color = Color(0.9, 0.15, 0.1, 1)
+polygon = PackedVector2Array(2.5, 0, 1.75, 1.75, 0, 2.5, -1.75, 1.75, -2.5, 0, -1.75, -1.75, 0, -2.5, 1.75, -1.75)
+
+[node name="Mouth" type="Polygon2D" parent="Visual/Head"]
+position = Vector2(0, 5)
+color = Color(0.04, 0.03, 0.04, 1)
+polygon = PackedVector2Array(-3, -1, 3, -1, 2, 1.5, -2, 1.5)
