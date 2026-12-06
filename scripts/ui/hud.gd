@@ -1,7 +1,7 @@
 extends Node2D
 
-## HUD: панели HP/опыта и инвентаря внизу экрана, волна сверху,
-## оверлеи меню, сюжета, смерти, зачистки и финала.
+## HUD: скруглённые панели, иконки вместо текста, пауза, бафы по краям экрана.
+## Правая панель удалена — патроны теперь под курсором, жизни слева.
 
 const W := 960.0
 const H := 640.0
@@ -24,11 +24,19 @@ func _hotbar_rect() -> Rect2:
 	return Rect2(280.0, H - 98.0, 400.0, 86.0)
 
 
+func _pause_rect() -> Rect2:
+	return Rect2(W - 56.0, 12.0, 44.0, 36.0)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if Game.state != Game.State.PLAY:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var mpos := get_global_mouse_position()
+		if _pause_rect().has_point(mpos):
+			Game.paused = not Game.paused
+			get_viewport().set_input_as_handled()
+			return
 		var pl = Game.player
 		if _hotbar_rect().has_point(mpos) and is_instance_valid(pl):
 			var idx := int((mpos.x - 286.0) / 39.0)
@@ -41,8 +49,41 @@ func _center(text: String, y: float, size: int, color: Color) -> void:
 	draw_string(font, Vector2(0.0, y), text, HORIZONTAL_ALIGNMENT_CENTER, W, size, color)
 
 
+func _rrect(rect: Rect2, r: float, col: Color) -> void:
+	r = minf(r, minf(rect.size.x, rect.size.y) * 0.5)
+	var pts := PackedVector2Array()
+	var cs := [
+		[rect.position + Vector2(r, r), PI],
+		[rect.position + Vector2(rect.size.x - r, r), PI * 1.5],
+		[rect.position + Vector2(rect.size.x - r, rect.size.y - r), 0.0],
+		[rect.position + Vector2(r, rect.size.y - r), PI * 0.5],
+	]
+	for c in cs:
+		for k in 5:
+			var a: float = c[1] + PI * 0.5 * float(k) / 4.0
+			pts.append(c[0] + Vector2(cos(a), sin(a)) * r)
+	draw_colored_polygon(pts, col)
+
+
+func _rrect_line(rect: Rect2, r: float, col: Color, width: float) -> void:
+	r = minf(r, minf(rect.size.x, rect.size.y) * 0.5)
+	var pts := PackedVector2Array()
+	var cs := [
+		[rect.position + Vector2(r, r), PI],
+		[rect.position + Vector2(rect.size.x - r, r), PI * 1.5],
+		[rect.position + Vector2(rect.size.x - r, rect.size.y - r), 0.0],
+		[rect.position + Vector2(r, rect.size.y - r), PI * 0.5],
+	]
+	for c in cs:
+		for k in 5:
+			var a: float = c[1] + PI * 0.5 * float(k) / 4.0
+			pts.append(c[0] + Vector2(cos(a), sin(a)) * r)
+	pts.append(pts[0])
+	draw_polyline(pts, col, width)
+
+
 func _panel(rect: Rect2) -> void:
-	draw_rect(rect, Color(0.08, 0.055, 0.024, 0.75))
+	_rrect(rect, 10.0, Color(0.08, 0.055, 0.024, 0.78))
 
 
 func _draw() -> void:
@@ -65,6 +106,77 @@ func _draw() -> void:
 			_draw_ending()
 
 
+func _gun_parts(idx: int) -> Array:
+	match idx:
+		0:
+			return [
+				{"p": [Vector2(2, -3), Vector2(26, -3), Vector2(26, 1), Vector2(2, 1)], "c": Color("9aa3ad")},
+				{"p": [Vector2(2, 1), Vector2(9, 1), Vector2(8, 9), Vector2(1, 9)], "c": Color("4a4f57")},
+			]
+		1:
+			return [
+				{"p": [Vector2(4, -4), Vector2(34, -4), Vector2(34, -1), Vector2(4, -1)], "c": Color("5c6470")},
+				{"p": [Vector2(4, 0), Vector2(34, 0), Vector2(34, 3), Vector2(4, 3)], "c": Color("5c6470")},
+				{"p": [Vector2(2, 3), Vector2(14, 3), Vector2(12, 11), Vector2(0, 11)], "c": Color("8a5a33")},
+			]
+		2:
+			return [
+				{"p": [Vector2(2, -3), Vector2(32, -3), Vector2(32, 1), Vector2(2, 1)], "c": Color("3f4650")},
+				{"p": [Vector2(8, 1), Vector2(14, 1), Vector2(12, 13), Vector2(6, 13)], "c": Color("2e333b")},
+				{"p": [Vector2(0, 1), Vector2(8, 1), Vector2(6, 9), Vector2(-4, 9)], "c": Color("8a5a33")},
+			]
+		3:
+			return [
+				{"p": [Vector2(2, -2), Vector2(42, -2), Vector2(42, 1), Vector2(2, 1)], "c": Color("6b4a2f")},
+				{"p": [Vector2(10, -7), Vector2(24, -7), Vector2(24, -3), Vector2(10, -3)], "c": Color("2a2e35")},
+				{"p": [Vector2(2, 1), Vector2(10, 1), Vector2(9, 8), Vector2(1, 8)], "c": Color("4a3524")},
+			]
+		4:
+			return [
+				{"p": [Vector2(2, -4), Vector2(36, -4), Vector2(36, 2), Vector2(2, 2)], "c": Color("454c55")},
+				{"p": [Vector2(14, -6), Vector2(24, -6), Vector2(24, -4), Vector2(14, -4)], "c": Color("6d7683")},
+				{"p": [Vector2(2, 2), Vector2(10, 2), Vector2(9, 10), Vector2(1, 10)], "c": Color("33383f")},
+			]
+		5:
+			return [
+				{"p": [Vector2(0, -5), Vector2(30, -5), Vector2(30, 3), Vector2(0, 3)], "c": Color("4e5741")},
+				{"p": [Vector2(30, -3), Vector2(36, -3), Vector2(36, 1), Vector2(30, 1)], "c": Color("2f3529")},
+				{"p": [Vector2(2, 3), Vector2(10, 3), Vector2(9, 10), Vector2(1, 10)], "c": Color("3a4031")},
+			]
+		6:
+			return [
+				{"p": [Vector2(2, -3), Vector2(28, -3), Vector2(28, 1), Vector2(2, 1)], "c": Color("3c4450")},
+				{"p": [Vector2(12, -9), Vector2(18, -9), Vector2(18, -3), Vector2(12, -3)], "c": Color("7fdfff")},
+				{"p": [Vector2(22, -8), Vector2(27, -8), Vector2(27, -3), Vector2(22, -3)], "c": Color("7fdfff")},
+				{"p": [Vector2(2, 1), Vector2(9, 1), Vector2(8, 9), Vector2(1, 9)], "c": Color("2b303a")},
+			]
+		7:
+			return [
+				{"p": [Vector2(4, -5), Vector2(38, -5), Vector2(38, 2), Vector2(4, 2)], "c": Color("2f343c")},
+				{"p": [Vector2(38, -4), Vector2(46, -4), Vector2(46, 1), Vector2(38, 1)], "c": Color("23272e")},
+				{"p": [Vector2(6, 2), Vector2(14, 2), Vector2(13, 11), Vector2(5, 11)], "c": Color("454c55")},
+			]
+		8:
+			return [
+				{"p": [Vector2(2, -4), Vector2(40, -4), Vector2(40, 0), Vector2(2, 0)], "c": Color("8f7fe8")},
+				{"p": [Vector2(2, 1), Vector2(40, 1), Vector2(40, 5), Vector2(2, 5)], "c": Color("6c5cd6")},
+				{"p": [Vector2(40, -5), Vector2(48, -2.5), Vector2(40, 0)], "c": Color("d9ccff")},
+			]
+	return [
+		{"p": [Vector2(0, -6), Vector2(34, -6), Vector2(34, 4), Vector2(0, 4)], "c": Color("55603f")},
+		{"p": [Vector2(34, -3), Vector2(44, -3), Vector2(44, 1), Vector2(34, 1)], "c": Color("3c452e")},
+		{"p": [Vector2(30, -10), Vector2(38, -10), Vector2(38, -6), Vector2(30, -6)], "c": Color("c94f4f")},
+	]
+
+
+func _weapon_icon(idx: int, center: Vector2, scale: float) -> void:
+	for part in _gun_parts(idx):
+		var pts := PackedVector2Array()
+		for v in part.p:
+			pts.append(center + (Vector2(v.x, v.y) - Vector2(24.0, 1.5)) * scale)
+		draw_colored_polygon(pts, part.c)
+
+
 func _draw_menu() -> void:
 	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.04, 0.03, 0.015, 0.72))
 	_center("ПУСТОШЬ ПОМНИТ", 130.0, 48, Color("c8a03a"))
@@ -78,21 +190,20 @@ func _draw_menu() -> void:
 	for i in rows.size():
 		var sel: bool = i == Game.menu_row
 		var col := Color("ffe9a0") if sel else Color("c7b48a")
-		var text: String = rows[i]
+		var pill := Rect2(W / 2.0 - 190.0, 205.0 + i * 30.0, 380.0, 26.0)
 		if sel:
-			text = "· " + text + " ·"
-		_center(text, 225.0 + i * 30.0, 17, col)
-	_center("W/S — строка   A/D — изменить   ENTER — старт", 358.0, 13, Color("8a6f3c"))
+			_rrect(pill, 13.0, Color(0.35, 0.27, 0.09, 0.85))
+			_rrect_line(pill, 13.0, Color("ffe9a0"), 1.5)
+		_center(rows[i], 224.0 + i * 30.0, 17, col)
+	_center("W/S — строка   A/D — изменить   ENTER — старт", 356.0, 13, Color("8a6f3c"))
 	var lines := [
-		"WASD — движение · мышь — прицел · ЛКМ — огонь",
-		"R — перезарядка · E — подобрать · 1 — консервы · 2 — рыба · 3 — аптечка",
-"ПРОБЕЛ — супер-сила: −20 HP, мощнее с уровнем, не бьёт боссов",
-		"Хиллеры лечат стаю, маги травят, бомберы взрываются, броневики держат удар.",
-		"На 3-м уровне — зомбарь Лукашенко с картошкой, на 5-м — Зомби-масса, на 10-м — Колосс.",
-		"Игрок 2 (арена): стрелки · / — огонь · . — перезарядка · , — подобрать · M — супер",
+		"WASD — движение · мышь — прицел · ЛКМ — огонь · R — перезарядка · E — подобрать",
+		"ПРОБЕЛ — супер-сила · 1/2/3 — еда и аптечка · ESC — пауза",
+		"Хиллеры лечат, маги травят, бомберы взрываются, броневики держат удар.",
+		"На 3-м — Лукашенко, на 5-м — Зомби-масса, на 10-м — Колосс. Запоминай комбо!",
 	]
 	for i in lines.size():
-		_center(lines[i], 400.0 + i * 26.0, 14, Color("c7b48a"))
+		_center(lines[i], 396.0 + i * 26.0, 14, Color("c7b48a"))
 	if _blink():
 		_center("[ ENTER — начать ]", H - 50.0, 20, Color("e8d5a8"))
 
@@ -124,32 +235,26 @@ func _draw_play_hud() -> void:
 	var lx := 12.0
 	var ly := H - 98.0
 	_panel(Rect2(lx, ly, 250.0, 86.0))
-	draw_rect(Rect2(lx + 8.0, ly + 8.0, 234.0, 12.0), Color("3a2c16"))
+	_rrect(Rect2(lx + 8.0, ly + 8.0, 234.0, 12.0), 6.0, Color("3a2c16"))
 	var hp_col := Color("6adf4a") if p.poison_time > 0.0 else (Color("ff3030") if p.hp <= 30.0 else Color("c04a3a"))
-	draw_rect(Rect2(lx + 8.0, ly + 8.0, 234.0 * clampf(p.hp / p.max_hp, 0.0, 1.0), 12.0), hp_col)
+	_rrect(Rect2(lx + 8.0, ly + 8.0, 234.0 * clampf(p.hp / p.max_hp, 0.0, 1.0), 12.0), 6.0, hp_col)
 	draw_string(font, Vector2(lx + 8.0, ly + 36.0), "HP %d/%d" % [maxi(0, ceili(p.hp)), int(p.max_hp)], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("f2e4c0"))
-	draw_rect(Rect2(lx + 8.0, ly + 44.0, 234.0, 6.0), Color("2a3a16"))
+	_rrect(Rect2(lx + 8.0, ly + 44.0, 234.0, 6.0), 3.0, Color("2a3a16"))
 	var frac := clampf(float(Game.player_xp) / float(Game.xp_needed()), 0.0, 1.0)
-	draw_rect(Rect2(lx + 8.0, ly + 44.0, 234.0 * frac, 6.0), Color("8adf5a"))
+	_rrect(Rect2(lx + 8.0, ly + 44.0, 234.0 * frac, 6.0), 3.0, Color("8adf5a"))
 	draw_string(font, Vector2(lx + 8.0, ly + 68.0), "Ур. %d · XP %d/%d · Убито: %d" % [Game.player_level, Game.player_xp, Game.xp_needed(), Game.total_kills], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("f2e4c0"))
-	var boots_txt := "Ботинки +%d%%" % (p.boots_count * int(p.boots_bonus_pct)) if p.boots_count > 0 else "ботинок нет"
-	draw_string(font, Vector2(lx + 8.0, ly + 82.0), "Уровень %d/%d · %s" % [Game.life, Game.BOSS_LIFE, boots_txt], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("c7b48a"))
-
-	var rx := W - 232.0
-	_panel(Rect2(rx, ly, 220.0, 86.0))
-	if p.has_rifle:
-		var wname: String = p.weapon().name
-		var ammo_text := "ПЕРЕЗАРЯДКА…" if p.reloading > 0.0 else "%s  %d/%d" % [wname, p.cur_mag(), p.reserve]
-		draw_string(font, Vector2(rx, ly + 22.0), ammo_text, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 14, Color("ffe9a0"))
-		_item_icon("canned", Vector2(rx + 34.0, ly + 52.0), p.inv_canned, "1")
-		_item_icon("fish", Vector2(rx + 108.0, ly + 52.0), p.inv_fish, "2")
-		_item_icon("medkit", Vector2(rx + 182.0, ly + 52.0), p.inv_medkit, "3")
-	else:
-		draw_string(font, Vector2(rx, ly + 30.0), "Найди ружьё", HORIZONTAL_ALIGNMENT_CENTER, 220.0, 14, Color("f2e4c0"))
-		draw_string(font, Vector2(rx, ly + 52.0), "(жёлтая метка E)", HORIZONTAL_ALIGNMENT_CENTER, 220.0, 12, Color("f2e4c0"))
-	draw_string(font, Vector2(rx, ly + 80.0), "Жизни: %d/%d · Смертей: %d" % [Game.lives_left, Game.MAX_LIVES, Game.deaths], HORIZONTAL_ALIGNMENT_CENTER, 220.0, 12, Color("c7b48a"))
+	for k in Game.MAX_LIVES:
+		var hx := lx + 16.0 + float(k) * 20.0
+		var alive: bool = k < Game.lives_left
+		var hcol := Color("ff4050") if alive else Color(0.3, 0.2, 0.18, 0.7)
+		draw_circle(Vector2(hx, ly + 78.0), 5.0, hcol)
+		draw_polygon(PackedVector2Array([Vector2(hx - 7.0, ly + 74.0), Vector2(hx, ly + 70.0), Vector2(hx + 7.0, ly + 74.0), Vector2(hx, ly + 83.0)]), PackedColorArray([hcol, hcol, hcol, hcol]))
+	var boots_txt := "ботинки +%d%%" % (p.boots_count * int(p.boots_bonus_pct)) if p.boots_count > 0 else ""
+	draw_string(font, Vector2(lx + 100.0, ly + 82.0), "Уровень %d/%d %s" % [Game.life, Game.BOSS_LIFE, boots_txt], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("c7b48a"))
 
 	_draw_hotbar(p)
+	_draw_pause_button()
+	_draw_edge_buffs(p)
 
 	var zw := 300.0
 	_panel(Rect2(W / 2.0 - zw / 2.0, 12.0, zw, 24.0))
@@ -162,15 +267,18 @@ func _draw_play_hud() -> void:
 	if is_instance_valid(Game.boss):
 		var b = Game.boss
 		_panel(Rect2(W / 2.0 - 210.0, 66.0, 420.0, 30.0))
-		draw_rect(Rect2(W / 2.0 - 200.0, 72.0, 400.0, 12.0), Color("3a1616"))
-		draw_rect(Rect2(W / 2.0 - 200.0, 72.0, 400.0 * clampf(b.hp / b.max_hp, 0.0, 1.0), 12.0), Color("c02020"))
+		_rrect(Rect2(W / 2.0 - 200.0, 72.0, 400.0, 12.0), 6.0, Color("3a1616"))
+		_rrect(Rect2(W / 2.0 - 200.0, 72.0, 400.0 * clampf(b.hp / b.max_hp, 0.0, 1.0), 12.0), 6.0, Color("c02020"))
 		_center(str(b.display_name), 108.0, 13, Color("ffd0d0"))
 	if Game.anomaly_type != "":
 		var apulse := 0.5 + 0.5 * sin(t * 6.0)
+		var abad: bool = Game.anomaly_bad
+		var acol := Color("ff5040") if abad else Color("6adf6a")
+		var abg := Color(0.2, 0.04, 0.04, 0.75) if abad else Color(0.04, 0.18, 0.05, 0.75)
 		var ap := Rect2(W / 2.0 - 170.0, 100.0, 340.0, 22.0)
-		draw_rect(ap, Color(0.2, 0.04, 0.04, 0.75))
-		draw_rect(ap, Color(1.0, 0.25, 0.2, 0.4 + 0.4 * apulse), false, 2.0)
-		draw_string(font, Vector2(W / 2.0 - 170.0, 116.0), "!! АНОМАЛИЯ: %s (%d с)" % [Game.anomaly_name, int(ceil(Game.anomaly_t))], HORIZONTAL_ALIGNMENT_CENTER, 340.0, 13, Color("ffb0a0"))
+		_rrect(ap, 11.0, abg)
+		_rrect_line(ap, 11.0, Color(acol, 0.4 + 0.4 * apulse), 2.0)
+		draw_string(font, Vector2(W / 2.0 - 170.0, 116.0), "!! АНОМАЛИЯ: %s (%d с)" % [Game.anomaly_name, int(ceil(Game.anomaly_t))], HORIZONTAL_ALIGNMENT_CENTER, 340.0, 13, Color("ffe0d0") if abad else Color("d0ffd0"))
 
 	for i in Game.messages.size():
 		var m: Dictionary = Game.messages[i]
@@ -181,15 +289,64 @@ func _draw_play_hud() -> void:
 	if p.poison_time > 0.0:
 		var pulse := 0.18 + sin(t * 18.0) * 0.08
 		draw_rect(Rect2(0.0, 0.0, W, H), Color(0.23, 0.63, 0.16, pulse))
-		_center("ОТРАВЛЕНИЕ!", 90.0, 22, Color("c8ffc0"))
 	if p.burn_time > 0.0:
 		var pulse2 := 0.16 + sin(t * 22.0) * 0.08
 		draw_rect(Rect2(0.0, 0.0, W, H), Color(0.85, 0.35, 0.05, pulse2))
-		_center("ГОРИШЬ!", 64.0, 22, Color("ffd8a0"))
 	if p.slow_time > 0.0:
 		var pulse3 := 0.14 + sin(t * 14.0) * 0.07
 		draw_rect(Rect2(0.0, 0.0, W, H), Color(0.2, 0.45, 0.85, pulse3))
-		_center("ЗАМЕДЛЕНИЕ!", 116.0, 20, Color("b0dcff"))
+	if Game.paused:
+		draw_rect(Rect2(0.0, 0.0, W, H), Color(0.0, 0.0, 0.0, 0.55))
+		_center("ПАУЗА", H / 2.0 - 10.0, 46, Color("ffe9a0"))
+		_center("ESC или кнопка — продолжить", H / 2.0 + 34.0, 16, Color("c7b48a"))
+
+
+func _draw_pause_button() -> void:
+	var r := _pause_rect()
+	var hovered: bool = r.has_point(get_global_mouse_position())
+	_rrect(r, 9.0, Color(0.14, 0.1, 0.05, 0.85) if not hovered else Color(0.24, 0.18, 0.08, 0.9))
+	_rrect_line(r, 9.0, Color("ffe9a0"), 1.5)
+	var bc := Color("ffe9a0")
+	if Game.paused:
+		draw_polygon(PackedVector2Array([Vector2(r.position.x + 15.0, r.position.y + 9.0), Vector2(r.position.x + 15.0, r.position.y + 27.0), Vector2(r.position.x + 31.0, r.position.y + 18.0)]), PackedColorArray([bc, bc, bc]))
+	else:
+		draw_rect(Rect2(r.position.x + 14.0, r.position.y + 9.0, 5.0, 18.0), bc)
+		draw_rect(Rect2(r.position.x + 25.0, r.position.y + 9.0, 5.0, 18.0), bc)
+
+
+func _buff_badge(pos: Vector2, col: Color, glyph: String) -> void:
+	draw_circle(pos, 13.0, Color(0.06, 0.05, 0.03, 0.8))
+	draw_circle(pos, 13.0, Color(col, 0.25))
+	draw_arc(pos, 13.0, 0.0, TAU, 24, col, 2.0)
+	draw_string(font, pos + Vector2(-4.0, 5.0), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
+
+
+func _draw_edge_buffs(p) -> void:
+	var y := 170.0
+	if Game.anomaly_type != "":
+		var col := Color("ff5040") if Game.anomaly_bad else Color("6adf6a")
+		_buff_badge(Vector2(28.0, y), col, "!")
+		y += 34.0
+	if p.poison_time > 0.0:
+		_buff_badge(Vector2(28.0, y), Color("7adf4a"), "Я")
+		y += 34.0
+	if p.burn_time > 0.0:
+		_buff_badge(Vector2(28.0, y), Color("ff8030"), "О")
+		y += 34.0
+	if p.slow_time > 0.0:
+		_buff_badge(Vector2(28.0, y), Color("7fc8ff"), "С")
+		y += 34.0
+	if p.has_rifle:
+		var bk := Game.weapon_buff(p.weapon_index)
+		if bk != "" and Game.WBUFF_INFO.has(bk):
+			var glyph := "З"
+			if bk == "burn":
+				glyph = "П"
+			elif bk == "lightning":
+				glyph = "М"
+			elif bk == "reload":
+				glyph = "R"
+			_buff_badge(Vector2(W - 28.0, 170.0), Game.WBUFF_INFO[bk].color, glyph)
 
 
 func _draw_hotbar(p) -> void:
@@ -205,16 +362,21 @@ func _draw_hotbar(p) -> void:
 		var bg := Color("5a4516") if selected else Color(0.16, 0.13, 0.07, 0.9)
 		if locked:
 			bg = Color(0.08, 0.07, 0.05, 0.6)
-		draw_rect(slot, bg)
-		var border := Color("ffe9a0") if selected else Color(0.35, 0.28, 0.15, 1.0)
-		draw_rect(slot, border, false, 1.5)
-		var label := str((i + 1) % 10) if i < p.weapons_unlocked else "✕"
-		draw_string(font, Vector2(slot.position.x, slot.position.y + 19.0), label, HORIZONTAL_ALIGNMENT_CENTER, 36.0, 13, Color("f2e4c0") if not locked else Color(0.4, 0.36, 0.3, 0.7))
+		_rrect(slot, 6.0, bg)
+		_rrect_line(slot, 6.0, Color("ffe9a0") if selected else Color(0.35, 0.28, 0.15, 1.0), 1.5)
+		if not locked:
+			_weapon_icon(i, slot.position + slot.size / 2.0 + Vector2(0.0, 2.0), 0.55)
+			draw_string(font, Vector2(slot.position.x, slot.position.y + 10.0), str((i + 1) % 10), HORIZONTAL_ALIGNMENT_CENTER, 36.0, 9, Color(1.0, 1.0, 1.0, 0.55))
+		else:
+			draw_string(font, Vector2(slot.position.x, slot.position.y + 19.0), "✕", HORIZONTAL_ALIGNMENT_CENTER, 36.0, 13, Color(0.4, 0.36, 0.3, 0.7))
 		if i < p.reload_left.size() and p.reload_left[i] > 0.0:
 			var rl = Game.WEAPONS[i].get("reload")
-			var prog := 1.0 - clampf(p.reload_left[i] / float(rl if rl != null else 15.0), 0.0, 1.0)
-			draw_rect(Rect2(slot.position.x, slot.position.y + slot.size.y - 5.0, slot.size.x, 3.0), Color(0.0, 0.0, 0.0, 0.5))
-			draw_rect(Rect2(slot.position.x, slot.position.y + slot.size.y - 5.0, slot.size.x * prog, 3.0), Color("ffe9a0"))
+			var base: float = float(rl if rl != null else 15.0)
+			if Game.weapon_buff(i) == "reload":
+				base = maxf(0.1, base - 5.0)
+			var prog := 1.0 - clampf(p.reload_left[i] / base, 0.0, 1.0)
+			_rrect(Rect2(slot.position.x + 2.0, slot.position.y + slot.size.y - 5.0, slot.size.x - 4.0, 3.0), 1.5, Color(0.0, 0.0, 0.0, 0.5))
+			_rrect(Rect2(slot.position.x + 2.0, slot.position.y + slot.size.y - 5.0, (slot.size.x - 4.0) * prog, 3.0), 1.5, Color("ffe9a0"))
 	_item_icon("canned", Vector2(hb.position.x + 28.0, hb.position.y + 66.0), p.inv_canned, "1")
 	_item_icon("fish", Vector2(hb.position.x + 106.0, hb.position.y + 66.0), p.inv_fish, "2")
 	_item_icon("medkit", Vector2(hb.position.x + 184.0, hb.position.y + 66.0), p.inv_medkit, "3")
@@ -271,22 +433,38 @@ func _draw_gameover() -> void:
 		if _blink():
 			_center("[ ENTER — в меню ]", 470.0, 18, Color("e8d5a8"))
 		return
-	_center("ВСЕ ЖИЗНИ ИСЧЕРПАНЫ", 230.0, 44, Color("ff5a4a"))
+	_center("ВСЕ ЖИЗНИ ИСЧЕЗЛИ", 230.0, 44, Color("ff5a4a"))
 	_center("Пустошь забрала все тела. Но вирус не умирает — он просто ждёт.", 295.0, 16, Color("c7b48a"))
 	_center("Последняя причина: " + Game.last_death_cause, 335.0, 14, Color("e8b0a0"))
 	_center("Убито: %d · Смертей: %d · Дошёл до уровня %d" % [Game.total_kills, Game.deaths, Game.life], 375.0, 15, Color("c7b48a"))
-	_center("Подсказка: в меню можно выбрать уровень старта ближе к боссу.", 415.0, 13, Color("8a6f3c"))
 	if _blink():
 		_center("[ ENTER — в меню ]", 470.0, 18, Color("e8d5a8"))
 
 
 func _draw_interlude() -> void:
 	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.04, 0.08, 0.024, 0.7))
-	_center("ПУСТОШЬ ЗАЧИЩЕНА", 250.0, 36, Color("9adf8a"))
-	_center("Ты выжил. Но тело изнашивается, а пустошь — бесконечна.", 310.0, 16, Color("c7b48a"))
-	_center("Ты чувствуешь: впереди нечто худшее, чем все они вместе.", 345.0, 16, Color("c7b48a"))
+	_center("ПУСТОШЬ ЗАЧИЩЕНА", 140.0, 36, Color("9adf8a"))
+	var widx := Game.last_weapon_unlocked
+	if widx >= 0 and widx < Game.WEAPONS.size():
+		var w: Dictionary = Game.WEAPONS[widx]
+		var win := Rect2(W / 2.0 - 240.0, 180.0, 480.0, 250.0)
+		_rrect(win, 16.0, Color(0.07, 0.06, 0.03, 0.92))
+		_rrect_line(win, 16.0, Color("ffe9a0"), 2.0)
+		_center("НОВОЕ ОРУЖИЕ", 212.0, 16, Color("ffe9a0"))
+		_weapon_icon(widx, Vector2(W / 2.0, 275.0), 3.2)
+		_center(str(w.name), 340.0, 24, Color("f2e4c0"))
+		_center("Урон: %d" % int(float(w.dmg)), 368.0, 16, Color("ff9a6a"))
+		var bk := Game.weapon_buff(widx)
+		if bk != "" and Game.WBUFF_INFO.has(bk):
+			var info: Dictionary = Game.WBUFF_INFO[bk]
+			_center("БАФ: %s — %s" % [info.name, info.desc], 396.0, 13, info.color)
+		else:
+			_center("Без бафа", 396.0, 13, Color("8a6f3c"))
+	else:
+		_center("Ты выжил. Но тело изнашивается, а пустошь — бесконечна.", 280.0, 16, Color("c7b48a"))
+		_center("Ты чувствуешь: впереди нечто худшее, чем все они вместе.", 315.0, 16, Color("c7b48a"))
 	if _blink():
-		_center("[ ENTER — дальше ]", 430.0, 18, Color("e8d5a8"))
+		_center("[ ENTER — дальше ]", 470.0, 18, Color("e8d5a8"))
 
 
 func _draw_ending() -> void:

@@ -8,7 +8,7 @@ var lifetime := 2.0
 
 
 func _physics_process(delta: float) -> void:
-	if Game.state == Game.State.PLAY:
+	if Game.state == Game.State.PLAY and not Game.paused:
 		position += velocity * delta
 		lifetime -= delta
 		if lifetime <= 0.0 or position.x < -20.0 or position.x > Game.world_w + 20.0 or position.y < -20.0 or position.y > Game.world_h + 20.0:

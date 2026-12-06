@@ -4,6 +4,7 @@ extends "res://scripts/mobs/mob_base.gd"
 
 @export var explosion_radius := 95.0
 @export var explosion_dmg_mult := 1.8
+@export var zombie_dmg_pct := 0.2
 
 
 func _init() -> void:
@@ -20,6 +21,11 @@ func _die() -> void:
 	var player = _nearest_player()
 	if player != null and position.distance_to(player.position) < explosion_radius:
 		player.take_damage(maxf(6.0, dmg * explosion_dmg_mult), "взрыв зомби-бомбера")
+	for z in get_tree().get_nodes_in_group("zombies"):
+		if z == self or z.hp <= 0.0 or z.is_boss:
+			continue
+		if position.distance_to(z.position) < explosion_radius:
+			z.take_damage(z.max_hp * zombie_dmg_pct)
 	Game.request_blood(position, Color("ff8040"), 26)
 	Sfx.play("boom")
 	super._die()
@@ -28,8 +34,12 @@ func _die() -> void:
 func _draw() -> void:
 	super._draw()
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 8.0)
-	draw_circle(Vector2(0.0, 2.0), 12.0, Color("8a4030"))
+	draw_circle(Vector2(0.0, 2.0), 12.0, Color("7a6a4a"))
 	draw_circle(Vector2(0.0, 2.0), 7.0, Color(1.0, 0.45, 0.2, 0.5 + pulse * 0.4))
+	for dy in [-9.0, -5.0, -1.0]:
+		draw_rect(Rect2(-3.0 + dy * 0.3, dy, 6.0, 3.5), Color("a03028"))
+		draw_rect(Rect2(-3.0 + dy * 0.3, dy, 6.0, 1.2), Color("c04838"))
+		draw_line(Vector2(3.0 + dy * 0.3, dy + 1.5), Vector2(6.0 + dy * 0.3, dy), Color("d8c8a0"), 1.0)
 	draw_circle(Vector2(0.0, -11.0), 6.0, Color("a85848"))
 	draw_circle(Vector2(-2.0, -12.0), 1.2, Color("ffd0a0"))
 	draw_circle(Vector2(2.0, -12.0), 1.2, Color("ffd0a0"))

@@ -22,6 +22,14 @@ const HellScene := preload("res://scenes/objects/familiar_shot.tscn")
 @export var gap_telegraph := 1.1
 @export var cross_speed := 210.0
 
+@export_group("Очередь (атака)")
+@export var burst_interval := 3.5
+@export var burst_count := 3
+@export var burst_gap := 0.22
+@export var burst_speed := 95.0
+@export var burst_size := 1.6
+@export var burst_deviation := 0.14
+
 var spawn_cd := 7.0
 var pattern_index := 0
 var pattern_step := 0
@@ -35,6 +43,11 @@ var wave_num := 0
 var wave_t := 0.0
 var aim_pos := Vector2.ZERO
 var cross_num := 0
+var burst_cd := 2.0
+var burst_queue := 0
+var burst_shot_cd := 0.0
+var burst_shot_i := 0
+var burst_base_angle := 0.0
 
 
 func _init() -> void:
@@ -68,6 +81,24 @@ func _physics_process(delta: float) -> void:
 				z.mob_died.connect(Callable(main_node, "_on_mob_died"))
 			Game.push_msg("Масса выплёвывает зомби!", Color("ff8080"))
 			Sfx.play("spit")
+	if burst_queue > 0:
+		burst_shot_cd -= delta
+		if burst_shot_cd <= 0.0:
+			burst_shot_cd = burst_gap
+			var offs := [-burst_deviation, burst_deviation, 0.0]
+			_fire_burst(burst_base_angle + offs[burst_shot_i % 3])
+			burst_shot_i += 1
+			burst_queue -= 1
+	else:
+		burst_cd -= delta
+		if burst_cd <= 0.0:
+			burst_cd = burst_interval
+			var bpl = _nearest_player()
+			if bpl != null:
+				burst_base_angle = (bpl.position - position).angle()
+				burst_queue = burst_count
+				burst_shot_i = 0
+				burst_shot_cd = 0.0
 	if hell_enabled:
 		_combo_tick(delta)
 	queue_redraw()
@@ -111,6 +142,18 @@ func _fire_orb(angle: float, spd: float) -> void:
 	s.damage = hell_damage
 	s.slow_time = 2.5
 	get_parent().add_child(s)
+
+
+func _fire_burst(angle: float) -> void:
+	var s = HellScene.instantiate()
+	s.mode = "frost"
+	s.position = position + Vector2(cos(angle), sin(angle)) * (radius + 10.0)
+	s.velocity = Vector2(cos(angle), sin(angle)) * burst_speed
+	s.damage = hell_damage
+	s.slow_time = 2.5
+	s.size = burst_size
+	get_parent().add_child(s)
+	Sfx.play("spit")
 
 
 func _pat_spiral(delta: float) -> void:

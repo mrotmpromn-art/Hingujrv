@@ -15,7 +15,7 @@ const BulletScene := preload("res://scenes/objects/bullet.tscn")
 @export var speed_mult := 1.0
 @export_group("Еда и аптечка")
 @export var food_heal := 25.0
-@export var food_poison_chance := 0.6
+@export var food_poison_chance := 0.3
 @export var food_poison_dmg := 25.0
 @export var medkit_heal := 50.0
 @export_group("Супер-сила")
@@ -161,7 +161,7 @@ func select_weapon(i: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if Game.state == Game.State.PLAY:
+	if Game.state == Game.State.PLAY and not Game.paused:
 		_tick(delta)
 	queue_redraw()
 
@@ -233,7 +233,7 @@ func _tick(delta: float) -> void:
 					Sfx.play("reload")
 	reloading = cur_reload()
 	var rl = weapon().get("reload")
-	reload_total = float(rl if rl != null else 15.0) * Game.anomaly_reload_mult * Game.wbuff_reload
+	reload_total = _reload_time(weapon())
 	var firing := false
 	if player_index == 0:
 		firing = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -243,7 +243,7 @@ func _tick(delta: float) -> void:
 		if player_index == 1 or not HOTBAR.has_point(get_global_mouse_position()):
 			if cur_mag() > 0:
 				mags[weapon_index] = cur_mag() - 1
-				fire_cd = float(weapon().interval) / maxf(0.1, Game.wbuff_rate)
+				fire_cd = float(weapon().interval)
 				_shoot()
 			else:
 				_reload()
@@ -330,14 +330,23 @@ func _shoot() -> void:
 		var b = BulletScene.instantiate()
 		b.position = position + Vector2(cos(a), sin(a)) * 20.0
 		b.velocity = Vector2(cos(a), sin(a)) * float(w.speed)
-		b.damage = float(w.dmg) * Game.weapon_dmg_mult * (1.0 + Game.wbuff_dmg) + damage_bonus
+		b.damage = float(w.dmg) * Game.weapon_dmg_mult + damage_bonus
 		b.splash = float(w.splash)
 		b.splash_radius = float(w.radius)
 		b.pierce = int(w.pierce)
+		b.buff_kind = Game.weapon_buff(weapon_index)
 		b.shooter = self
 		get_parent().add_child(b)
 	shot_fired.emit()
 	Sfx.play("shot")
+
+
+func _reload_time(w: Dictionary) -> float:
+	var rl = w.get("reload")
+	var base := float(rl if rl != null else 15.0)
+	if Game.weapon_buff(weapon_index) == "reload":
+		base = maxf(0.1, base - 5.0)
+	return maxf(0.1, base * Game.anomaly_reload_mult)
 
 
 func _reload() -> void:
@@ -346,8 +355,7 @@ func _reload() -> void:
 	var w: Dictionary = weapon()
 	if cur_mag() >= int(w.mag) or reserve <= 0:
 		return
-	var rl2 = w.get("reload")
-	reload_left[weapon_index] = float(rl2 if rl2 != null else 15.0) * Game.anomaly_reload_mult * Game.wbuff_reload
+	reload_left[weapon_index] = _reload_time(w)
 
 
 func eat(kind: String) -> void:
@@ -516,6 +524,7 @@ func give_rifle() -> void:
 func unlock_weapon(idx: int) -> void:
 	if idx < 0 or idx >= Game.WEAPONS.size():
 		return
+	Game.last_weapon_unlocked = idx
 	if idx >= weapons_unlocked:
 		weapons_unlocked = idx + 1
 		while mags.size() < weapons_unlocked:

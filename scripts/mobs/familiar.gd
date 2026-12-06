@@ -37,7 +37,7 @@ func _init() -> void:
 	speed = 130.0
 	dmg = 0.0
 	xp_value = 3
-	display_name = "ФАМИЛЬЯР"
+	display_name = "МОЗГ-ФАМИЛЬЯР"
 
 
 func _physics_process(delta: float) -> void:
@@ -149,11 +149,15 @@ func _draw() -> void:
 		body_col = Color("ffb060")
 	draw_circle(Vector2(0.0, 10.0), 9.0, Color(0.0, 0.0, 0.0, 0.18))
 	draw_circle(Vector2(0.0, hover), 11.0, body_col)
-	draw_rect(Rect2(-8.0, hover + 6.0, 16.0, 5.0), body_col)
-	draw_circle(Vector2(-4.0, hover - 2.0), 2.6, Color("ff5030") if cast_index % 2 == 0 else Color("40a0ff"))
-	draw_circle(Vector2(4.0, hover - 2.0), 2.6, Color("ff5030") if cast_index % 2 == 0 else Color("40a0ff"))
-	for k in 3:
-		draw_line(Vector2(-6.0 + k * 6.0, hover + 10.0), Vector2(-6.0 + k * 6.0, hover + 13.0), Color("6a6048"), 1.5)
+	draw_arc(Vector2(0.0, hover + 2.0), 9.0, 0.15, PI - 0.15, 20, body_col.darkened(0.25), 3.0)
+	draw_arc(Vector2(-4.0, hover - 3.0), 5.0, 0.4, 2.6, 14, body_col.darkened(0.3), 1.6)
+	draw_arc(Vector2(4.5, hover - 2.0), 4.5, 0.6, 2.9, 14, body_col.darkened(0.3), 1.6)
+	draw_arc(Vector2(0.0, hover + 1.0), 6.5, PI + 0.5, TAU - 0.5, 16, body_col.darkened(0.3), 1.6)
+	draw_line(Vector2(0.0, hover - 10.0), Vector2(0.0, hover + 9.0), Color("c05a72", 0.8), 1.2)
+	draw_circle(Vector2(-4.0, hover - 2.0), 2.0, Color("ff5030") if cast_index % 2 == 0 else Color("40a0ff"))
+	draw_circle(Vector2(4.0, hover - 2.0), 2.0, Color("ff5030") if cast_index % 2 == 0 else Color("40a0ff"))
+	draw_line(Vector2(-3.0, hover + 11.0), Vector2(-4.0, hover + 16.0), Color("c05a72"), 2.0)
+	draw_line(Vector2(3.0, hover + 11.0), Vector2(4.0, hover + 16.0), Color("c05a72"), 2.0)
 	if cast_flash > 0.0:
 		draw_arc(Vector2(0.0, hover), 14.0 + (0.35 - cast_flash) * 40.0, 0.0, TAU, 24, Color(1.0, 0.7, 0.3, cast_flash * 2.0), 2.0)
 	if pulse_t > 0.0:

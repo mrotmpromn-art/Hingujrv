@@ -8,7 +8,7 @@ var lifetime := 2.4
 
 
 func _physics_process(delta: float) -> void:
-	if Game.state == Game.State.PLAY:
+	if Game.state == Game.State.PLAY and not Game.paused:
 		position += velocity * delta
 		rotation = velocity.angle()
 		lifetime -= delta

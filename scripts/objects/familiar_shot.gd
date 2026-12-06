@@ -6,6 +6,7 @@ extends Node2D
 @export var mode := "fire"
 var velocity := Vector2.ZERO
 var damage := 7.0
+var size := 1.0
 var lifetime := 5.0
 var burn_time := 3.0
 var burn_dps := 5.0
@@ -16,14 +17,14 @@ var poison_dps := 4.0
 
 
 func _physics_process(delta: float) -> void:
-	if Game.state == Game.State.PLAY:
+	if Game.state == Game.State.PLAY and not Game.paused:
 		position += velocity * delta
 		lifetime -= delta
 		if lifetime <= 0.0 or position.x < -20.0 or position.x > Game.world_w + 20.0 or position.y < -20.0 or position.y > Game.world_h + 20.0:
 			queue_free()
 			return
 		for p in get_tree().get_nodes_in_group("player"):
-			if position.distance_to(p.position) < p.radius + 6.0:
+			if position.distance_to(p.position) < p.radius + 6.0 * size:
 				var hp_before: float = p.hp
 				if mode == "fire":
 					p.take_damage(damage, "огненный шар фамильяра")
@@ -43,16 +44,17 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var s := size
 	if mode == "fire":
 		var flick := 1.0 + 0.15 * sin(Time.get_ticks_msec() / 1000.0 * 14.0)
-		draw_circle(Vector2.ZERO, 8.0 * flick, Color(1.0, 0.5, 0.15, 0.35))
-		draw_circle(Vector2.ZERO, 5.5, Color(1.0, 0.45, 0.1, 0.9))
-		draw_circle(Vector2.ZERO, 2.8, Color(1.0, 0.9, 0.5))
+		draw_circle(Vector2.ZERO, 8.0 * flick * s, Color(1.0, 0.5, 0.15, 0.35))
+		draw_circle(Vector2.ZERO, 5.5 * s, Color(1.0, 0.45, 0.1, 0.9))
+		draw_circle(Vector2.ZERO, 2.8 * s, Color(1.0, 0.9, 0.5))
 	elif mode == "frost":
-		draw_circle(Vector2.ZERO, 8.0, Color(0.45, 0.75, 1.0, 0.35))
-		draw_circle(Vector2.ZERO, 5.5, Color(0.5, 0.8, 1.0, 0.9))
-		draw_circle(Vector2.ZERO, 2.8, Color(0.9, 0.97, 1.0))
+		draw_circle(Vector2.ZERO, 8.0 * s, Color(0.45, 0.75, 1.0, 0.35))
+		draw_circle(Vector2.ZERO, 5.5 * s, Color(0.5, 0.8, 1.0, 0.9))
+		draw_circle(Vector2.ZERO, 2.8 * s, Color(0.9, 0.97, 1.0))
 	else:
-		draw_circle(Vector2.ZERO, 8.0, Color(0.7, 0.4, 1.0, 0.35))
-		draw_circle(Vector2.ZERO, 5.5, Color(0.75, 0.45, 1.0, 0.9))
-		draw_circle(Vector2.ZERO, 2.8, Color(0.9, 0.8, 1.0))
+		draw_circle(Vector2.ZERO, 8.0 * s, Color(0.7, 0.4, 1.0, 0.35))
+		draw_circle(Vector2.ZERO, 5.5 * s, Color(0.75, 0.45, 1.0, 0.9))
+		draw_circle(Vector2.ZERO, 2.8 * s, Color(0.9, 0.8, 1.0))

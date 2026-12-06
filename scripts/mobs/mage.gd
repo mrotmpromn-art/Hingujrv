@@ -51,7 +51,8 @@ func _physics_process(delta: float) -> void:
 			var player = _nearest_player()
 			if player != null and position.distance_to(player.position) < cast_range:
 				curse_pending = curse_time
-				curse_pos = player.position
+				var ca := randf_range(0.0, TAU)
+				curse_pos = player.position + Vector2(cos(ca), sin(ca)) * randf_range(0.0, 60.0)
 				Sfx.play("spit")
 	queue_redraw()
 

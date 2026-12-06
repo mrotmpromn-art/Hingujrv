@@ -7,13 +7,14 @@ var damage := 20.0
 var splash := 0.0
 var splash_radius := 0.0
 var pierce := 1
+var buff_kind := ""
 var lifetime := 1.6
 var hit_ids := {}
 var shooter = null
 
 
 func _physics_process(delta: float) -> void:
-	if Game.state == Game.State.PLAY:
+	if Game.state == Game.State.PLAY and not Game.paused:
 		position += velocity * delta
 		lifetime -= delta
 		if lifetime <= 0.0 or position.x < -20.0 or position.x > Game.world_w + 20.0 or position.y < -20.0 or position.y > Game.world_h + 20.0:
@@ -43,13 +44,16 @@ func _hit(z: Node2D) -> void:
 	hit_ids[z.get_instance_id()] = true
 	pierce -= 1
 	z.take_damage(damage)
-	if z.has_method("apply_status"):
-		if Game.wbuff_fire > 0.0 and randf() < Game.wbuff_fire:
-			z.apply_status("burn", 2.0, 6.0)
-		if Game.wbuff_frost > 0.0 and randf() < Game.wbuff_frost:
-			z.apply_status("slow", 2.0, 0.5)
-		if Game.wbuff_poison > 0.0 and randf() < Game.wbuff_poison:
-			z.apply_status("poison", 3.0, 4.0)
+	match buff_kind:
+		"frost":
+			if z.has_method("apply_status"):
+				z.apply_status("slow", 2.0, 0.9)
+		"burn":
+			if z.has_method("apply_status") and float(z.get("zburn_t")) <= 0.0:
+				var dps: float = z.max_hp * (0.02 if z.is_boss else 0.05)
+				z.apply_status("burn", 3.0, dps)
+		"lightning":
+			_chain_lightning(z)
 	Game.request_blood(position, Color("6a8a34"), 5)
 	Sfx.play("hit")
 	if splash > 0.0:
@@ -60,6 +64,21 @@ func _hit(z: Node2D) -> void:
 				other.take_damage(splash)
 
 
+func _chain_lightning(from: Node2D) -> void:
+	var hits := 0
+	for other in get_tree().get_nodes_in_group("zombies"):
+		if other == from or hits >= 4:
+			continue
+		if hit_ids.has(other.get_instance_id()):
+			continue
+		if position.distance_to(other.position) < 160.0 + float(other.radius):
+			other.take_damage(other.max_hp * 0.01)
+			Game.request_blood(other.position, Color("ffe86a"), 4)
+			hits += 1
+	if hits > 0:
+		Sfx.play("hit")
+
+
 func _draw() -> void:
 	var dirv := velocity.normalized()
 	draw_line(-dirv * 9.0, Vector2.ZERO, Color(1.0, 0.85, 0.4, 0.4), 2.0)
@@ -67,4 +86,11 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, 4.5, Color("ff7040"))
 		draw_circle(Vector2.ZERO, 2.5, Color("ffd75a"))
 	else:
-		draw_circle(Vector2.ZERO, 3.0, Color("ffd75a"))
+		var col := Color("ffd75a")
+		if buff_kind == "frost":
+			col = Color("7fc8ff")
+		elif buff_kind == "burn":
+			col = Color("ff8030")
+		elif buff_kind == "lightning":
+			col = Color("fff0a0")
+		draw_circle(Vector2.ZERO, 3.0, col)

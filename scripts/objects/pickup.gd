@@ -11,7 +11,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if Game.state == Game.State.PLAY and kind != "rifle" and kind != "pistol":
+	if Game.state == Game.State.PLAY and not Game.paused and kind != "rifle" and kind != "pistol":
 		var player = null
 		var pd := 1000000000.0
 		for p in get_tree().get_nodes_in_group("player"):
@@ -45,8 +45,11 @@ func _collect(player: Node2D) -> void:
 			player.unlock_weapon(windex)
 			get_tree().call_group("main", "_on_weapon_taken")
 		"wbuff":
-			Game.apply_weapon_buff()
-			Game.push_msg("БАФ ОРУЖИЯ: %s" % Game.wbuff_name, Color("ffd060"))
+			var bk: String = Game.apply_weapon_buff(player.weapon_index)
+			if bk != "":
+				Game.push_msg("БАФ ОРУЖИЯ: %s — %s" % [Game.WBUFF_INFO[bk].name, Game.WBUFF_INFO[bk].desc], Color("ffd060"))
+			else:
+				Game.push_msg("Бафов больше нет — все уже использованы.", Color("c7b48a"))
 	Sfx.play("pick")
 	queue_free()
 
@@ -143,7 +146,7 @@ func _draw() -> void:
 					wpd = wd
 					wplayer = wp
 			if wplayer != null and wpd < 60.0:
-				_label(Game.wbuff_name if Game.wbuff_name != "" else "БАФ ОРУЖИЯ", -30.0)
+				_label("БАФ ОРУЖИЯ", -30.0)
 		"boots":
 			draw_rect(Rect2(-11.0, -9.0 + y, 7.0, 12.0), Color("8a5a2a"))
 			draw_rect(Rect2(-12.0, 3.0 + y, 12.0, 5.0), Color("5c3d1c"))

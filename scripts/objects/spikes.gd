@@ -21,6 +21,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.paused:
+		return
 	phase_t += delta
 	hit_cd = maxf(0.0, hit_cd - delta)
 	match phase:

@@ -55,17 +55,48 @@ var anomaly_heal := 0.0
 var anomaly_pspeed_mult := 1.0
 var anomaly_reload_mult := 1.0
 var anomaly_heal_p := 0.0
+var anomaly_bad := false
+var vision_fog := 380.0
+var vision_cave := 320.0
 var weaken_step := 0.05
 var xp_base := 6
 var xp_step := 4
 var weapon_dmg_mult := 1.0
-var wbuff_dmg := 0.0
-var wbuff_rate := 1.0
-var wbuff_reload := 1.0
-var wbuff_fire := 0.0
-var wbuff_frost := 0.0
-var wbuff_poison := 0.0
-var wbuff_name := ""
+var paused := false
+var last_weapon_unlocked := -1
+
+# Оружейные бафы: 4 уникальных вида, каждый встречается 1 раз за игру,
+# на одно оружие можно повесить только один баф.
+const WBUFF_KINDS := ["frost", "burn", "lightning", "reload"]
+const WBUFF_INFO := {
+	"frost": {"name": "ЗАМОРОЗКА", "icon": "frost", "desc": "-10% скорости цели при попадании", "color": Color("7fc8ff")},
+	"burn": {"name": "ПОДЖОГ", "icon": "burn", "desc": "горение 3 с: 5% HP/с (боссы 2%), не обновляется", "color": Color("ff8030")},
+	"lightning": {"name": "МОЛНИЯ", "icon": "lightning", "desc": "цепной разряд: 1% макс. HP соседям", "color": Color("ffe86a")},
+	"reload": {"name": "БЫСТРАЯ ПЕРЕЗАРЯДКА", "icon": "reload", "desc": "перезарядка -5 с (мин. 0.1)", "color": Color("c0e0c0")},
+}
+var weapon_buffs := {}
+var used_wbuffs: Array = []
+
+
+func weapon_buff(windex: int) -> String:
+	if weapon_buffs.has(windex):
+		return str(weapon_buffs[windex])
+	return ""
+
+
+func apply_weapon_buff(windex: int) -> String:
+	if weapon_buffs.has(windex):
+		return str(weapon_buffs[windex])
+	var free: Array = []
+	for k in WBUFF_KINDS:
+		if not used_wbuffs.has(k):
+			free.append(k)
+	if free.is_empty():
+		return ""
+	var kind: String = free[randi_range(0, free.size() - 1)]
+	weapon_buffs[windex] = kind
+	used_wbuffs.append(kind)
+	return kind
 var ammo_per_pickup := 40
 var start_reserve := 120
 var player_level := 1
@@ -247,6 +278,9 @@ func advance_ending() -> void:
 
 func start_new_game() -> void:
 	deaths = 0
+	paused = false
+	anomaly_bad = false
+	last_weapon_unlocked = -1
 	total_kills = 0
 	weaken = 1.0
 	reset_weapon_buffs()
@@ -385,42 +419,6 @@ func ending_lines() -> Array[String]:
 	]
 
 
-const WBUFFS := [
-	{"name": "Заточка: +15% урона", "dmg": 0.15},
-	{"name": "Ледяные пули: 25% замедлить зомби", "frost": 0.25},
-	{"name": "Зажигательные пули: 25% поджечь зомби", "fire": 0.25},
-	{"name": "Лёгкий затвор: +15% скорострельности", "rate": 1.15},
-	{"name": "Быстрые руки: перезарядка -20%", "reload": 0.8},
-	{"name": "Тяжёлые пули: +25% урона", "dmg": 0.25},
-	{"name": "Ядовитые пули: 20% отравить зомби", "poison": 0.2},
-	{"name": "Шквальный огонь: +25% скорострельности", "rate": 1.25},
-	{"name": "Палач: +35% урона", "dmg": 0.35},
-	{"name": "Пули Колосса: +20% урона и 25% поджог", "dmg": 0.2, "fire": 0.25},
-]
-
-
-func apply_weapon_buff() -> void:
-	var b: Dictionary = WBUFFS[clampi(life - 1, 0, WBUFFS.size() - 1)]
-	wbuff_name = b.name
-	if b.has("dmg"):
-		wbuff_dmg += float(b.dmg)
-	if b.has("rate"):
-		wbuff_rate *= float(b.rate)
-	if b.has("reload"):
-		wbuff_reload *= float(b.reload)
-	if b.has("fire"):
-		wbuff_fire += float(b.fire)
-	if b.has("frost"):
-		wbuff_frost += float(b.frost)
-	if b.has("poison"):
-		wbuff_poison += float(b.poison)
-
-
 func reset_weapon_buffs() -> void:
-	wbuff_dmg = 0.0
-	wbuff_rate = 1.0
-	wbuff_reload = 1.0
-	wbuff_fire = 0.0
-	wbuff_frost = 0.0
-	wbuff_poison = 0.0
-	wbuff_name = ""
+	weapon_buffs = {}
+	used_wbuffs = []

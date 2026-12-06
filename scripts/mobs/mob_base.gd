@@ -78,8 +78,9 @@ func wake_up() -> void:
 func apply_status(kind: String, time: float, power: float) -> void:
 	match kind:
 		"burn":
-			zburn_t = maxf(zburn_t, time)
-			zburn_dps = maxf(zburn_dps, power)
+			if zburn_t <= 0.0:
+				zburn_t = time
+				zburn_dps = power
 		"slow":
 			if zslow_t > 0.0:
 				zslow_mult = minf(zslow_mult, power)
@@ -107,11 +108,35 @@ func _die() -> void:
 	queue_free()
 
 
+func _dark_hidden() -> bool:
+	if not (Game.loc().dark or Game.anomaly_type == "fog"):
+		return false
+	var vr: float = Game.vision_fog if Game.anomaly_type == "fog" else Game.vision_cave
+	var pl = _nearest_player()
+	if pl == null:
+		return false
+	return position.distance_to(pl.position) > vr
+
+
+func _separate_from_zombies() -> void:
+	if is_boss:
+		return
+	for z in get_tree().get_nodes_in_group("zombies"):
+		if z == self or z.hp <= 0.0 or z.is_boss:
+			continue
+		var off: Vector2 = position - z.position
+		var dist := off.length()
+		var min_d: float = radius + float(z.radius)
+		if dist > 0.001 and dist < min_d:
+			position += off / dist * (min_d - dist) * 0.5
+
+
 func _physics_process(delta: float) -> void:
+	if Game.paused:
+		queue_redraw()
+		return
 	wob += 9.0 * delta
 	hit_t = maxf(0.0, hit_t - delta)
-	if Game.anomaly_heal > 0.0 and hp > 0.0:
-		hp = minf(max_hp, hp + Game.anomaly_heal * delta)
 	if zburn_t > 0.0:
 		zburn_t -= delta
 		hp -= zburn_dps * delta
@@ -169,6 +194,8 @@ func _physics_process(delta: float) -> void:
 			var cause := "удар главного зомбаря" if is_boss else "зомби разорвали тебя"
 			player.take_damage(dmg, cause)
 	position = position.clamp(Vector2(-40.0, -40.0), Vector2(Game.world_w + 40.0, Game.world_h + 40.0))
+	_separate_from_zombies()
+	visible = not _dark_hidden()
 
 	_animate()
 	queue_redraw()
@@ -195,6 +222,8 @@ func _spit(dir: Vector2) -> void:
 
 
 func _draw() -> void:
+	if _dark_hidden():
+		return
 	if hp < max_hp and not dormant:
 		var w := maxf(30.0, radius * 2.4)
 		var frac := clampf(hp / max_hp, 0.0, 1.0)

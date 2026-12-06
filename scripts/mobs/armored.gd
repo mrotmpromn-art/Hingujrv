@@ -1,7 +1,7 @@
 extends "res://scripts/mobs/mob_base.gd"
 
 ## Зомби-броневик: медленный и толстый, получает вдвое меньше урона
-## благодаря ржавому бронелисту на груди.
+## благодаря тактическому бронежилету с подсумками.
 
 @export var armor_factor := 0.5
 
@@ -23,10 +23,13 @@ func take_damage(amount: float) -> void:
 func _draw() -> void:
 	super._draw()
 	draw_circle(Vector2(0.0, 3.0), 13.0, Color("5a6258"))
-	draw_rect(Rect2(-9.0, -6.0, 18.0, 14.0), Color("707878"))
-	draw_rect(Rect2(-9.0, -6.0, 18.0, 14.0), Color("4a4f4a"), false, 2.0)
-	draw_line(Vector2(-6.0, -1.0), Vector2(6.0, -1.0), Color("3a3f3a"), 1.5)
-	draw_line(Vector2(-6.0, 3.0), Vector2(6.0, 3.0), Color("3a3f3a"), 1.5)
+	draw_rect(Rect2(-9.0, -6.0, 18.0, 14.0), Color("3a4636"))
+	draw_polygon(PackedVector2Array([Vector2(-9.0, -6.0), Vector2(9.0, -6.0), Vector2(7.0, 8.0), Vector2(-7.0, 8.0)]), PackedColorArray([Color("2c352a"), Color("33402f"), Color("33402f"), Color("2c352a")]))
+	draw_rect(Rect2(-4.5, -4.0, 9.0, 5.0), Color("1e2620"))
+	draw_rect(Rect2(-8.0, 0.0, 3.5, 5.0), Color("1e2620"))
+	draw_rect(Rect2(4.5, 0.0, 3.5, 5.0), Color("1e2620"))
+	draw_line(Vector2(-9.0, -6.0), Vector2(9.0, -6.0), Color("55624f"), 2.0)
+	draw_line(Vector2(-6.0, 2.0), Vector2(6.0, 2.0), Color("55624f"), 1.5)
 	draw_rect(Rect2(-6.0, -18.0, 12.0, 5.0), Color("586058"))
 	draw_circle(Vector2(0.0, -14.0), 6.0, Color("6a7268"))
 	draw_circle(Vector2(-2.0, -15.0), 1.2, Color("ff6050"))

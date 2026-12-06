@@ -8,6 +8,7 @@ const PickupScene := preload("res://scenes/objects/pickup.tscn")
 const BossScene := preload("res://scenes/mobs/boss.tscn")
 const PotatoScene := preload("res://scenes/mobs/potato.tscn")
 const SpikesScene := preload("res://scenes/objects/spikes.tscn")
+const FissureScene := preload("res://scenes/objects/fissure.tscn")
 const DarkSlavScene := preload("res://scenes/mobs/dark_slav.tscn")
 const RobeBossScene := preload("res://scenes/mobs/robe_boss.tscn")
 const GunnerScene := preload("res://scenes/mobs/gunner.tscn")
@@ -51,13 +52,13 @@ const H := 640.0
 @export var ammo_per_pickup := 40
 @export var start_reserve := 120
 @export_group("Боссы")
-@export var lukashenko_hp := 900.0
+@export var lukashenko_hp := 5400.0
 @export var potato_count := 6
 @export var robe_hp := 400.0
 @export var gunner_base_hp := 260.0
 @export var gunner_hp_per_level := 90.0
-@export var mass_hp := 600.0
-@export var final_hp := 1500.0
+@export var mass_hp := 3600.0
+@export var final_hp := 15000.0
 @export_group("Звук")
 @export var sfx_volume := 1.0
 @export_group("Аномалии")
@@ -66,10 +67,15 @@ const H := 640.0
 @export var anomaly_interval_max := 45.0
 @export var anomaly_duration := 12.0
 @export var anomaly_rage_speed := 1.6
-@export var anomaly_rain_heal := 2.0
+@export var rain_tick_interval := 2.0
+@export var rain_heal_pct := 0.01
 @export var anomaly_gold_mult := 2.0
 @export var anomaly_adrenaline_speed := 1.4
 @export var anomaly_mend_hp := 3.0
+@export_group("Тьма и разломы")
+@export var fog_vision_radius := 380.0
+@export var cave_vision_radius := 320.0
+@export var quake_fissure_interval := 1.6
 @export_group("Помощник босса")
 @export var familiar_count := 1
 @export var familiar_hp := 120.0
@@ -89,8 +95,8 @@ var spike_timer := 5.0
 var anomaly_timer := 20.0
 var arena_timer := 0.0
 var healer_count := 0
-var mage_count := 0
-var weapon_boss_spawned := false
+var rain_tick_t := 2.0
+var quake_spawn_t := 1.0
 
 var rng := RandomNumberGenerator.new()
 var ww := 960.0
@@ -130,6 +136,9 @@ func _ready() -> void:
 	Game.anomaly_pspeed_mult = 1.0
 	Game.anomaly_reload_mult = 1.0
 	Game.anomaly_heal_p = 0.0
+	Game.anomaly_bad = false
+	Game.vision_fog = maxf(120.0, fog_vision_radius)
+	Game.vision_cave = maxf(120.0, cave_vision_radius)
 	hud_layer = CanvasLayer.new()
 	hud_layer.layer = 100
 	add_child(hud_layer)
@@ -148,6 +157,9 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_ESCAPE and Game.state == Game.State.PLAY:
+			Game.paused = not Game.paused
+			return
 		if Game.state == Game.State.MENU:
 			match event.physical_keycode:
 				KEY_W, KEY_UP:
@@ -173,7 +185,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	match Game.state:
 		Game.State.PLAY:
-			_tick_play(delta)
+			if not Game.paused:
+				_tick_play(delta)
 		Game.State.STORY:
 			Game.tick_story()
 		Game.State.ENDING:
@@ -226,12 +239,15 @@ func _start_life() -> void:
 	Game.anomaly_pspeed_mult = 1.0
 	Game.anomaly_reload_mult = 1.0
 	Game.anomaly_heal_p = 0.0
+	Game.anomaly_bad = false
 	wave_active = true
+	Game.paused = false
 	healer_count = 0
-	mage_count = 0
+	rain_tick_t = rain_tick_interval
+	quake_spawn_t = quake_fissure_interval
 	wave_spawned = 0
 	wave_break = 0.0
-	weapon_boss_spawned = false
+	_spawn_wave_mages()
 	if Game.life == 3 or Game.life == 5 or Game.life == Game.BOSS_LIFE:
 		wave_quota = int(round(16.0 * wave_size_mult))
 	else:
@@ -281,6 +297,7 @@ func _tick_anomaly(delta: float) -> void:
 			Game.anomaly_pspeed_mult = 1.0
 			Game.anomaly_reload_mult = 1.0
 			Game.anomaly_heal_p = 0.0
+			Game.anomaly_bad = false
 			anomaly_timer = rng.randf_range(anomaly_interval_min, anomaly_interval_max)
 		return
 	anomaly_timer -= delta
@@ -290,26 +307,40 @@ func _tick_anomaly(delta: float) -> void:
 	if Game.life >= 2:
 		types.insert(rng.randi_range(0, types.size()), "rage")
 	var names := {"rage": "БЕШЕНСТВО", "rain": "КРОВАВЫЙ ДОЖДЬ", "quake": "ЗЕМЛЕТРЯСЕНИЕ", "gold": "ЗОЛОТАЯ ЛИХОРАДКА", "fog": "ТЬМА", "adrenaline": "АДРЕНАЛИН", "mend": "РЕГЕНЕРАЦИЯ"}
-	var meanings := {"rage": "зомби ускорились", "rain": "зомби регенерируют", "quake": "земля дрожит, шипы чаще", "gold": "добыча вдвое богаче", "fog": "видимость у всех падает", "adrenaline": "скорость и перезарядка х2", "mend": "ты лечишься"}
+	var meanings := {"rage": "зомби ускорились", "rain": "зомби лечатся каждые 2 с", "quake": "разломы убивают всё", "gold": "аптечки падают вдвое чаще", "fog": "видимость падает", "adrenaline": "скорость и перезарядка х2", "mend": "ты лечишься"}
+	var bad := {"rage": true, "rain": true, "quake": true, "fog": true, "gold": false, "adrenaline": false, "mend": false}
 	var pick: String = types[rng.randi_range(0, types.size() - 1)]
 	Game.anomaly_type = pick
 	Game.anomaly_name = names[pick]
 	Game.anomaly_t = anomaly_duration
+	Game.anomaly_bad = bool(bad[pick])
 	if pick == "rage":
 		Game.anomaly_speed_mult = anomaly_rage_speed
-	elif pick == "rain":
-		Game.anomaly_heal = anomaly_rain_heal
 	elif pick == "adrenaline":
 		Game.anomaly_pspeed_mult = anomaly_adrenaline_speed
 		Game.anomaly_reload_mult = 0.5
 	elif pick == "mend":
 		Game.anomaly_heal_p = anomaly_mend_hp
-	Game.push_msg("!! АНОМАЛИЯ: %s — %s!" % [names[pick], meanings[pick]], Color("ff7060"))
+	Game.push_msg("!! АНОМАЛИЯ: %s — %s!" % [names[pick], meanings[pick]], Color("7adf6a") if not bad[pick] else Color("ff7060"))
 	Sfx.play("boss")
 
 
 func _tick_play(delta: float) -> void:
 	_tick_anomaly(delta)
+	if Game.anomaly_type == "rain":
+		rain_tick_t -= delta
+		if rain_tick_t <= 0.0:
+			rain_tick_t = rain_tick_interval
+			for z in get_tree().get_nodes_in_group("zombies"):
+				if is_instance_valid(z) and z.hp > 0.0:
+					z.hp = minf(z.max_hp, z.hp + z.max_hp * rain_heal_pct)
+	if Game.anomaly_type == "quake":
+		quake_spawn_t -= delta
+		if quake_spawn_t <= 0.0:
+			quake_spawn_t = quake_fissure_interval
+			var fis = FissureScene.instantiate()
+			fis.position = Vector2(rng.randf_range(80.0, ww - 80.0), rng.randf_range(80.0, wh - 80.0))
+			add_child(fis)
 	for i in range(particles.size() - 1, -1, -1):
 		particles[i].pos += particles[i].vel * delta
 		particles[i].t -= delta
@@ -340,8 +371,8 @@ func _tick_play(delta: float) -> void:
 			Game.wave_index += 1
 			wave_spawned = 0
 			healer_count = 0
-			mage_count = 0
 			spawn_timer = 0.4
+			_spawn_wave_mages()
 			if Game.life == 3 or Game.life == 5 or Game.life == Game.BOSS_LIFE:
 				wave_quota = int(round(16.0 * wave_size_mult))
 			else:
@@ -359,12 +390,12 @@ func _tick_play(delta: float) -> void:
 		if Game.wave_index < Game.WAVES_PER_LIFE:
 			wave_break = 3.0
 			Game.push_msg("Волна %d зачищена! Следующая через 3 секунды…" % Game.wave_index, Color("9adf8a"))
-		elif not weapon_boss_spawned:
-			weapon_boss_spawned = true
-			if Game.life == Game.BOSS_LIFE:
-				_spawn_final_boss()
-			else:
-				_spawn_weapon_boss()
+		elif Game.life == Game.BOSS_LIFE:
+			wave_active = false
+			_spawn_final_boss()
+		else:
+			wave_active = false
+			_grant_level_weapon()
 
 
 func _pick_mob_type() -> String:
@@ -372,9 +403,6 @@ func _pick_mob_type() -> String:
 	if Game.life >= 3 and healer_count < 3 and roll < 0.10:
 		healer_count += 1
 		return "healer"
-	if Game.life >= 6 and mage_count < 2 and roll < 0.18:
-		mage_count += 1
-		return "mage"
 	if Game.life >= 7 and roll < 0.28:
 		return "armored"
 	if Game.life >= 4 and roll < 0.44:
@@ -429,10 +457,10 @@ func _start_arena() -> void:
 			child.queue_free()
 	particles.clear()
 	shake = 0.0
+	Game.paused = false
 	wave_active = false
 	wave_spawned = 0
 	wave_break = 0.0
-	weapon_boss_spawned = false
 	Game.clear_messages()
 	Game.boss = null
 	_make_decorations()
@@ -457,23 +485,39 @@ func _start_arena() -> void:
 	Game.push_msg("АРЕНА: ПОБЕДИ СОПЕРНИКА!", Color("ff8080"))
 
 
-func _spawn_weapon_boss() -> void:
-	if Game.life == 5:
-		_spawn_vanguard()
+func _grant_level_weapon() -> void:
+	Game.paused = false
+	Game.last_weapon_unlocked = Game.life
+	var pl = Game.player
+	if is_instance_valid(pl):
+		pl.unlock_weapon(Game.life)
+	_on_weapon_taken()
+
+
+func _spawn_wave_mages() -> void:
+	if Game.life < 6:
 		return
-	var g = GunnerScene.instantiate()
-	g.position = _edge_spawn_point()
 	var hard := hardcore_mult if Game.hardcore else 1.0
-	g.max_hp = (gunner_base_hp + gunner_hp_per_level * float(Game.life - 1)) * Game.weaken * hard
-	g.hp = g.max_hp
-	g.dmg = maxf(1.0, 10.0 * Game.weaken)
-	g.drops_weapon = Game.life
-	add_child(g)
-	g.mob_died.connect(_on_mob_died)
-	_spawn_familiars(g.position)
-	var wname: String = Game.WEAPONS[mini(Game.life, Game.WEAPONS.size() - 1)].name
-	Game.push_msg("ОРУЖЕЙНИК: у него %s! Отбери его." % wname, Color("ff8080"))
-	Sfx.play("boss")
+	var loc: Dictionary = Game.loc()
+	var pts := [
+		Vector2(40.0, rng.randf_range(80.0, wh - 80.0)),
+		Vector2(ww - 40.0, rng.randf_range(80.0, wh - 80.0)),
+		Vector2(rng.randf_range(80.0, ww - 80.0), 40.0),
+		Vector2(rng.randf_range(80.0, ww - 80.0), wh - 40.0),
+	]
+	for pt in pts:
+		var z = MobScenes["mage"].instantiate()
+		z.position = pt
+		z.max_hp = (z.max_hp + 5.0 * float(Game.life - 1)) * (1.0 + (Game.life - 1) * 0.35) * Game.weaken * hard * mob_hp_mult * float(loc.zhp)
+		z.hp = z.max_hp
+		z.dmg = maxf(1.0, z.dmg * (1.0 + (Game.life - 1) * 0.25) * Game.weaken * hard * float(loc.zdmg))
+		z.speed = (z.speed + (Game.life - 1) * 6.0) * (0.6 + 0.4 * Game.weaken) * 0.9 * mob_speed_mult * float(loc.zspeed)
+		if Game.hardcore:
+			z.speed *= 1.15
+		add_child(z)
+		z.mob_died.connect(_on_mob_died)
+	if wave_active:
+		Game.push_msg("4 мага вышли по краям карты!", Color("c090ff"))
 
 
 func _on_weapon_taken() -> void:
@@ -628,21 +672,23 @@ func _on_mob_died(mob: Node2D) -> void:
 		_spawn_pickup(mob.position, "wbuff")
 		Game.push_msg("Фамильяр мёртв! Выпал БАФ ОРУЖИЯ — подбери его.", Color("ffd060"))
 		return
-	var roll := rng.randf()
 	var r := hardcore_loot_mult if Game.hardcore else 1.0
-	if Game.anomaly_type == "gold":
-		r *= anomaly_gold_mult
 	var lr := maxf(0.0, loot_chance_mult)
-	if roll < minf(0.95, 0.38 * r * lr):
-		_spawn_pickup(mob.position, "ammo")
-	elif roll < minf(0.95, 0.52 * r * lr * float(Game.loc().food)):
-		_spawn_pickup(mob.position, "canned")
-	elif roll < minf(0.95, 0.58 * r * lr):
-		_spawn_pickup(mob.position, "boots")
-	elif roll < minf(0.95, 0.64 * r * lr * float(Game.loc().food)):
-		_spawn_pickup(mob.position, "fish")
-	elif roll < minf(0.95, 0.68 * r * lr):
-		_spawn_pickup(mob.position, "medkit")
+	var medw := 4.0 * r * lr
+	if Game.anomaly_type == "gold":
+		medw *= maxf(0.0, anomaly_gold_mult)
+	var weights := [38.0 * r * lr, 14.0 * r * lr * float(Game.loc().food), 6.0 * r * lr, 6.0 * r * lr * float(Game.loc().food), medw]
+	var total := 0.0
+	for wgt in weights:
+		total += wgt
+	if total > 0.0 and rng.randf() < minf(0.9, 0.68 * r * lr):
+		var roll := rng.randf() * total
+		var kinds := ["ammo", "canned", "boots", "fish", "medkit"]
+		for k in kinds.size():
+			roll -= weights[k]
+			if roll <= 0.0:
+				_spawn_pickup(mob.position, kinds[k])
+				break
 
 
 func _spawn_blood(pos: Vector2, color: Color, count: int) -> void:
@@ -654,6 +700,22 @@ func _spawn_blood(pos: Vector2, color: Color, count: int) -> void:
 			"max_t": 0.6,
 			"color": color,
 		})
+
+
+func _draw_darkness(center: Vector2, radius: float) -> void:
+	var outer := 2600.0
+	var seg := 48
+	var step := TAU / float(seg)
+	for k in seg:
+		var a0 := float(k) * step
+		var a1 := float(k + 1) * step
+		var poly := PackedVector2Array([
+			center + Vector2(cos(a0), sin(a0)) * radius,
+			center + Vector2(cos(a1), sin(a1)) * radius,
+			center + Vector2(cos(a1), sin(a1)) * outer,
+			center + Vector2(cos(a0), sin(a0)) * outer,
+		])
+		draw_colored_polygon(poly, Color(0.02, 0.02, 0.03, 0.93))
 
 
 func _make_decorations() -> void:
@@ -707,6 +769,11 @@ func _draw() -> void:
 	if is_instance_valid(pl) and pl.reloading > 0.0 and pl.reload_total > 0.0:
 		var prog := 1.0 - clampf(pl.reloading / pl.reload_total, 0.0, 1.0)
 		draw_arc(m, 15.0, -PI / 2.0, -PI / 2.0 + TAU * prog, 24, Color("ffe9a0"), 3.0)
+	if is_instance_valid(pl) and Game.state == Game.State.PLAY:
+		var fnt := ThemeDB.fallback_font
+		draw_string(fnt, m + Vector2(14.0, 36.0), "%d | %d" % [pl.cur_mag(), pl.reserve], HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, Color(1.0, 0.95, 0.8, 0.95))
+		if pl.reloading > 0.0:
+			draw_string(fnt, m + Vector2(14.0, 52.0), "ПЕРЕЗАРЯДКА", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, Color("ffe9a0"))
 	for seg in [Vector2(-13.0, 0.0), Vector2(-5.0, 0.0), Vector2(5.0, 0.0), Vector2(13.0, 0.0), Vector2(0.0, -13.0), Vector2(0.0, -5.0), Vector2(0.0, 5.0), Vector2(0.0, 13.0)]:
 		draw_line(m + seg * 0.6, m + seg, Color(0.12, 0.08, 0.03, 0.8), 1.5)
 	if Game.anomaly_type == "rage":
@@ -720,21 +787,9 @@ func _draw() -> void:
 			draw_line(Vector2(rx, ry), Vector2(rx + 3.0, ry + 16.0), Color(0.7, 0.05, 0.05, 0.5), 2.0)
 	elif Game.anomaly_type == "gold":
 		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.5, 0.4, 0.05, 0.10))
-	elif Game.anomaly_type == "fog" and is_instance_valid(Game.player):
-		var fpos: Vector2 = Game.player.position
-		draw_circle(fpos, 230.0, Color(0.02, 0.02, 0.03, 0.25))
-		for ring in 3:
-			var rr := 340.0 + 170.0 * float(ring)
-			for k in 26:
-				var fa := TAU * float(k) / 26.0
-				draw_circle(fpos + Vector2(cos(fa), sin(fa)) * rr, 260.0, Color(0.02, 0.02, 0.03, 0.8))
-	if Game.loc().dark and Game.anomaly_type != "fog" and is_instance_valid(Game.player):
-		var dpos: Vector2 = Game.player.position
-		draw_circle(dpos, 200.0, Color(0.02, 0.02, 0.03, 0.18))
-		for dring in 3:
-			var drr := 300.0 + 150.0 * float(dring)
-			for dk in 26:
-				var da := TAU * float(dk) / 26.0
-				draw_circle(dpos + Vector2(cos(da), sin(da)) * drr, 240.0, Color(0.02, 0.02, 0.03, 0.62))
+	if Game.anomaly_type == "fog" and is_instance_valid(Game.player):
+		_draw_darkness(Game.player.position, Game.vision_fog)
+	elif Game.loc().dark and is_instance_valid(Game.player):
+		_draw_darkness(Game.player.position, Game.vision_cave)
 	draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.12, 0.07, 0.02, 0.25))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
