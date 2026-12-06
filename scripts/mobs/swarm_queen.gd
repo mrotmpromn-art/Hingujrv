@@ -36,8 +36,8 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
-	nest_cd -= delta * rate_mult
-	web_cd -= delta * rate_mult
+	nest_cd -= delta * rate_mult * Game.dbg_boss_cd
+	web_cd -= delta * rate_mult * Game.dbg_boss_cd
 	if nest_cd <= 0.0:
 		nest_cd = nest_interval
 		for k in nest_count:

@@ -64,3 +64,7 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, 8.0 * s, Color(0.7, 0.4, 1.0, 0.35))
 		draw_circle(Vector2.ZERO, 5.5 * s, Color(0.75, 0.45, 1.0, 0.9))
 		draw_circle(Vector2.ZERO, 2.8 * s, Color(0.9, 0.8, 1.0))
+
+
+func _ready() -> void:
+	add_to_group("hit_zones")

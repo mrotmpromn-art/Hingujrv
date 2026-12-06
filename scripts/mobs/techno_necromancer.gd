@@ -78,9 +78,9 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
-	plasma_cd -= delta * rate_mult
-	phase_cd -= delta * rate_mult
-	dome_cd -= delta * rate_mult
+	plasma_cd -= delta * rate_mult * Game.dbg_boss_cd
+	phase_cd -= delta * rate_mult * Game.dbg_boss_cd
+	dome_cd -= delta * rate_mult * Game.dbg_boss_cd
 	teleport_flash = maxf(0.0, teleport_flash - delta)
 	if plasma_cd <= 0.0:
 		plasma_cd = plasma_interval

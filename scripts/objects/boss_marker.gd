@@ -40,3 +40,7 @@ func _draw() -> void:
 	draw_arc(Vector2.ZERO, blast_radius, 0.0, TAU, 30, Color(1.0, 0.2, 0.1, 0.85), 2.5)
 	draw_arc(Vector2.ZERO, blast_radius * (1.0 - k), 0.0, TAU, 24, Color(1.0, 0.35, 0.2, 0.7), 3.0)
 	draw_circle(Vector2.ZERO, 6.0, Color(1.0, 0.3, 0.15, pulse + 0.3))
+
+
+func _ready() -> void:
+	add_to_group("hit_zones")

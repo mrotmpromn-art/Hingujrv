@@ -36,8 +36,8 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
-	flask_cd -= delta * rate_mult
-	drain_cd -= delta * rate_mult
+	flask_cd -= delta * rate_mult * Game.dbg_boss_cd
+	drain_cd -= delta * rate_mult * Game.dbg_boss_cd
 	if flask_cd <= 0.0:
 		flask_cd = flask_interval
 		var pl = _nearest_player()

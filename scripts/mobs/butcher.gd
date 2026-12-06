@@ -38,7 +38,7 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
-	dash_cd -= delta * rate_mult
+	dash_cd -= delta * rate_mult * Game.dbg_boss_cd
 	if dash_phase == 0 and dash_cd <= 0.0:
 		var pl = _nearest_player()
 		if pl != null:

@@ -52,8 +52,8 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
-	shield_cd -= delta * rate_mult
-	chain_cd -= delta * rate_mult
+	shield_cd -= delta * rate_mult * Game.dbg_boss_cd
+	chain_cd -= delta * rate_mult * Game.dbg_boss_cd
 	if shield_t > 0.0:
 		shield_t -= delta
 		if shield_t <= 0.0:

@@ -26,14 +26,14 @@ func spawn_zone(pos: Vector2, r: float, dur: float, d: float, col: Color, slowp 
 	zn.slow_mult = slowp
 	zn.cause = cause
 	zn.blur = do_blur
-	zn.arm_time = arm
+	zn.arm_time = arm * Game.dbg_telegraph
 	get_parent().add_child(zn)
 
 
 func spawn_marker(pos: Vector2, warn: float, brad: float, dmg: float, trk := 0.6, cause := "ракетный удар") -> void:
 	var m = MarkerScene.instantiate()
 	m.position = pos
-	m.warn = warn
+	m.warn = warn * Game.dbg_telegraph
 	m.blast_radius = brad
 	m.damage = dmg
 	m.track = trk
@@ -45,7 +45,7 @@ func orb(angle: float, spd: float, dmg: float, mode := "frost", size := 1.0) -> 
 	var s = OrbScene.instantiate()
 	s.mode = mode
 	s.position = position + Vector2(cos(angle), sin(angle)) * (radius + 8.0)
-	s.velocity = Vector2(cos(angle), sin(angle)) * spd
+	s.velocity = Vector2(cos(angle), sin(angle)) * spd * Game.dbg_proj_speed
 	s.damage = dmg
 	s.size = size
 	if mode == "frost":

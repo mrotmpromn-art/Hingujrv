@@ -143,14 +143,14 @@ func _dark_hidden() -> bool:
 
 
 func _separate_from_zombies() -> void:
-	if is_boss:
+	if is_boss or not Game.dbg_zombie_collision:
 		return
 	for z in get_tree().get_nodes_in_group("zombies"):
 		if z == self or z.hp <= 0.0 or z.is_boss:
 			continue
 		var off: Vector2 = position - z.position
 		var dist := off.length()
-		var min_d: float = radius + float(z.radius)
+		var min_d: float = (radius + float(z.radius)) * maxf(0.1, Game.dbg_separate_mult)
 		if dist > 0.001 and dist < min_d:
 			position += off / dist * (min_d - dist) * 0.5
 
@@ -249,7 +249,7 @@ func _animate() -> void:
 func _spit(dir: Vector2) -> void:
 	var a = projectile_scene.instantiate()
 	a.position = position + dir * (radius + 6.0)
-	a.velocity = dir * spit_speed
+	a.velocity = dir * spit_speed * Game.dbg_proj_speed
 	a.damage = maxf(1.0, dmg)
 	get_parent().add_child(a)
 	Sfx.play("spit")

@@ -30,3 +30,7 @@ func _draw() -> void:
 	draw_line(-dirv * 10.0, Vector2.ZERO, Color(0.9, 0.5, 0.3, 0.5), 3.0)
 	draw_circle(Vector2.ZERO, 3.5, Color("ff8850"))
 	draw_circle(Vector2.ZERO, 1.8, Color("ffd0a0"))
+
+
+func _ready() -> void:
+	add_to_group("hit_zones")

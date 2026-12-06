@@ -52,7 +52,7 @@ func _physics_process(delta: float) -> void:
 			burst_shot_i += 1
 			burst_queue -= 1
 	else:
-		burst_cd -= delta * rate_mult
+		burst_cd -= delta * rate_mult * Game.dbg_boss_cd
 		if burst_cd <= 0.0:
 			burst_cd = burst_interval
 			var bpl = _nearest_player()
@@ -61,7 +61,7 @@ func _physics_process(delta: float) -> void:
 				burst_queue = burst_count
 				burst_shot_i = 0
 				burst_shot_cd = 0.0
-	hole_cd -= delta * rate_mult
+	hole_cd -= delta * rate_mult * Game.dbg_boss_cd
 	if hole_cd <= 0.0:
 		hole_cd = hole_interval
 		var h = HoleScene.instantiate()

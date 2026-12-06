@@ -43,8 +43,8 @@ func _physics_process(delta: float) -> void:
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
 	gas_cd -= delta
-	jet_cd -= delta * rate_mult
-	mutagen_cd -= delta * rate_mult
+	jet_cd -= delta * rate_mult * Game.dbg_boss_cd
+	mutagen_cd -= delta * rate_mult * Game.dbg_boss_cd
 	if jet_t < 0.0:
 		if gas_cd <= 0.0:
 			gas_cd = gas_interval

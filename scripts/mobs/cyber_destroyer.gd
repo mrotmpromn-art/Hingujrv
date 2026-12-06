@@ -44,8 +44,8 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
-	missile_cd -= delta * rate_mult
-	laser_cd -= delta * rate_mult
+	missile_cd -= delta * rate_mult * Game.dbg_boss_cd
+	laser_cd -= delta * rate_mult * Game.dbg_boss_cd
 	var pl = _nearest_player()
 	if missile_queue > 0:
 		missile_shot_cd -= delta

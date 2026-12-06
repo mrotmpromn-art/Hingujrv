@@ -66,6 +66,29 @@ var paused := false
 var last_weapon_unlocked := -1
 var blur_amount := 0.0
 
+## Панель отладки и баланса (~ / F1): все поля применяются мгновенно в реальном времени.
+var dbg_player_speed := 1.0
+var dbg_weapon_dmg := 1.0
+var dbg_fire_rate := 1.0
+var dbg_infinite_ammo := false
+var dbg_zspeed := 1.0
+var dbg_zhp := 1.0
+var dbg_proj_speed := 1.0
+var dbg_spawn_interval := 1.2
+var dbg_max_zombies := 50
+var dbg_boss_hp := 1.0
+var dbg_boss_hp_final := 1.0
+var dbg_boss_speed := 1.0
+var dbg_boss_cd := 1.0
+var dbg_telegraph := 1.0
+var dbg_draw_player := false
+var dbg_draw_zombies := false
+var dbg_draw_zones := false
+var dbg_player_radius := 1.0
+var dbg_zombie_collision := true
+var dbg_separate_mult := 1.0
+var dbg_loot := 1.0
+
 # Оружейные бафы: 4 уникальных вида, каждый встречается 1 раз за игру,
 # на одно оружие можно повесить только один баф.
 const WBUFF_KINDS := ["frost", "burn", "lightning", "reload"]
@@ -122,7 +145,7 @@ const LOCATIONS := [
 	{"name": "Пустошь", "desc": "нейтральная зона", "ground": Color("b09468"), "spot": Color("8f7c58"), "spot2": Color("a5906a"), "grass": Color("7a6a45"), "crack": Color(0.35, 0.29, 0.19, 0.5), "accent": Color("9adf8a"), "kinds": [0, 1, 2], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.0, "dark": false, "burn": 0.0},
 	{"name": "Гниющий лес", "desc": "гниль — зомби крепче на 10%", "ground": Color("5a6b42"), "spot": Color("42522f"), "spot2": Color("4e5f38"), "grass": Color("33421f"), "crack": Color(0.12, 0.18, 0.08, 0.5), "accent": Color("c05a6a"), "kinds": [0, 1, 5], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.1, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.0, "dark": false, "burn": 0.0},
 	{"name": "Пшеничное поле", "desc": "урожай — еда падает в 2 раза чаще", "ground": Color("a89a4e"), "spot": Color("8f8240"), "spot2": Color("9c8f48"), "grass": Color("6e6426"), "crack": Color(0.4, 0.36, 0.18, 0.45), "accent": Color("ffe9a0"), "kinds": [1, 2, 0], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 2.0, "spikes": 1.0, "dark": false, "burn": 0.0},
-	{"name": "Скалистые горы", "desc": "обвалы — шипы вылезают в 1.5 раза чаще", "ground": Color("8a8378"), "spot": Color("6e675c"), "spot2": Color("7c756a"), "grass": Color("5c564c"), "crack": Color(0.3, 0.28, 0.25, 0.55), "accent": Color("c8d8e8"), "kinds": [2, 3, 0], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.5, "dark": false, "burn": 0.0},
+	{"name": "Скалистые горы", "desc": "обвалы — камнепад, зомби крепче на 10%", "ground": Color("8a8378"), "spot": Color("6e675c"), "spot2": Color("7c756a"), "grass": Color("5c564c"), "crack": Color(0.3, 0.28, 0.25, 0.55), "accent": Color("c8d8e8"), "kinds": [2, 3, 0], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.5, "dark": false, "burn": 0.0},
 	{"name": "Болотная топь", "desc": "трясина — все двигаются на 15% медленнее", "ground": Color("4a5a3a"), "spot": Color("3a4a2c"), "spot2": Color("42522f"), "grass": Color("2c3a1c"), "crack": Color(0.1, 0.16, 0.08, 0.6), "accent": Color("9adf3a"), "kinds": [0, 1, 5], "zspeed": 0.85, "pspeed": 0.85, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.0, "dark": false, "burn": 0.0},
 	{"name": "Пещера", "desc": "вечная тьма — видимость ограничена", "ground": Color("4a4440"), "spot": Color("3a3532"), "spot2": Color("423d39"), "grass": Color("2e2b28"), "crack": Color(0.16, 0.14, 0.13, 0.7), "accent": Color("8ad0ff"), "kinds": [3, 5, 2], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.0, "dark": true, "burn": 0.0},
 	{"name": "Мёртвый город", "desc": "толпы — зомби на 15% быстрее", "ground": Color("6e6e72"), "spot": Color("58585e"), "spot2": Color("626268"), "grass": Color("4a4a50"), "crack": Color(0.15, 0.15, 0.17, 0.6), "accent": Color("c0c0c8"), "kinds": [2, 3, 4], "zspeed": 1.15, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.0, "dark": false, "burn": 0.0},

@@ -44,8 +44,8 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
-	prison_cd -= delta * rate_mult
-	blizzard_cd -= delta * rate_mult
+	prison_cd -= delta * rate_mult * Game.dbg_boss_cd
+	blizzard_cd -= delta * rate_mult * Game.dbg_boss_cd
 	if prison_state == 0 and prison_cd <= 0.0:
 		var pl = _nearest_player()
 		if pl != null:

@@ -30,6 +30,11 @@ const BulletScene := preload("res://scenes/objects/bullet.tscn")
 @export_group("Ботинки")
 @export var boots_bonus_pct := 12.0
 @export var boots_cap_pct := 50.0
+@export_group("Рывок (SHIFT)")
+@export var dash_cd_time := 1.2
+@export var dash_speed_mult := 3.0
+@export var dash_time := 0.18
+@export var dash_invuln_time := 0.35
 
 const W := 960.0
 const H := 640.0
@@ -75,6 +80,10 @@ var super_cd := 0.0
 var super_cd_max := 1.0
 var super_ring_t := -1.0
 var super_ring_radius := 0.0
+var dash_cd := 0.0
+var dashing := 0.0
+var dash_dir := Vector2.ZERO
+var radius_base := 13.0
 
 var visual: Node2D = null
 
@@ -98,6 +107,7 @@ func _ready() -> void:
 	setup_weapons()
 	scale = Vector2.ONE * body_size
 	radius = radius * body_size
+	radius_base = radius
 	speed = speed * maxf(0.2, speed_mult)
 	speed *= float(Game.loc().pspeed)
 	hp = max_hp
@@ -177,6 +187,12 @@ func _tick(delta: float) -> void:
 		_animate()
 		return
 	var dir := Vector2.ZERO
+	radius = radius_base * Game.dbg_player_radius
+	dash_cd = maxf(0.0, dash_cd - delta)
+	if dashing > 0.0:
+		dashing -= delta
+		position += dash_dir * speed * dash_speed_mult * Game.dbg_player_speed * delta
+		position = position.clamp(Vector2(10.0, 10.0), Vector2(Game.world_w - 10.0, Game.world_h - 10.0))
 	if player_index == 0:
 		if Input.is_physical_key_pressed(KEY_W):
 			dir.y -= 1.0
@@ -196,8 +212,8 @@ func _tick(delta: float) -> void:
 		if Input.is_physical_key_pressed(KEY_RIGHT):
 			dir.x += 1.0
 	var slow := slow_mult if slow_time > 0.0 else 1.0
-	if dir != Vector2.ZERO:
-		position += dir.normalized() * speed * Game.anomaly_pspeed_mult * slow * delta
+	if dir != Vector2.ZERO and dashing <= 0.0:
+		position += dir.normalized() * speed * Game.anomaly_pspeed_mult * slow * Game.dbg_player_speed * delta
 		position = position.clamp(Vector2(10.0, 10.0), Vector2(Game.world_w - 10.0, Game.world_h - 10.0))
 		walk_t += 0.3
 	if player_index == 0:
@@ -234,7 +250,8 @@ func _tick(delta: float) -> void:
 			reload_left[i] = maxf(0.0, reload_left[i] - delta)
 			if reload_left[i] <= 0.0:
 				var w: Dictionary = Game.WEAPONS[i]
-				var take := mini(int(w.mag) - int(mags[i]), reserve)
+				var cap := 999999 if Game.dbg_infinite_ammo else reserve
+				var take := mini(int(w.mag) - int(mags[i]), cap)
 				mags[i] = int(mags[i]) + take
 				reserve -= take
 				if i == weapon_index:
@@ -249,9 +266,10 @@ func _tick(delta: float) -> void:
 		firing = Input.is_physical_key_pressed(KEY_SLASH)
 	if firing and has_rifle and fire_cd <= 0.0 and reloading <= 0.0:
 		if player_index == 1 or not HOTBAR.has_point(get_global_mouse_position()):
-			if cur_mag() > 0:
-				mags[weapon_index] = cur_mag() - 1
-				fire_cd = float(weapon().interval)
+			if cur_mag() > 0 or Game.dbg_infinite_ammo:
+				if not Game.dbg_infinite_ammo:
+					mags[weapon_index] = cur_mag() - 1
+				fire_cd = float(weapon().interval) / maxf(0.05, Game.dbg_fire_rate)
 				_shoot()
 			else:
 				_reload()
@@ -320,6 +338,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				cycle_weapon(1)
 			KEY_SPACE, KEY_F:
 				use_super()
+			KEY_SHIFT:
+				dash()
 			KEY_F10:
 				god_mode = not god_mode
 				Game.push_msg("БЕССМЕРТИЕ: ВКЛ (тест)" if god_mode else "БЕССМЕРТИЕ: ВЫКЛ", Color("a0ffd0"))
@@ -332,6 +352,27 @@ func _unhandled_input(event: InputEvent) -> void:
 			cycle_weapon(1)
 
 
+## Рывок: быстрый бросок в направлении движения (или прицела) с i-frames.
+func dash() -> void:
+	if dashing > 0.0 or dash_cd > 0.0:
+		return
+	var mv := Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_W):
+		mv.y -= 1.0
+	if Input.is_physical_key_pressed(KEY_S):
+		mv.y += 1.0
+	if Input.is_physical_key_pressed(KEY_A):
+		mv.x -= 1.0
+	if Input.is_physical_key_pressed(KEY_D):
+		mv.x += 1.0
+	dash_dir = mv.normalized() if mv != Vector2.ZERO else Vector2(cos(aim), sin(aim))
+	dashing = dash_time
+	dash_cd = dash_cd_time
+	invuln = maxf(invuln, dash_invuln_time)
+	Game.request_blood(position, Color("dfe8ff"), 5)
+	Sfx.play("reload")
+
+
 func _shoot() -> void:
 	var w: Dictionary = weapon()
 	Game.request_blood(position + Vector2(cos(aim), sin(aim)) * 30.0, Color("ffe08a") if float(w.splash) <= 0.0 else Color("ffc46a"), 8 if float(w.splash) > 0.0 else 4)
@@ -341,7 +382,7 @@ func _shoot() -> void:
 		var b = BulletScene.instantiate()
 		b.position = position + Vector2(cos(a), sin(a)) * 20.0
 		b.velocity = Vector2(cos(a), sin(a)) * float(w.speed)
-		b.damage = float(w.dmg) * Game.weapon_dmg_mult + damage_bonus
+		b.damage = float(w.dmg) * Game.weapon_dmg_mult * Game.dbg_weapon_dmg + damage_bonus
 		b.splash = float(w.splash)
 		b.splash_radius = float(w.radius)
 		b.pierce = int(w.pierce)
@@ -357,14 +398,14 @@ func _reload_time(w: Dictionary) -> float:
 	var base := float(rl if rl != null else 15.0)
 	if Game.weapon_buff(weapon_index) == "reload":
 		base = maxf(0.1, base - 5.0)
-	return maxf(0.1, base * Game.anomaly_reload_mult)
+	return maxf(0.1, base * Game.anomaly_reload_mult / maxf(0.05, Game.dbg_fire_rate))
 
 
 func _reload() -> void:
 	if not has_rifle or cur_reload() > 0.0:
 		return
 	var w: Dictionary = weapon()
-	if cur_mag() >= int(w.mag) or reserve <= 0:
+	if cur_mag() >= int(w.mag) or (reserve <= 0 and not Game.dbg_infinite_ammo):
 		return
 	reload_left[weapon_index] = _reload_time(w)
 

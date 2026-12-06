@@ -5,9 +5,8 @@ extends Node2D
 
 const PlayerScene := preload("res://scenes/player/player.tscn")
 const PickupScene := preload("res://scenes/objects/pickup.tscn")
-const SpikesScene := preload("res://scenes/objects/spikes.tscn")
-const FissureScene := preload("res://scenes/objects/fissure.tscn")
 const FamiliarScene := preload("res://scenes/mobs/familiar.tscn")
+const DebugPanelScript := preload("res://scripts/debug/debug_panel.gd")
 const BossScenes := {
 	1: preload("res://scenes/mobs/butcher.tscn"),
 	2: preload("res://scenes/mobs/plague_doctor.tscn"),
@@ -80,10 +79,9 @@ const H := 640.0
 @export var anomaly_gold_mult := 2.0
 @export var anomaly_adrenaline_speed := 1.4
 @export var anomaly_mend_hp := 3.0
-@export_group("Тьма и разломы")
+@export_group("Тьма")
 @export var fog_vision_radius := 300.0
 @export var cave_vision_radius := 260.0
-@export var quake_fissure_interval := 1.6
 @export_group("Помощник босса")
 @export var familiar_count := 1
 @export var familiar_hp := 120.0
@@ -99,18 +97,17 @@ var wave_active := false
 var wave_spawned := 0
 var wave_quota := 0
 var wave_break := 0.0
-var spike_timer := 5.0
 var anomaly_timer := 20.0
 var arena_timer := 0.0
 var healer_count := 0
 var rain_tick_t := 2.0
-var quake_spawn_t := 1.0
 
 var rng := RandomNumberGenerator.new()
 var ww := 960.0
 var wh := 640.0
 var cam: Camera2D = null
 var hud_layer: CanvasLayer = null
+var dbg_panel: Node = null
 
 @onready var hud = $Hud
 
@@ -161,6 +158,8 @@ func _ready() -> void:
 	Game.blood_requested.connect(_spawn_blood)
 	Game.leveled_up.connect(_on_level_up)
 	_make_decorations()
+	dbg_panel = DebugPanelScript.new()
+	add_child(dbg_panel)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -232,12 +231,11 @@ func _on_level_up(_lvl: int) -> void:
 
 func _start_life() -> void:
 	for child in get_children():
-		if child != hud and child != hud_layer:
+		if child != hud and child != hud_layer and child != dbg_panel:
 			child.queue_free()
 	particles.clear()
 	shake = 0.0
 	spawn_timer = 0.4
-	spike_timer = rng.randf_range(4.0, 7.0)
 	anomaly_timer = rng.randf_range(anomaly_interval_min, anomaly_interval_max)
 	Game.anomaly_type = ""
 	Game.anomaly_name = ""
@@ -253,7 +251,6 @@ func _start_life() -> void:
 	Game.paused = false
 	healer_count = 0
 	rain_tick_t = rain_tick_interval
-	quake_spawn_t = quake_fissure_interval
 	wave_spawned = 0
 	wave_break = 0.0
 	_spawn_wave_mages()
@@ -312,11 +309,11 @@ func _tick_anomaly(delta: float) -> void:
 	anomaly_timer -= delta
 	if anomaly_timer > 0.0:
 		return
-	var types := ["rain", "quake", "gold", "fog", "adrenaline", "mend"]
+	var types := ["rain", "gold", "fog", "adrenaline", "mend"]
 	if Game.life >= 2:
 		types.insert(rng.randi_range(0, types.size()), "rage")
 	var names := {"rage": "БЕШЕНСТВО", "rain": "КРОВАВЫЙ ДОЖДЬ", "quake": "ЗЕМЛЕТРЯСЕНИЕ", "gold": "ЗОЛОТАЯ ЛИХОРАДКА", "fog": "ТЬМА", "adrenaline": "АДРЕНАЛИН", "mend": "РЕГЕНЕРАЦИЯ"}
-	var meanings := {"rage": "зомби ускорились", "rain": "зомби лечатся каждые 2 с", "quake": "разломы убивают всё", "gold": "аптечки падают вдвое чаще", "fog": "видимость падает", "adrenaline": "скорость и перезарядка х2", "mend": "ты лечишься"}
+	var meanings := {"rage": "зомби ускорились", "rain": "зомби лечатся каждые 2 с", "quake": "земля дрожит", "gold": "аптечки падают вдвое чаще", "fog": "видимость падает", "adrenaline": "скорость и перезарядка х2", "mend": "ты лечишься"}
 	var bad := {"rage": true, "rain": true, "quake": true, "fog": true, "gold": false, "adrenaline": false, "mend": false}
 	var pick: String = types[rng.randi_range(0, types.size() - 1)]
 	Game.anomaly_type = pick
@@ -345,29 +342,11 @@ func _tick_play(delta: float) -> void:
 			for z in get_tree().get_nodes_in_group("zombies"):
 				if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss:
 					z.hp = minf(z.max_hp, z.hp + z.max_hp * rain_heal_pct)
-	if Game.anomaly_type == "quake":
-		quake_spawn_t -= delta
-		if quake_spawn_t <= 0.0:
-			quake_spawn_t = quake_fissure_interval
-			var fis = FissureScene.instantiate()
-			fis.position = Vector2(rng.randf_range(80.0, ww - 80.0), rng.randf_range(80.0, wh - 80.0))
-			add_child(fis)
 	for i in range(particles.size() - 1, -1, -1):
 		particles[i].pos += particles[i].vel * delta
 		particles[i].t -= delta
 		if particles[i].t <= 0.0:
 			particles.remove_at(i)
-	if Game.life > 5:
-		spike_timer -= delta
-		if spike_timer <= 0.0:
-			spike_timer = rng.randf_range(3.5, 6.0) * (0.35 if Game.anomaly_type == "quake" else 1.0) / maxf(0.1, float(Game.loc().spikes))
-			var sp = SpikesScene.instantiate()
-			var base := Vector2.ZERO
-			if is_instance_valid(Game.player):
-				base = Game.player.position
-			var ang := rng.randf_range(0.0, TAU)
-			sp.position = (base + Vector2(cos(ang), sin(ang)) * rng.randf_range(90.0, 320.0)).clamp(Vector2(60.0, 60.0), Vector2(ww - 60.0, wh - 60.0))
-			add_child(sp)
 	if Game.game_mode == 2:
 		arena_timer -= delta
 		if arena_timer <= 0.0:
@@ -390,10 +369,10 @@ func _tick_play(delta: float) -> void:
 				wave_quota = int(round((7.0 + Game.wave_index * 2.0) * (1.0 + (Game.life - 1) * 0.17) * wave_size_mult))
 			Game.push_msg("Волна %d/%d" % [Game.wave_index, Game.WAVES_PER_LIFE], Color("ffe9a0"))
 		return
-	if wave_spawned < wave_quota:
+	if wave_spawned < wave_quota and get_tree().get_nodes_in_group("zombies").size() < Game.dbg_max_zombies:
 		spawn_timer -= delta
 		if spawn_timer <= 0.0:
-			spawn_timer = maxi(22, 80 - Game.life * 6) / 60.0 / maxf(0.1, spawn_rate_mult)
+			spawn_timer = maxi(22, 80 - Game.life * 6) / 60.0 / maxf(0.1, spawn_rate_mult) * (Game.dbg_spawn_interval / 1.2)
 			if Game.hardcore:
 				spawn_timer *= 0.7
 			_spawn_mob(_pick_mob_type())
@@ -466,6 +445,9 @@ func _spawn_mob(type: String) -> void:
 	z.max_hp *= float(loc.zhp)
 	z.hp = z.max_hp
 	z.dmg = maxf(1.0, z.dmg * float(loc.zdmg))
+	z.speed *= Game.dbg_zspeed
+	z.max_hp = maxf(1.0, z.max_hp * Game.dbg_zhp)
+	z.hp = z.max_hp
 	add_child(z)
 	z.mob_died.connect(_on_mob_died)
 	wave_spawned += 1
@@ -473,7 +455,7 @@ func _spawn_mob(type: String) -> void:
 
 func _start_arena() -> void:
 	for child in get_children():
-		if child != hud and child != hud_layer:
+		if child != hud and child != hud_layer and child != dbg_panel:
 			child.queue_free()
 	particles.clear()
 	shake = 0.0
@@ -534,6 +516,9 @@ func _spawn_wave_mages() -> void:
 		z.speed = z.speed * (0.6 + 0.4 * Game.weaken) * 0.9 * mob_speed_mult * float(loc.zspeed)
 		if Game.hardcore:
 			z.speed *= 1.15
+		z.speed *= Game.dbg_zspeed
+		z.max_hp = maxf(1.0, z.max_hp * Game.dbg_zhp)
+		z.hp = z.max_hp
 		add_child(z)
 		z.mob_died.connect(_on_mob_died)
 	if wave_active:
@@ -552,9 +537,11 @@ func _spawn_level_boss() -> void:
 	var b = scene.instantiate()
 	var hard := hardcore_mult if Game.hardcore else 1.0
 	var hp_map := {1: butcher_hp, 2: plague_doctor_hp, 3: cryomancer_hp, 4: techno_necromancer_hp, 5: astral_devourer_hp, 6: gladiator_hp, 7: mad_alchemist_hp, 8: cyber_destroyer_hp, 9: swarm_queen_hp, 10: architect_hp}
-	b.hp = float(hp_map.get(Game.life, 1000.0)) * Game.weaken * hard
+	var hp_mult := Game.dbg_boss_hp_final if Game.life == Game.BOSS_LIFE else Game.dbg_boss_hp
+	b.hp = float(hp_map.get(Game.life, 1000.0)) * Game.weaken * hard * maxf(0.01, hp_mult)
 	b.max_hp = b.hp
 	b.dmg = maxf(2.0, b.dmg * Game.weaken * hard)
+	b.speed *= maxf(0.05, Game.dbg_boss_speed)
 	if Game.life == Game.BOSS_LIFE:
 		b.position = Vector2(ww / 2.0, -30.0)
 	else:
@@ -594,6 +581,59 @@ func _spawn_pickup(pos: Vector2, kind: String, windex := 0) -> void:
 	p.kind = kind
 	p.windex = windex
 	add_child(p)
+
+
+## Принудительный запуск аномалии из панели отладки (kind: fog/rain/quake/gold/"" — очистить).
+func force_anomaly(kind: String) -> void:
+	Game.anomaly_type = kind
+	Game.anomaly_t = anomaly_duration if kind != "" else 0.0
+	Game.anomaly_speed_mult = anomaly_rage_speed if kind == "rage" else 1.0
+	Game.anomaly_pspeed_mult = anomaly_adrenaline_speed if kind == "adrenaline" else 1.0
+	Game.anomaly_reload_mult = 0.5 if kind == "adrenaline" else 1.0
+	Game.anomaly_heal_p = anomaly_mend_hp if kind == "mend" else 0.0
+	Game.anomaly_bad = kind in ["rage", "rain", "quake", "fog"]
+	var names := {"rage": "БЕШЕНСТВО", "rain": "КРОВАВЫЙ ДОЖДЬ", "quake": "ЗЕМЛЕТРЯСЕНИЕ", "gold": "ЗОЛОТАЯ ЛИХОРАДКА", "fog": "ТЬМА", "adrenaline": "АДРЕНАЛИН", "mend": "РЕГЕНЕРАЦИЯ"}
+	Game.anomaly_name = str(names.get(kind, ""))
+	anomaly_timer = rng.randf_range(anomaly_interval_min, anomaly_interval_max)
+	if kind == "":
+		Game.push_msg("Погода очищена.", Color("c7b48a"))
+	else:
+		Game.push_msg("!! АНОМАЛИЯ: %s!" % Game.anomaly_name, Color("7adf6a") if not Game.anomaly_bad else Color("ff7060"))
+
+
+## Мгновенный переход на уровень n (1-10) из панели отладки.
+func debug_goto_level(n: int) -> void:
+	if Game.state != Game.State.PLAY:
+		return
+	Game.life = clampi(n, 1, Game.BOSS_LIFE)
+	Game.wave_index = 1
+	_start_life()
+
+
+## Спавн босса уровня n без смены уровня.
+func debug_spawn_boss(n: int) -> void:
+	if Game.state != Game.State.PLAY:
+		return
+	var prev := Game.life
+	Game.life = clampi(n, 1, Game.BOSS_LIFE)
+	_spawn_level_boss()
+	Game.life = prev
+
+
+## Спавн любого из 8 типов зомби вне волны.
+func debug_spawn_mob(type: String) -> void:
+	if Game.state != Game.State.PLAY or not MobScenes.has(type):
+		return
+	var saved := wave_spawned
+	_spawn_mob(type)
+	wave_spawned = saved
+
+
+## Убить всех обычных зомби на экране (не боссов).
+func debug_kill_all() -> void:
+	for z in get_tree().get_nodes_in_group("zombies"):
+		if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss:
+			z._die()
 
 
 func _on_player_died(cause: String, idx: int = 0) -> void:
@@ -755,5 +795,22 @@ func _draw() -> void:
 		_draw_darkness(Game.player.position, Game.vision_fog)
 	elif Game.loc().dark and is_instance_valid(Game.player):
 		_draw_darkness(Game.player.position, Game.vision_cave)
+	if Game.dbg_draw_zombies:
+		for z in get_tree().get_nodes_in_group("zombies"):
+			if is_instance_valid(z):
+				draw_arc(z.position, float(z.radius), 0.0, TAU, 24, Color(1.0, 0.2, 0.2, 0.9), 1.5)
+	if Game.dbg_draw_player:
+		for dpl in get_tree().get_nodes_in_group("player"):
+			if is_instance_valid(dpl):
+				draw_arc(dpl.position, float(dpl.radius), 0.0, TAU, 24, Color(0.2, 1.0, 0.3, 0.9), 1.5)
+	if Game.dbg_draw_zones:
+		for zn in get_tree().get_nodes_in_group("hit_zones"):
+			if is_instance_valid(zn):
+				var rv = zn.get("radius")
+				if rv == null:
+					rv = zn.get("blast_radius")
+				if rv == null:
+					rv = 8.0
+				draw_arc(zn.position, float(rv), 0.0, TAU, 20, Color(1.0, 1.0, 0.2, 0.85), 1.5)
 	draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.12, 0.07, 0.02, 0.25))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

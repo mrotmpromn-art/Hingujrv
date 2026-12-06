@@ -56,7 +56,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var rm := rate_mult
 	beam_angle += beam_spin * delta
-	weather_cd -= delta * rm
+	weather_cd -= delta * rm * Game.dbg_boss_cd
 	laser_t -= delta
 	if laser_t <= 0.0:
 		if laser_on:
@@ -68,7 +68,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			laser_on = true
 			laser_t = laser_on_time
-	brain_cd -= delta * rm
+	brain_cd -= delta * rm * Game.dbg_boss_cd
 	if not raged and hp <= max_hp * rage_threshold:
 		raged = true
 		rate_mult = rage_rate_mult
@@ -77,7 +77,7 @@ func _physics_process(delta: float) -> void:
 		Sfx.play("boss")
 	if weather_cd <= 0.0:
 		weather_cd = weather_interval
-		var kinds := ["fog", "rain", "quake"]
+		var kinds := ["fog", "rain"]
 		var pick: String = kinds[randi_range(0, kinds.size() - 1)]
 		var names := {"fog": "ТЬМА", "rain": "КРОВАВЫЙ ДОЖДЬ", "quake": "ЗЕМЛЕТРЯСЕНИЕ"}
 		Game.anomaly_type = pick
@@ -91,13 +91,9 @@ func _physics_process(delta: float) -> void:
 		Game.anomaly_heal_p = 0.0
 		Game.push_msg("АРХИТЕКТОР МЕНЯЕТ РЕАЛЬНОСТЬ: %s!" % names[pick], Color("ff5040"))
 		Sfx.play("boss")
-		if pick == "quake" and laser_on:
-			laser_on = false
-			laser_t = weather_time
-			Game.push_msg("Лазерная сетка отключена из-за Землетрясения!", Color("ff9060"))
 		vuln_pause(2.25)
 	if not laser_on:
-		brain_cd -= delta * rm
+		brain_cd -= delta * rm * Game.dbg_boss_cd
 		if brain_cd <= 0.0:
 			brain_cd = brain_interval
 			for k in brain_count:

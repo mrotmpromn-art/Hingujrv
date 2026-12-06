@@ -50,3 +50,7 @@ func _splash() -> void:
 func _draw() -> void:
 	draw_circle(Vector2.ZERO, 5.0, Color(0.55, 0.75, 0.2, 0.85))
 	draw_circle(Vector2.ZERO, 2.5, Color(0.8, 0.95, 0.4, 0.9))
+
+
+func _ready() -> void:
+	add_to_group("hit_zones")

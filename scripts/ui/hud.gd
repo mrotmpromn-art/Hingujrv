@@ -28,6 +28,10 @@ func _pause_rect() -> Rect2:
 	return Rect2(W - 56.0, 12.0, 44.0, 36.0)
 
 
+func _gear_rect() -> Rect2:
+	return Rect2(W - 108.0, 12.0, 44.0, 36.0)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if Game.state != Game.State.PLAY:
 		return
@@ -37,6 +41,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			Game.paused = not Game.paused
 			get_viewport().set_input_as_handled()
 			return
+		if _gear_rect().has_point(mpos):
+			for dp in get_tree().get_nodes_in_group("debug_panel"):
+				dp.toggle()
+				get_viewport().set_input_as_handled()
+				return
 		var pl = Game.player
 		if _hotbar_rect().has_point(mpos) and is_instance_valid(pl):
 			var idx := int((mpos.x - 286.0) / 39.0)
@@ -312,6 +321,21 @@ func _draw_pause_button() -> void:
 	else:
 		draw_rect(Rect2(r.position.x + 14.0, r.position.y + 9.0, 5.0, 18.0), bc)
 		draw_rect(Rect2(r.position.x + 25.0, r.position.y + 9.0, 5.0, 18.0), bc)
+	_draw_gear_button()
+
+
+func _draw_gear_button() -> void:
+	var r := _gear_rect()
+	var hovered: bool = r.has_point(get_global_mouse_position())
+	_rrect(r, 9.0, Color(0.14, 0.1, 0.05, 0.85) if not hovered else Color(0.24, 0.18, 0.08, 0.9))
+	_rrect_line(r, 9.0, Color("ffe9a0"), 1.5)
+	var c := Vector2(r.position.x + 22.0, r.position.y + 18.0)
+	var gc := Color("ffe9a0")
+	draw_arc(c, 6.0, 0.0, TAU, 16, gc, 2.5)
+	for k in 6:
+		var a := TAU * float(k) / 6.0
+		draw_line(c + Vector2(cos(a), sin(a)) * 5.0, c + Vector2(cos(a), sin(a)) * 10.0, gc, 2.5)
+	draw_circle(c, 2.2, gc)
 
 
 func _buff_badge(pos: Vector2, col: Color, glyph: String) -> void:
