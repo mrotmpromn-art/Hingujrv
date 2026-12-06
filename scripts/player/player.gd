@@ -209,7 +209,8 @@ func _tick(delta: float) -> void:
 				if i == weapon_index:
 					Sfx.play("reload")
 	reloading = cur_reload()
-	reload_total = float(weapon().get("reload", 15.0))
+	var rl = weapon().get("reload")
+	reload_total = float(rl if rl != null else 15.0)
 	var firing := false
 	if player_index == 0:
 		firing = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -318,7 +319,8 @@ func _reload() -> void:
 	var w: Dictionary = weapon()
 	if cur_mag() >= int(w.mag) or reserve <= 0:
 		return
-	reload_left[weapon_index] = float(w.get("reload", 15.0))
+	var rl2 = w.get("reload")
+	reload_left[weapon_index] = float(rl2 if rl2 != null else 15.0)
 
 
 func eat(kind: String) -> void:

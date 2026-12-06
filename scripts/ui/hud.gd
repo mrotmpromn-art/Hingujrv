@@ -198,7 +198,8 @@ func _draw_hotbar(p) -> void:
 		var label := str((i + 1) % 10) if i < p.weapons_unlocked else "✕"
 		draw_string(font, Vector2(slot.position.x, slot.position.y + 19.0), label, HORIZONTAL_ALIGNMENT_CENTER, 36.0, 13, Color("f2e4c0") if not locked else Color(0.4, 0.36, 0.3, 0.7))
 		if i < p.reload_left.size() and p.reload_left[i] > 0.0:
-			var prog := 1.0 - clampf(p.reload_left[i] / float(Game.WEAPONS[i].get("reload", 15.0)), 0.0, 1.0)
+			var rl = Game.WEAPONS[i].get("reload")
+			var prog := 1.0 - clampf(p.reload_left[i] / float(rl if rl != null else 15.0), 0.0, 1.0)
 			draw_rect(Rect2(slot.position.x, slot.position.y + slot.size.y - 5.0, slot.size.x, 3.0), Color(0.0, 0.0, 0.0, 0.5))
 			draw_rect(Rect2(slot.position.x, slot.position.y + slot.size.y - 5.0, slot.size.x * prog, 3.0), Color("ffe9a0"))
 	_item_icon("canned", Vector2(hb.position.x + 28.0, hb.position.y + 66.0), p.inv_canned, "1")

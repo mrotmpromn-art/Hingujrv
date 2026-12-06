@@ -502,13 +502,14 @@ func _on_mob_died(mob: Node2D) -> void:
 	_spawn_blood(mob.position, Color("5a7a2a"), 14)
 	if mob == Game.boss:
 		Game.boss = null
-		if mob.get("is_final", false):
+		if mob.get("is_final"):
 			Game.boss_defeated()
 		else:
 			Game.set_state(Game.State.INTERLUDE)
 		return
-	if int(mob.get("drops_weapon", -1)) >= 0:
-		_spawn_pickup(mob.position, "weapon", int(mob.get("drops_weapon")))
+	var dw = mob.get("drops_weapon")
+	if dw != null and int(dw) >= 0:
+		_spawn_pickup(mob.position, "weapon", int(dw))
 		Game.push_msg("Оружие выпало! Подбери его.", Color("ffe9a0"))
 		return
 	var roll := rng.randf()
