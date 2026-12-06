@@ -78,6 +78,7 @@ var rng := RandomNumberGenerator.new()
 var ww := 960.0
 var wh := 640.0
 var cam: Camera2D = null
+var hud_layer: CanvasLayer = null
 
 @onready var hud = $Hud
 
@@ -103,11 +104,11 @@ func _ready() -> void:
 	Game.ammo_per_pickup = maxi(1, ammo_per_pickup)
 	Game.start_reserve = maxi(0, start_reserve)
 	Sfx.volume_mult = clampf(sfx_volume, 0.0, 3.0)
-	var cl := CanvasLayer.new()
-	cl.layer = 100
-	add_child(cl)
+	hud_layer = CanvasLayer.new()
+	hud_layer.layer = 100
+	add_child(hud_layer)
 	hud.get_parent().remove_child(hud)
-	cl.add_child(hud)
+	hud_layer.add_child(hud)
 	cam = Camera2D.new()
 	cam.zoom = Vector2.ONE * maxf(0.25, camera_zoom)
 	add_child(cam)
@@ -184,7 +185,7 @@ func _on_level_up(_lvl: int) -> void:
 
 func _start_life() -> void:
 	for child in get_children():
-		if child != hud:
+		if child != hud and child != hud_layer:
 			child.queue_free()
 	particles.clear()
 	shake = 0.0
@@ -339,7 +340,7 @@ func _spawn_mob(type: String) -> void:
 
 func _start_arena() -> void:
 	for child in get_children():
-		if child != hud:
+		if child != hud and child != hud_layer:
 			child.queue_free()
 	particles.clear()
 	shake = 0.0
