@@ -69,6 +69,7 @@ var burn_dps := 6.0
 var burn_cause := ""
 var slow_time := 0.0
 var slow_mult := 1.0
+var stun_time := 0.0
 var super_cd := 0.0
 var super_cd_max := 1.0
 var super_ring_t := -1.0
@@ -168,6 +169,10 @@ func _physics_process(delta: float) -> void:
 
 func _tick(delta: float) -> void:
 	tick_frame += 1
+	stun_time = maxf(0.0, stun_time - delta)
+	if stun_time > 0.0:
+		_animate()
+		return
 	var dir := Vector2.ZERO
 	if player_index == 0:
 		if Input.is_physical_key_pressed(KEY_W):

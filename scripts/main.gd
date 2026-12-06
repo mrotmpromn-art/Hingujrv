@@ -5,16 +5,21 @@ extends Node2D
 
 const PlayerScene := preload("res://scenes/player/player.tscn")
 const PickupScene := preload("res://scenes/objects/pickup.tscn")
-const BossScene := preload("res://scenes/mobs/boss.tscn")
-const PotatoScene := preload("res://scenes/mobs/potato.tscn")
 const SpikesScene := preload("res://scenes/objects/spikes.tscn")
 const FissureScene := preload("res://scenes/objects/fissure.tscn")
-const DarkSlavScene := preload("res://scenes/mobs/dark_slav.tscn")
-const RobeBossScene := preload("res://scenes/mobs/robe_boss.tscn")
-const GunnerScene := preload("res://scenes/mobs/gunner.tscn")
-const MassBossScene := preload("res://scenes/mobs/mass_boss.tscn")
-const FinalBossScene := preload("res://scenes/mobs/final_boss.tscn")
 const FamiliarScene := preload("res://scenes/mobs/familiar.tscn")
+const BossScenes := {
+	1: preload("res://scenes/mobs/butcher.tscn"),
+	2: preload("res://scenes/mobs/plague_doctor.tscn"),
+	3: preload("res://scenes/mobs/cryomancer.tscn"),
+	4: preload("res://scenes/mobs/techno_necromancer.tscn"),
+	5: preload("res://scenes/mobs/astral_devourer.tscn"),
+	6: preload("res://scenes/mobs/gladiator.tscn"),
+	7: preload("res://scenes/mobs/mad_alchemist.tscn"),
+	8: preload("res://scenes/mobs/cyber_destroyer.tscn"),
+	9: preload("res://scenes/mobs/swarm_queen.tscn"),
+	10: preload("res://scenes/mobs/architect.tscn"),
+}
 const MobScenes := {
 	"zombie": preload("res://scenes/mobs/zombie.tscn"),
 	"runner": preload("res://scenes/mobs/runner.tscn"),
@@ -51,14 +56,17 @@ const H := 640.0
 @export var weapon_dmg_mult := 1.0
 @export var ammo_per_pickup := 40
 @export var start_reserve := 120
-@export_group("Боссы")
-@export var lukashenko_hp := 5400.0
-@export var potato_count := 6
-@export var robe_hp := 400.0
-@export var gunner_base_hp := 260.0
-@export var gunner_hp_per_level := 90.0
-@export var mass_hp := 3600.0
-@export var final_hp := 15000.0
+@export_group("Боссы уровней (HP: x6, финальный x10)")
+@export var butcher_hp := 4200.0
+@export var plague_doctor_hp := 4800.0
+@export var cryomancer_hp := 5400.0
+@export var techno_necromancer_hp := 6000.0
+@export var astral_devourer_hp := 6600.0
+@export var gladiator_hp := 7200.0
+@export var mad_alchemist_hp := 7800.0
+@export var cyber_destroyer_hp := 8400.0
+@export var swarm_queen_hp := 9000.0
+@export var architect_hp := 18000.0
 @export_group("Звук")
 @export var sfx_volume := 1.0
 @export_group("Аномалии")
@@ -240,6 +248,7 @@ func _start_life() -> void:
 	Game.anomaly_reload_mult = 1.0
 	Game.anomaly_heal_p = 0.0
 	Game.anomaly_bad = false
+	Game.blur_amount = 0.0
 	wave_active = true
 	Game.paused = false
 	healer_count = 0
@@ -327,6 +336,8 @@ func _tick_anomaly(delta: float) -> void:
 
 func _tick_play(delta: float) -> void:
 	_tick_anomaly(delta)
+	if Game.blur_amount > 0.0:
+		Game.blur_amount = maxf(0.0, Game.blur_amount - 1.5 * delta)
 	if Game.anomaly_type == "rain":
 		rain_tick_t -= delta
 		if rain_tick_t <= 0.0:
@@ -390,9 +401,6 @@ func _tick_play(delta: float) -> void:
 		if Game.wave_index < Game.WAVES_PER_LIFE:
 			wave_break = 3.0
 			Game.push_msg("Волна %d зачищена! Следующая через 3 секунды…" % Game.wave_index, Color("9adf8a"))
-		elif Game.life == Game.BOSS_LIFE:
-			wave_active = false
-			_spawn_final_boss()
 		else:
 			wave_active = false
 			_grant_level_weapon()
@@ -521,89 +529,30 @@ func _spawn_wave_mages() -> void:
 
 
 func _on_weapon_taken() -> void:
-	if Game.life == 3:
-		_spawn_lukashenko()
-	elif Game.life == 5:
-		_spawn_mass()
-	else:
+	_spawn_level_boss()
+
+
+func _spawn_level_boss() -> void:
+	var scene = BossScenes.get(Game.life)
+	if scene == null:
 		Game.set_state(Game.State.INTERLUDE)
-
-
-func _spawn_lukashenko() -> void:
-	var b = BossScene.instantiate()
-	b.position = _edge_spawn_point()
+		return
+	var b = scene.instantiate()
 	var hard := hardcore_mult if Game.hardcore else 1.0
-	b.hp = lukashenko_hp * Game.weaken * hard
+	var hp_map := {1: butcher_hp, 2: plague_doctor_hp, 3: cryomancer_hp, 4: techno_necromancer_hp, 5: astral_devourer_hp, 6: gladiator_hp, 7: mad_alchemist_hp, 8: cyber_destroyer_hp, 9: swarm_queen_hp, 10: architect_hp}
+	b.hp = float(hp_map.get(Game.life, 1000.0)) * Game.weaken * hard
 	b.max_hp = b.hp
-	b.speed = 63.0 * 0.9 * (1.15 if Game.hardcore else 1.0)
-	b.dmg = maxf(2.0, 26.0 * Game.weaken * hard)
+	b.dmg = maxf(2.0, b.dmg * Game.weaken * hard)
+	if Game.life == Game.BOSS_LIFE:
+		b.position = Vector2(ww / 2.0, -30.0)
+	else:
+		b.position = _edge_spawn_point()
 	add_child(b)
 	b.mob_died.connect(_on_mob_died)
 	Game.boss = b
 	_spawn_familiars(b.position)
-	for k in potato_count:
-		var pt = PotatoScene.instantiate()
-		pt.position = b.position + Vector2(cos(TAU * float(k) / 6.0), sin(TAU * float(k) / 6.0)) * 80.0
-		pt.max_hp = (85.0 + 5.0 * float(Game.life - 1)) * Game.weaken * hard
-		pt.hp = pt.max_hp
-		pt.speed = 40.0 * 0.9 * (0.6 + 0.4 * Game.weaken)
-		pt.dmg = maxf(1.0, 15.0 * Game.weaken * hard)
-		add_child(pt)
-		pt.mob_died.connect(_on_mob_died)
-	Game.push_msg("ЗОМБАРЬ ЛУКАШЕНКО И ЕГО КАРТОШКА!", Color("ff8080"))
-	Sfx.play("boss")
-
-
-func _spawn_mass() -> void:
-	var m = MassBossScene.instantiate()
-	m.position = _edge_spawn_point()
-	var hard := hardcore_mult if Game.hardcore else 1.0
-	m.hp = mass_hp * Game.weaken * hard
-	m.max_hp = m.hp
-	m.speed = 34.0 * 0.9
-	m.dmg = maxf(2.0, 22.0 * Game.weaken * hard)
-	add_child(m)
-	m.mob_died.connect(_on_mob_died)
-	Game.boss = m
-	_spawn_familiars(m.position)
-	Game.push_msg("ЗОМБИ-МАССА РАСПОЛЗАЕТСЯ!", Color("ff8080"))
-	Sfx.play("boss")
-
-
-func _spawn_final_boss() -> void:
-	var f = FinalBossScene.instantiate()
-	var hard := hardcore_mult if Game.hardcore else 1.0
-	f.hp = final_hp * Game.weaken * hard
-	f.max_hp = f.hp
-	f.position = Vector2(ww / 2.0, -20.0)
-	add_child(f)
-	f.mob_died.connect(_on_mob_died)
-	Game.boss = f
-	_spawn_familiars(Vector2(ww / 2.0, 120.0))
-	Game.push_msg("КОЛОСС ПУСТОШИ ПРОСНУЛСЯ. БЕЙ ПО ГОЛОВЕ!", Color("ff8080"))
-	Sfx.play("boss")
-
-
-func _spawn_vanguard() -> void:
-	var boss = RobeBossScene.instantiate()
-	boss.position = _edge_spawn_point()
-	boss.max_hp = robe_hp * (1.0 + (Game.life - 1) * 0.18) * Game.weaken
-	boss.hp = boss.max_hp
-	boss.dmg = maxf(1.0, boss.dmg * (1.0 + (Game.life - 1) * 0.2) * Game.weaken)
-	boss.drops_weapon = 5
-	add_child(boss)
-	boss.mob_died.connect(_on_mob_died)
-	_spawn_familiars(boss.position)
-	for k in 6:
-		var s = DarkSlavScene.instantiate()
-		s.position = boss.position + Vector2(cos(TAU * float(k) / 6.0), sin(TAU * float(k) / 6.0)) * 70.0
-		s.max_hp = 60.0 * (1.0 + (Game.life - 1) * 0.3) * Game.weaken
-		s.hp = s.max_hp
-		s.dmg = maxf(1.0, s.dmg * (1.0 + (Game.life - 1) * 0.2) * Game.weaken)
-		add_child(s)
-		s.mob_died.connect(_on_mob_died)
-	Game.push_msg("АРМИЯ ЧЁРНЫХ СЛАВЯН КИДАЕТ ЗИГИ!", Color("ff8080"))
-	Game.push_msg("ВЛАДЫКА В БЕЛО-КРАСНОЙ РЯСЕ ВЕДЁТ ИХ", Color("ffd0d0"))
+	Game.push_msg("%s ПРОБУДИЛСЯ! УБЕЙ ЕГО!" % str(b.display_name), Color("ff8080"))
+	Game.push_msg("HP босса: %d" % int(b.max_hp), Color("ffd0d0"))
 	Sfx.play("boss")
 
 
@@ -787,6 +736,9 @@ func _draw() -> void:
 			draw_line(Vector2(rx, ry), Vector2(rx + 3.0, ry + 16.0), Color(0.7, 0.05, 0.05, 0.5), 2.0)
 	elif Game.anomaly_type == "gold":
 		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.5, 0.4, 0.05, 0.10))
+	if Game.blur_amount > 0.01:
+		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.25, 0.7, 0.2, 0.30 * Game.blur_amount))
+		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.1, 0.4, 0.1, 0.20 * Game.blur_amount), false, 8.0)
 	if Game.anomaly_type == "fog" and is_instance_valid(Game.player):
 		_draw_darkness(Game.player.position, Game.vision_fog)
 	elif Game.loc().dark and is_instance_valid(Game.player):

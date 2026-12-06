@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://swqn1qy"]
+
+[ext_resource type="Script" path="res://scripts/mobs/swarm_queen.gd" id="1"]
+
+[node name="SwarmQueen" type="Node2D"]
+script = ExtResource("1")

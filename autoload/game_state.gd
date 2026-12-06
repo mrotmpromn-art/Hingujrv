@@ -64,6 +64,7 @@ var xp_step := 4
 var weapon_dmg_mult := 1.0
 var paused := false
 var last_weapon_unlocked := -1
+var blur_amount := 0.0
 
 # Оружейные бафы: 4 уникальных вида, каждый встречается 1 раз за игру,
 # на одно оружие можно повесить только один баф.
@@ -281,6 +282,7 @@ func start_new_game() -> void:
 	paused = false
 	anomaly_bad = false
 	last_weapon_unlocked = -1
+	blur_amount = 0.0
 	total_kills = 0
 	weaken = 1.0
 	reset_weapon_buffs()

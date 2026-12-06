@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://rshd1ql"]
+
+[ext_resource type="Script" path="res://scripts/objects/ricochet_shard.gd" id="1"]
+
+[node name="RicochetShard" type="Node2D"]
+script = ExtResource("1")

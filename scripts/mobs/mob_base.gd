@@ -101,6 +101,10 @@ func take_damage(amount: float) -> void:
 		_die()
 
 
+func take_damage_from(amount: float, _from_pos: Vector2) -> void:
+	take_damage(amount)
+
+
 func _die() -> void:
 	Game.on_mob_killed(xp_value)
 	Sfx.play("die")

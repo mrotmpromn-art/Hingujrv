@@ -13,6 +13,10 @@ var hit_ids := {}
 var shooter = null
 
 
+func _ready() -> void:
+	add_to_group("bullets")
+
+
 func _physics_process(delta: float) -> void:
 	if Game.state == Game.State.PLAY and not Game.paused:
 		position += velocity * delta
@@ -20,6 +24,18 @@ func _physics_process(delta: float) -> void:
 		if lifetime <= 0.0 or position.x < -20.0 or position.x > Game.world_w + 20.0 or position.y < -20.0 or position.y > Game.world_h + 20.0:
 			queue_free()
 			return
+		for o in get_tree().get_nodes_in_group("obelisks"):
+			if hit_ids.has(o.get_instance_id()):
+				continue
+			if position.distance_to(o.position) < float(o.radius) + 4.0:
+				hit_ids[o.get_instance_id()] = true
+				pierce -= 1
+				o.take_damage(damage)
+				Sfx.play("hit")
+				Game.request_blood(o.position, Color("a0e0ff"), 5)
+				if pierce <= 0:
+					queue_free()
+					return
 		for z in get_tree().get_nodes_in_group("zombies"):
 			if hit_ids.has(z.get_instance_id()):
 				continue
@@ -43,7 +59,10 @@ func _physics_process(delta: float) -> void:
 func _hit(z: Node2D) -> void:
 	hit_ids[z.get_instance_id()] = true
 	pierce -= 1
-	z.take_damage(damage)
+	if z.has_method("take_damage_from"):
+		z.take_damage_from(damage, global_position)
+	else:
+		z.take_damage(damage)
 	match buff_kind:
 		"frost":
 			if z.has_method("apply_status"):
