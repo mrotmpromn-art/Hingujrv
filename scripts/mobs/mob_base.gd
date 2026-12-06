@@ -206,10 +206,13 @@ func _physics_process(delta: float) -> void:
 	var want_close = radius + player.radius + 2.0
 	if ranged:
 		if not static_hold:
-			if d > preferred_range:
+			var off := position.x < 16.0 or position.y < 16.0 or position.x > Game.world_w - 16.0 or position.y > Game.world_h - 16.0
+			if d > preferred_range or off:
 				position += dir * speed * slow * Game.anomaly_speed_mult * see * delta
 			elif d < preferred_range * 0.5:
-				position -= dir * speed * 0.7 * slow * Game.anomaly_speed_mult * see * delta
+				var back: Vector2 = position - dir * speed * 0.7 * slow * Game.anomaly_speed_mult * see * delta
+				if back.x > 20.0 and back.y > 20.0 and back.x < Game.world_w - 20.0 and back.y < Game.world_h - 20.0:
+					position = back
 		spit_cd -= delta
 		if d < sp_r and spit_cd <= 0.0:
 			spit_cd = spit_interval

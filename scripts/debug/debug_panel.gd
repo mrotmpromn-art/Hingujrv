@@ -28,6 +28,7 @@ var bindings: Array = []
 func _ready() -> void:
 	add_to_group("debug_panel")
 	layer = 200
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -36,7 +37,7 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	panel.offset_left = -600.0
-	panel.offset_top = 10.0
+	panel.offset_top = 56.0
 	panel.offset_right = -10.0
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var sb := StyleBoxFlat.new()
@@ -63,6 +64,11 @@ func _ready() -> void:
 	fold.custom_minimum_size = Vector2(32.0, 24.0)
 	fold.pressed.connect(_toggle_fold)
 	head.add_child(fold)
+	var close_btn := Button.new()
+	close_btn.text = "✕"
+	close_btn.custom_minimum_size = Vector2(32.0, 24.0)
+	close_btn.pressed.connect(close)
+	head.add_child(close_btn)
 	box.add_child(head)
 	body = VBoxContainer.new()
 	body.add_theme_constant_override("separation", 4)
@@ -80,10 +86,13 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_F1 or event.physical_keycode == KEY_QUOTELEFT:
-			if Game.state == Game.State.PLAY:
-				toggle()
-				get_viewport().set_input_as_handled()
+		var k: int = event.physical_keycode
+		if k == KEY_NONE:
+			k = event.keycode
+		var hit: bool = k == KEY_F1 or k == KEY_QUOTELEFT or event.keycode == KEY_F1 or event.keycode == KEY_QUOTELEFT
+		if hit and (open or Game.state == Game.State.PLAY):
+			toggle()
+			get_viewport().set_input_as_handled()
 
 
 func toggle() -> void:
@@ -95,6 +104,11 @@ func toggle() -> void:
 			Game.paused = true
 	elif pause_on_open and Game.paused:
 		Game.paused = false
+
+
+func close() -> void:
+	if open:
+		toggle()
 
 
 func _toggle_fold() -> void:

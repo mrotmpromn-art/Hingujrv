@@ -47,6 +47,8 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	var s := size
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 9.0)
+	draw_circle(Vector2.ZERO, (11.0 + 2.5 * pulse) * s, Color(1.0, 0.35, 0.25, 0.13 + 0.1 * pulse))
 	if mode == "fire":
 		var flick := 1.0 + 0.15 * sin(Time.get_ticks_msec() / 1000.0 * 14.0)
 		draw_circle(Vector2.ZERO, 8.0 * flick * s, Color(1.0, 0.5, 0.15, 0.35))

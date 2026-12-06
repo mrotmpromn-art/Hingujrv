@@ -265,9 +265,9 @@ func _draw_play_hud() -> void:
 	_draw_pause_button()
 	_draw_edge_buffs(p)
 
-	var zw := 300.0
+	var zw := 380.0
 	_panel(Rect2(W / 2.0 - zw / 2.0, 12.0, zw, 24.0))
-	var wtext := "Волна %d/%d · Убито: %d" % [Game.wave_index, Game.WAVES_PER_LIFE, Game.total_kills]
+	var wtext := "%s · Волна %d/%d · Убито: %d" % [str(Game.loc().name), Game.wave_index, Game.WAVES_PER_LIFE, Game.total_kills]
 	draw_string(font, Vector2(W / 2.0 - zw / 2.0, 29.0), wtext, HORIZONTAL_ALIGNMENT_CENTER, zw, 13, Color("f2e4c0"))
 	_panel(Rect2(W / 2.0 - zw / 2.0, 40.0, zw, 20.0))
 	var ztext := "зомби ослаблены на " + str(Game.weaken_pct()) + "%" if Game.weaken < 1.0 else "зомби в полной силе"
@@ -378,7 +378,15 @@ func _draw_hotbar(p) -> void:
 	_panel(hb)
 	draw_string(font, Vector2(hb.position.x + 6.0, hb.position.y + 14.0), "ОРУЖИЕ (Q/E, колесо или клик)", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("8a6f3c"))
 	var cur_name: String = p.weapon().name if p.has_rifle else "—"
-	draw_string(font, Vector2(hb.position.x + hb.size.x - 6.0, hb.position.y + 14.0), cur_name, HORIZONTAL_ALIGNMENT_RIGHT, -1, 11, Color("ffe9a0"))
+	var cbk: String = Game.weapon_buff(p.weapon_index) if p.has_rifle else ""
+	var suffix: String = str(Game.WBUFF_INFO[cbk].name) if cbk != "" else ""
+	var nw: float = font.get_string_size(cur_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	var sw: float = font.get_string_size(suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	var name_x: float = hb.position.x + hb.size.x - 6.0 - nw - ((sw + 18.0) if suffix != "" else 0.0)
+	draw_string(font, Vector2(name_x, hb.position.y + 14.0), cur_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("ffe9a0"))
+	if suffix != "":
+		_draw_buff_shard(Vector2(name_x + nw + 8.0, hb.position.y + 10.0), Game.WBUFF_INFO[cbk].color, true)
+		draw_string(font, Vector2(name_x + nw + 18.0, hb.position.y + 14.0), suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Game.WBUFF_INFO[cbk].color)
 	for i in 10:
 		var slot := Rect2(hb.position.x + 6.0 + i * 39.0, hb.position.y + 20.0, 36.0, 28.0)
 		var locked: bool = i >= p.weapons_unlocked
@@ -401,10 +409,20 @@ func _draw_hotbar(p) -> void:
 			var prog := 1.0 - clampf(p.reload_left[i] / base, 0.0, 1.0)
 			_rrect(Rect2(slot.position.x + 2.0, slot.position.y + slot.size.y - 5.0, slot.size.x - 4.0, 3.0), 1.5, Color(0.0, 0.0, 0.0, 0.5))
 			_rrect(Rect2(slot.position.x + 2.0, slot.position.y + slot.size.y - 5.0, (slot.size.x - 4.0) * prog, 3.0), 1.5, Color("ffe9a0"))
+		var bk: String = Game.weapon_buff(i)
+		if bk != "":
+			_draw_buff_shard(Vector2(slot.position.x + slot.size.x / 2.0, slot.position.y + slot.size.y + 4.0), Game.WBUFF_INFO[bk].color, selected)
 	_item_icon("canned", Vector2(hb.position.x + 28.0, hb.position.y + 66.0), p.inv_canned, "1")
 	_item_icon("fish", Vector2(hb.position.x + 106.0, hb.position.y + 66.0), p.inv_fish, "2")
 	_item_icon("medkit", Vector2(hb.position.x + 184.0, hb.position.y + 66.0), p.inv_medkit, "3")
 	_item_icon("ammo", Vector2(hb.position.x + 282.0, hb.position.y + 66.0), p.reserve, "")
+
+
+func _draw_buff_shard(pos: Vector2, col: Color, bright: bool) -> void:
+	var a := 1.0 if bright else 0.85
+	var cc := Color(col.r, col.g, col.b, a)
+	draw_polygon(PackedVector2Array([Vector2(pos.x, pos.y - 4.5), Vector2(pos.x + 3.5, pos.y), Vector2(pos.x, pos.y + 4.5), Vector2(pos.x - 3.5, pos.y)]), PackedColorArray([cc, cc, cc, cc]))
+	draw_circle(pos, 1.2, Color(1.0, 1.0, 1.0, 0.85 * a))
 
 
 func _item_icon(kind: String, pos: Vector2, count: int, key_label: String) -> void:
