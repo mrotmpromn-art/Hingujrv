@@ -72,7 +72,7 @@ func wake_up() -> void:
 func take_damage(amount: float) -> void:
 	if hp <= 0.0:
 		return
-	hp -= amount
+	hp -= amount * float(Game.loc().armor)
 	hit_t = 0.12
 	if hp <= 0.0:
 		_die()
@@ -90,6 +90,8 @@ func _physics_process(delta: float) -> void:
 	hit_t = maxf(0.0, hit_t - delta)
 	if Game.anomaly_heal > 0.0 and hp > 0.0:
 		hp = minf(max_hp, hp + Game.anomaly_heal * delta)
+	var see := 0.75 if Game.anomaly_type == "fog" else 1.0
+	var sp_r := spit_range * (0.5 if Game.anomaly_type == "fog" else 1.0)
 	var player = _nearest_player()
 	if player == null or Game.state != Game.State.PLAY or dormant:
 		_animate()
@@ -114,14 +116,14 @@ func _physics_process(delta: float) -> void:
 	var want_close = radius + player.radius + 2.0
 	if ranged:
 		if d > preferred_range:
-			position += dir * speed * Game.anomaly_speed_mult * delta
+			position += dir * speed * Game.anomaly_speed_mult * see * delta
 		spit_cd -= delta
-		if d < spit_range and spit_cd <= 0.0:
+		if d < sp_r and spit_cd <= 0.0:
 			spit_cd = spit_interval
 			_spit(dir)
 	else:
 		if d > want_close * 0.8 or charging > 0.0:
-			position += dir * speed * boost * Game.anomaly_speed_mult * delta
+			position += dir * speed * boost * Game.anomaly_speed_mult * see * delta
 		atk_cd -= delta
 		if d < want_close and atk_cd <= 0.0:
 			atk_cd = attack_interval

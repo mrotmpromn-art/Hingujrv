@@ -52,6 +52,9 @@ var anomaly_name := ""
 var anomaly_t := 0.0
 var anomaly_speed_mult := 1.0
 var anomaly_heal := 0.0
+var anomaly_pspeed_mult := 1.0
+var anomaly_reload_mult := 1.0
+var anomaly_heal_p := 0.0
 var weaken_step := 0.05
 var xp_base := 6
 var xp_step := 4
@@ -77,16 +80,16 @@ var location_index := 0
 # Локация на каждый уровень: своя палитра земли и свой набор декораций.
 # kinds: 0 — пятна, 1 — трава, 2 — трещины, 3 — камни, 4 — кости, 5 — кристаллы/грибы.
 const LOCATIONS := [
-	{"name": "Пустошь", "ground": Color("b09468"), "spot": Color("8f7c58"), "spot2": Color("a5906a"), "grass": Color("7a6a45"), "crack": Color(0.35, 0.29, 0.19, 0.5), "accent": Color("9adf8a"), "kinds": [0, 1, 2]},
-	{"name": "Гниющий лес", "ground": Color("5a6b42"), "spot": Color("42522f"), "spot2": Color("4e5f38"), "grass": Color("33421f"), "crack": Color(0.12, 0.18, 0.08, 0.5), "accent": Color("c05a6a"), "kinds": [0, 1, 5]},
-	{"name": "Пшеничное поле", "ground": Color("a89a4e"), "spot": Color("8f8240"), "spot2": Color("9c8f48"), "grass": Color("6e6426"), "crack": Color(0.4, 0.36, 0.18, 0.45), "accent": Color("ffe9a0"), "kinds": [1, 2, 0]},
-	{"name": "Скалистые горы", "ground": Color("8a8378"), "spot": Color("6e675c"), "spot2": Color("7c756a"), "grass": Color("5c564c"), "crack": Color(0.3, 0.28, 0.25, 0.55), "accent": Color("c8d8e8"), "kinds": [2, 3, 0]},
-	{"name": "Болотная топь", "ground": Color("4a5a3a"), "spot": Color("3a4a2c"), "spot2": Color("42522f"), "grass": Color("2c3a1c"), "crack": Color(0.1, 0.16, 0.08, 0.6), "accent": Color("9adf3a"), "kinds": [0, 1, 5]},
-	{"name": "Пещера", "ground": Color("4a4440"), "spot": Color("3a3532"), "spot2": Color("423d39"), "grass": Color("2e2b28"), "crack": Color(0.16, 0.14, 0.13, 0.7), "accent": Color("8ad0ff"), "kinds": [3, 5, 2]},
-	{"name": "Мёртвый город", "ground": Color("6e6e72"), "spot": Color("58585e"), "spot2": Color("626268"), "grass": Color("4a4a50"), "crack": Color(0.15, 0.15, 0.17, 0.6), "accent": Color("c0c0c8"), "kinds": [2, 3, 4]},
-	{"name": "Подземелье", "ground": Color("3e3834"), "spot": Color("302b28"), "spot2": Color("383330"), "grass": Color("26221f"), "crack": Color(0.12, 0.1, 0.09, 0.75), "accent": Color("c07a3a"), "kinds": [2, 4, 3]},
-	{"name": "Выжженная земля", "ground": Color("7a5a40"), "spot": Color("64483a"), "spot2": Color("6e5240"), "grass": Color("4c382c"), "crack": Color(0.24, 0.14, 0.08, 0.65), "accent": Color("ff8a4a"), "kinds": [0, 2, 3]},
-	{"name": "Логово Колосса", "ground": Color("3a3026"), "spot": Color("2c241c"), "spot2": Color("342a20"), "grass": Color("221c14"), "crack": Color(0.1, 0.08, 0.06, 0.8), "accent": Color("c04030"), "kinds": [3, 5, 4]},
+	{"name": "Пустошь", "desc": "нейтральная зона", "ground": Color("b09468"), "spot": Color("8f7c58"), "spot2": Color("a5906a"), "grass": Color("7a6a45"), "crack": Color(0.35, 0.29, 0.19, 0.5), "accent": Color("9adf8a"), "kinds": [0, 1, 2], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.0, "dark": false, "burn": 0.0},
+	{"name": "Гниющий лес", "desc": "гниль — зомби крепче на 10%", "ground": Color("5a6b42"), "spot": Color("42522f"), "spot2": Color("4e5f38"), "grass": Color("33421f"), "crack": Color(0.12, 0.18, 0.08, 0.5), "accent": Color("c05a6a"), "kinds": [0, 1, 5], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.1, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.0, "dark": false, "burn": 0.0},
+	{"name": "Пшеничное поле", "desc": "урожай — еда падает в 2 раза чаще", "ground": Color("a89a4e"), "spot": Color("8f8240"), "spot2": Color("9c8f48"), "grass": Color("6e6426"), "crack": Color(0.4, 0.36, 0.18, 0.45), "accent": Color("ffe9a0"), "kinds": [1, 2, 0], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 2.0, "spikes": 1.0, "dark": false, "burn": 0.0},
+	{"name": "Скалистые горы", "desc": "обвалы — шипы вылезают в 1.5 раза чаще", "ground": Color("8a8378"), "spot": Color("6e675c"), "spot2": Color("7c756a"), "grass": Color("5c564c"), "crack": Color(0.3, 0.28, 0.25, 0.55), "accent": Color("c8d8e8"), "kinds": [2, 3, 0], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.5, "dark": false, "burn": 0.0},
+	{"name": "Болотная топь", "desc": "трясина — все двигаются на 15% медленнее", "ground": Color("4a5a3a"), "spot": Color("3a4a2c"), "spot2": Color("42522f"), "grass": Color("2c3a1c"), "crack": Color(0.1, 0.16, 0.08, 0.6), "accent": Color("9adf3a"), "kinds": [0, 1, 5], "zspeed": 0.85, "pspeed": 0.85, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.0, "dark": false, "burn": 0.0},
+	{"name": "Пещера", "desc": "вечная тьма — видимость ограничена", "ground": Color("4a4440"), "spot": Color("3a3532"), "spot2": Color("423d39"), "grass": Color("2e2b28"), "crack": Color(0.16, 0.14, 0.13, 0.7), "accent": Color("8ad0ff"), "kinds": [3, 5, 2], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.0, "dark": true, "burn": 0.0},
+	{"name": "Мёртвый город", "desc": "толпы — зомби на 15% быстрее", "ground": Color("6e6e72"), "spot": Color("58585e"), "spot2": Color("626268"), "grass": Color("4a4a50"), "crack": Color(0.15, 0.15, 0.17, 0.6), "accent": Color("c0c0c8"), "kinds": [2, 3, 4], "zspeed": 1.15, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.0, "dark": false, "burn": 0.0},
+	{"name": "Подземелье", "desc": "камень — зомби получают на 20% меньше урона", "ground": Color("3e3834"), "spot": Color("302b28"), "spot2": Color("383330"), "grass": Color("26221f"), "crack": Color(0.12, 0.1, 0.09, 0.75), "accent": Color("c07a3a"), "kinds": [2, 4, 3], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.0, "armor": 0.8, "food": 1.0, "spikes": 1.0, "dark": false, "burn": 0.0},
+	{"name": "Выжженная земля", "desc": "жара — ты теряешь 1.5 HP/сек", "ground": Color("7a5a40"), "spot": Color("64483a"), "spot2": Color("6e5240"), "grass": Color("4c382c"), "crack": Color(0.24, 0.14, 0.08, 0.65), "accent": Color("ff8a4a"), "kinds": [0, 2, 3], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.0, "dark": false, "burn": 1.5},
+	{"name": "Логово Колосса", "desc": "логово — зомби бьют на 20% больнее", "ground": Color("3a3026"), "spot": Color("2c241c"), "spot2": Color("342a20"), "grass": Color("221c14"), "crack": Color(0.1, 0.08, 0.06, 0.8), "accent": Color("c04030"), "kinds": [3, 5, 4], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.2, "armor": 1.0, "food": 1.0, "spikes": 1.0, "dark": false, "burn": 0.0},
 ]
 var world_w := 960.0
 var world_h := 640.0
@@ -136,6 +139,10 @@ func menu_adjust(delta: int) -> void:
 			hardcore = not hardcore
 		3:
 			game_mode = wrapi(game_mode + delta, 0, MODES.size())
+
+
+func loc() -> Dictionary:
+	return LOCATIONS[location_index]
 
 
 func push_msg(text: String, color: Color = Color("f2e4c0")) -> void:

@@ -92,6 +92,7 @@ func _ready() -> void:
 	scale = Vector2.ONE * body_size
 	radius = radius * body_size
 	speed = speed * maxf(0.2, speed_mult)
+	speed *= float(Game.loc().pspeed)
 	hp = max_hp
 
 
@@ -182,7 +183,7 @@ func _tick(delta: float) -> void:
 		if Input.is_physical_key_pressed(KEY_RIGHT):
 			dir.x += 1.0
 	if dir != Vector2.ZERO:
-		position += dir.normalized() * speed * delta
+		position += dir.normalized() * speed * Game.anomaly_pspeed_mult * delta
 		position = position.clamp(Vector2(10.0, 10.0), Vector2(Game.world_w - 10.0, Game.world_h - 10.0))
 		walk_t += 0.3
 	if player_index == 0:
@@ -192,6 +193,13 @@ func _tick(delta: float) -> void:
 	else:
 		aim = _p2_aim()
 	invuln = maxf(0.0, invuln - delta)
+	if Game.anomaly_heal_p > 0.0 and hp > 0.0:
+		hp = minf(max_hp, hp + Game.anomaly_heal_p * delta)
+	var burn := float(Game.loc().burn)
+	if burn > 0.0 and hp > 0.0:
+		hp -= burn * delta
+		if hp <= 0.0:
+			_die("испепеляющий жар")
 	fire_cd = maxf(0.0, fire_cd - delta)
 	super_cd = maxf(0.0, super_cd - delta)
 	if super_ring_t >= 0.0:
@@ -210,7 +218,7 @@ func _tick(delta: float) -> void:
 					Sfx.play("reload")
 	reloading = cur_reload()
 	var rl = weapon().get("reload")
-	reload_total = float(rl if rl != null else 15.0)
+	reload_total = float(rl if rl != null else 15.0) * Game.anomaly_reload_mult
 	var firing := false
 	if player_index == 0:
 		firing = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -320,7 +328,7 @@ func _reload() -> void:
 	if cur_mag() >= int(w.mag) or reserve <= 0:
 		return
 	var rl2 = w.get("reload")
-	reload_left[weapon_index] = float(rl2 if rl2 != null else 15.0)
+	reload_left[weapon_index] = float(rl2 if rl2 != null else 15.0) * Game.anomaly_reload_mult
 
 
 func eat(kind: String) -> void:

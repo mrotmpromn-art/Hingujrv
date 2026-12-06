@@ -67,6 +67,8 @@ const H := 640.0
 @export var anomaly_rage_speed := 1.6
 @export var anomaly_rain_heal := 2.0
 @export var anomaly_gold_mult := 2.0
+@export var anomaly_adrenaline_speed := 1.4
+@export var anomaly_mend_hp := 3.0
 
 var decorations: Array = []
 var particles: Array = []
@@ -118,6 +120,9 @@ func _ready() -> void:
 	Game.anomaly_t = 0.0
 	Game.anomaly_speed_mult = 1.0
 	Game.anomaly_heal = 0.0
+	Game.anomaly_pspeed_mult = 1.0
+	Game.anomaly_reload_mult = 1.0
+	Game.anomaly_heal_p = 0.0
 	hud_layer = CanvasLayer.new()
 	hud_layer.layer = 100
 	add_child(hud_layer)
@@ -211,6 +216,9 @@ func _start_life() -> void:
 	Game.anomaly_t = 0.0
 	Game.anomaly_speed_mult = 1.0
 	Game.anomaly_heal = 0.0
+	Game.anomaly_pspeed_mult = 1.0
+	Game.anomaly_reload_mult = 1.0
+	Game.anomaly_heal_p = 0.0
 	wave_active = true
 	healer_count = 0
 	mage_count = 0
@@ -222,7 +230,7 @@ func _start_life() -> void:
 	else:
 		wave_quota = int(round((8.0 + Game.life * 2.0 + Game.wave_index * 2.0) * wave_size_mult))
 	Game.clear_messages()
-	Game.push_msg("Локация: " + str(Game.LOCATIONS[Game.location_index].name), Color("ffe9a0"))
+	Game.push_msg("Локация: %s — %s" % [str(Game.loc().name), str(Game.loc().desc)], Color("ffe9a0"))
 	Game.push_msg("Волна 1/%d" % Game.WAVES_PER_LIFE, Color("ffe9a0"))
 	Game.boss = null
 	_make_decorations()
@@ -263,13 +271,19 @@ func _tick_anomaly(delta: float) -> void:
 			Game.anomaly_name = ""
 			Game.anomaly_speed_mult = 1.0
 			Game.anomaly_heal = 0.0
+			Game.anomaly_pspeed_mult = 1.0
+			Game.anomaly_reload_mult = 1.0
+			Game.anomaly_heal_p = 0.0
 			anomaly_timer = rng.randf_range(anomaly_interval_min, anomaly_interval_max)
 		return
 	anomaly_timer -= delta
 	if anomaly_timer > 0.0:
 		return
-	var types := ["rage", "rain", "quake", "gold", "fog"]
-	var names := {"rage": "БЕШЕНСТВО", "rain": "КРОВАВЫЙ ДОЖДЬ", "quake": "ЗЕМЛЕТРЯСЕНИЕ", "gold": "ЗОЛОТАЯ ЛИХОРАДКА", "fog": "ТЬМА"}
+	var types := ["rain", "quake", "gold", "fog", "adrenaline", "mend"]
+	if Game.life >= 2:
+		types.insert(rng.randi_range(0, types.size()), "rage")
+	var names := {"rage": "БЕШЕНСТВО", "rain": "КРОВАВЫЙ ДОЖДЬ", "quake": "ЗЕМЛЕТРЯСЕНИЕ", "gold": "ЗОЛОТАЯ ЛИХОРАДКА", "fog": "ТЬМА", "adrenaline": "АДРЕНАЛИН", "mend": "РЕГЕНЕРАЦИЯ"}
+	var meanings := {"rage": "зомби ускорились", "rain": "зомби регенерируют", "quake": "земля дрожит, шипы чаще", "gold": "добыча вдвое богаче", "fog": "видимость у всех падает", "adrenaline": "скорость и перезарядка х2", "mend": "ты лечишься"}
 	var pick: String = types[rng.randi_range(0, types.size() - 1)]
 	Game.anomaly_type = pick
 	Game.anomaly_name = names[pick]
@@ -278,7 +292,12 @@ func _tick_anomaly(delta: float) -> void:
 		Game.anomaly_speed_mult = anomaly_rage_speed
 	elif pick == "rain":
 		Game.anomaly_heal = anomaly_rain_heal
-	Game.push_msg("!! АНОМАЛИЯ: " + names[pick] + "!", Color("ff7060"))
+	elif pick == "adrenaline":
+		Game.anomaly_pspeed_mult = anomaly_adrenaline_speed
+		Game.anomaly_reload_mult = 0.5
+	elif pick == "mend":
+		Game.anomaly_heal_p = anomaly_mend_hp
+	Game.push_msg("!! АНОМАЛИЯ: %s — %s!" % [names[pick], meanings[pick]], Color("ff7060"))
 	Sfx.play("boss")
 
 
@@ -292,7 +311,7 @@ func _tick_play(delta: float) -> void:
 	if Game.life > 5:
 		spike_timer -= delta
 		if spike_timer <= 0.0:
-			spike_timer = rng.randf_range(3.5, 6.0) * (0.35 if Game.anomaly_type == "quake" else 1.0)
+			spike_timer = rng.randf_range(3.5, 6.0) * (0.35 if Game.anomaly_type == "quake" else 1.0) / maxf(0.1, float(Game.loc().spikes))
 			var sp = SpikesScene.instantiate()
 			var base := Vector2.ZERO
 			if is_instance_valid(Game.player):
@@ -387,6 +406,11 @@ func _spawn_mob(type: String) -> void:
 	z.speed = (z.speed + (Game.life - 1) * 6.0) * (0.6 + 0.4 * Game.weaken) * 0.9 * mob_speed_mult
 	if Game.hardcore:
 		z.speed *= 1.15
+	var loc: Dictionary = Game.loc()
+	z.speed *= float(loc.zspeed)
+	z.max_hp *= float(loc.zhp)
+	z.hp = z.max_hp
+	z.dmg = maxf(1.0, z.dmg * float(loc.zdmg))
 	add_child(z)
 	z.mob_died.connect(_on_mob_died)
 	wave_spawned += 1
@@ -574,11 +598,11 @@ func _on_mob_died(mob: Node2D) -> void:
 	var lr := maxf(0.0, loot_chance_mult)
 	if roll < minf(0.95, 0.38 * r * lr):
 		_spawn_pickup(mob.position, "ammo")
-	elif roll < minf(0.95, 0.52 * r * lr):
+	elif roll < minf(0.95, 0.52 * r * lr * float(Game.loc().food)):
 		_spawn_pickup(mob.position, "canned")
 	elif roll < minf(0.95, 0.58 * r * lr):
 		_spawn_pickup(mob.position, "boots")
-	elif roll < minf(0.95, 0.64 * r * lr):
+	elif roll < minf(0.95, 0.64 * r * lr * float(Game.loc().food)):
 		_spawn_pickup(mob.position, "fish")
 	elif roll < minf(0.95, 0.68 * r * lr):
 		_spawn_pickup(mob.position, "medkit")
@@ -667,5 +691,13 @@ func _draw() -> void:
 			for k in 26:
 				var fa := TAU * float(k) / 26.0
 				draw_circle(fpos + Vector2(cos(fa), sin(fa)) * rr, 260.0, Color(0.02, 0.02, 0.03, 0.8))
+	if Game.loc().dark and Game.anomaly_type != "fog" and is_instance_valid(Game.player):
+		var dpos: Vector2 = Game.player.position
+		draw_circle(dpos, 200.0, Color(0.02, 0.02, 0.03, 0.18))
+		for dring in 3:
+			var drr := 300.0 + 150.0 * float(dring)
+			for dk in 26:
+				var da := TAU * float(dk) / 26.0
+				draw_circle(dpos + Vector2(cos(da), sin(da)) * drr, 240.0, Color(0.02, 0.02, 0.03, 0.62))
 	draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.12, 0.07, 0.02, 0.25))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
