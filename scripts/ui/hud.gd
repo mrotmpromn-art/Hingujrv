@@ -165,6 +165,12 @@ func _draw_play_hud() -> void:
 		draw_rect(Rect2(W / 2.0 - 200.0, 72.0, 400.0, 12.0), Color("3a1616"))
 		draw_rect(Rect2(W / 2.0 - 200.0, 72.0, 400.0 * clampf(b.hp / b.max_hp, 0.0, 1.0), 12.0), Color("c02020"))
 		_center(str(b.display_name), 108.0, 13, Color("ffd0d0"))
+	if Game.anomaly_type != "":
+		var apulse := 0.5 + 0.5 * sin(t * 6.0)
+		var ap := Rect2(W / 2.0 - 170.0, 100.0, 340.0, 22.0)
+		draw_rect(ap, Color(0.2, 0.04, 0.04, 0.75))
+		draw_rect(ap, Color(1.0, 0.25, 0.2, 0.4 + 0.4 * apulse), false, 2.0)
+		draw_string(font, Vector2(W / 2.0 - 170.0, 116.0), "!! АНОМАЛИЯ: %s (%d с)" % [Game.anomaly_name, int(ceil(Game.anomaly_t))], HORIZONTAL_ALIGNMENT_CENTER, 340.0, 13, Color("ffb0a0"))
 
 	for i in Game.messages.size():
 		var m: Dictionary = Game.messages[i]

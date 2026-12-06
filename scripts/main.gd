@@ -59,6 +59,14 @@ const H := 640.0
 @export var final_hp := 1500.0
 @export_group("Звук")
 @export var sfx_volume := 1.0
+@export_group("Аномалии")
+@export var anomaly_enabled := true
+@export var anomaly_interval_min := 25.0
+@export var anomaly_interval_max := 45.0
+@export var anomaly_duration := 12.0
+@export var anomaly_rage_speed := 1.6
+@export var anomaly_rain_heal := 2.0
+@export var anomaly_gold_mult := 2.0
 
 var decorations: Array = []
 var particles: Array = []
@@ -69,6 +77,7 @@ var wave_spawned := 0
 var wave_quota := 0
 var wave_break := 0.0
 var spike_timer := 5.0
+var anomaly_timer := 20.0
 var arena_timer := 0.0
 var healer_count := 0
 var mage_count := 0
@@ -104,6 +113,11 @@ func _ready() -> void:
 	Game.ammo_per_pickup = maxi(1, ammo_per_pickup)
 	Game.start_reserve = maxi(0, start_reserve)
 	Sfx.volume_mult = clampf(sfx_volume, 0.0, 3.0)
+	Game.anomaly_type = ""
+	Game.anomaly_name = ""
+	Game.anomaly_t = 0.0
+	Game.anomaly_speed_mult = 1.0
+	Game.anomaly_heal = 0.0
 	hud_layer = CanvasLayer.new()
 	hud_layer.layer = 100
 	add_child(hud_layer)
@@ -191,6 +205,12 @@ func _start_life() -> void:
 	shake = 0.0
 	spawn_timer = 0.4
 	spike_timer = rng.randf_range(4.0, 7.0)
+	anomaly_timer = rng.randf_range(anomaly_interval_min, anomaly_interval_max)
+	Game.anomaly_type = ""
+	Game.anomaly_name = ""
+	Game.anomaly_t = 0.0
+	Game.anomaly_speed_mult = 1.0
+	Game.anomaly_heal = 0.0
 	wave_active = true
 	healer_count = 0
 	mage_count = 0
@@ -230,7 +250,40 @@ func _start_life() -> void:
 		ex.mob_died.connect(_on_mob_died)
 
 
+func _tick_anomaly(delta: float) -> void:
+	if not anomaly_enabled:
+		return
+	if Game.anomaly_type != "":
+		Game.anomaly_t -= delta
+		if Game.anomaly_type == "quake":
+			shake = maxf(shake, 3.0)
+		if Game.anomaly_t <= 0.0:
+			Game.push_msg("Аномалия закончилась.", Color("c7b48a"))
+			Game.anomaly_type = ""
+			Game.anomaly_name = ""
+			Game.anomaly_speed_mult = 1.0
+			Game.anomaly_heal = 0.0
+			anomaly_timer = rng.randf_range(anomaly_interval_min, anomaly_interval_max)
+		return
+	anomaly_timer -= delta
+	if anomaly_timer > 0.0:
+		return
+	var types := ["rage", "rain", "quake", "gold", "fog"]
+	var names := {"rage": "БЕШЕНСТВО", "rain": "КРОВАВЫЙ ДОЖДЬ", "quake": "ЗЕМЛЕТРЯСЕНИЕ", "gold": "ЗОЛОТАЯ ЛИХОРАДКА", "fog": "ТЬМА"}
+	var pick: String = types[rng.randi_range(0, types.size() - 1)]
+	Game.anomaly_type = pick
+	Game.anomaly_name = names[pick]
+	Game.anomaly_t = anomaly_duration
+	if pick == "rage":
+		Game.anomaly_speed_mult = anomaly_rage_speed
+	elif pick == "rain":
+		Game.anomaly_heal = anomaly_rain_heal
+	Game.push_msg("!! АНОМАЛИЯ: " + names[pick] + "!", Color("ff7060"))
+	Sfx.play("boss")
+
+
 func _tick_play(delta: float) -> void:
+	_tick_anomaly(delta)
 	for i in range(particles.size() - 1, -1, -1):
 		particles[i].pos += particles[i].vel * delta
 		particles[i].t -= delta
@@ -239,7 +292,7 @@ func _tick_play(delta: float) -> void:
 	if Game.life > 5:
 		spike_timer -= delta
 		if spike_timer <= 0.0:
-			spike_timer = rng.randf_range(3.5, 6.0)
+			spike_timer = rng.randf_range(3.5, 6.0) * (0.35 if Game.anomaly_type == "quake" else 1.0)
 			var sp = SpikesScene.instantiate()
 			var base := Vector2.ZERO
 			if is_instance_valid(Game.player):
@@ -516,6 +569,8 @@ func _on_mob_died(mob: Node2D) -> void:
 		return
 	var roll := rng.randf()
 	var r := hardcore_loot_mult if Game.hardcore else 1.0
+	if Game.anomaly_type == "gold":
+		r *= anomaly_gold_mult
 	var lr := maxf(0.0, loot_chance_mult)
 	if roll < minf(0.95, 0.38 * r * lr):
 		_spawn_pickup(mob.position, "ammo")
@@ -593,5 +648,24 @@ func _draw() -> void:
 		draw_arc(m, 15.0, -PI / 2.0, -PI / 2.0 + TAU * prog, 24, Color("ffe9a0"), 3.0)
 	for seg in [Vector2(-13.0, 0.0), Vector2(-5.0, 0.0), Vector2(5.0, 0.0), Vector2(13.0, 0.0), Vector2(0.0, -13.0), Vector2(0.0, -5.0), Vector2(0.0, 5.0), Vector2(0.0, 13.0)]:
 		draw_line(m + seg * 0.6, m + seg, Color(0.12, 0.08, 0.03, 0.8), 1.5)
+	if Game.anomaly_type == "rage":
+		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.55, 0.05, 0.05, 0.10))
+	elif Game.anomaly_type == "rain":
+		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.4, 0.0, 0.05, 0.12))
+		var now := Time.get_ticks_msec() / 1000.0
+		for i in 44:
+			var rx := fposmod(float(i) * 211.3 + sin(float(i)) * 40.0, ww)
+			var ry := fposmod(float(i) * 97.7 + now * 260.0, wh + 40.0) - 20.0
+			draw_line(Vector2(rx, ry), Vector2(rx + 3.0, ry + 16.0), Color(0.7, 0.05, 0.05, 0.5), 2.0)
+	elif Game.anomaly_type == "gold":
+		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.5, 0.4, 0.05, 0.10))
+	elif Game.anomaly_type == "fog" and is_instance_valid(Game.player):
+		var fpos: Vector2 = Game.player.position
+		draw_circle(fpos, 230.0, Color(0.02, 0.02, 0.03, 0.25))
+		for ring in 3:
+			var rr := 340.0 + 170.0 * float(ring)
+			for k in 26:
+				var fa := TAU * float(k) / 26.0
+				draw_circle(fpos + Vector2(cos(fa), sin(fa)) * rr, 260.0, Color(0.02, 0.02, 0.03, 0.8))
 	draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.12, 0.07, 0.02, 0.25))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

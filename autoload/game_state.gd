@@ -45,6 +45,13 @@ var wave_index := 1
 var deaths := 0
 var total_kills := 0
 var weaken := 1.0
+
+# Аномалии OUT OF CONTROL: случайные безумные события во время волн.
+var anomaly_type := ""
+var anomaly_name := ""
+var anomaly_t := 0.0
+var anomaly_speed_mult := 1.0
+var anomaly_heal := 0.0
 var weaken_step := 0.05
 var xp_base := 6
 var xp_step := 4
