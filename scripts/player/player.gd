@@ -233,7 +233,7 @@ func _tick(delta: float) -> void:
 					Sfx.play("reload")
 	reloading = cur_reload()
 	var rl = weapon().get("reload")
-	reload_total = float(rl if rl != null else 15.0) * Game.anomaly_reload_mult
+	reload_total = float(rl if rl != null else 15.0) * Game.anomaly_reload_mult * Game.wbuff_reload
 	var firing := false
 	if player_index == 0:
 		firing = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -243,7 +243,7 @@ func _tick(delta: float) -> void:
 		if player_index == 1 or not HOTBAR.has_point(get_global_mouse_position()):
 			if cur_mag() > 0:
 				mags[weapon_index] = cur_mag() - 1
-				fire_cd = float(weapon().interval)
+				fire_cd = float(weapon().interval) / maxf(0.1, Game.wbuff_rate)
 				_shoot()
 			else:
 				_reload()
@@ -330,7 +330,7 @@ func _shoot() -> void:
 		var b = BulletScene.instantiate()
 		b.position = position + Vector2(cos(a), sin(a)) * 20.0
 		b.velocity = Vector2(cos(a), sin(a)) * float(w.speed)
-		b.damage = float(w.dmg) * Game.weapon_dmg_mult + damage_bonus
+		b.damage = float(w.dmg) * Game.weapon_dmg_mult * (1.0 + Game.wbuff_dmg) + damage_bonus
 		b.splash = float(w.splash)
 		b.splash_radius = float(w.radius)
 		b.pierce = int(w.pierce)
@@ -347,7 +347,7 @@ func _reload() -> void:
 	if cur_mag() >= int(w.mag) or reserve <= 0:
 		return
 	var rl2 = w.get("reload")
-	reload_left[weapon_index] = float(rl2 if rl2 != null else 15.0) * Game.anomaly_reload_mult
+	reload_left[weapon_index] = float(rl2 if rl2 != null else 15.0) * Game.anomaly_reload_mult * Game.wbuff_reload
 
 
 func eat(kind: String) -> void:

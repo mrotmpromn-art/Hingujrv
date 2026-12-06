@@ -623,6 +623,11 @@ func _on_mob_died(mob: Node2D) -> void:
 		_spawn_pickup(mob.position, "weapon", int(dw))
 		Game.push_msg("Оружие выпало! Подбери его.", Color("ffe9a0"))
 		return
+	var mscr = mob.get_script()
+	if mscr != null and str(mscr.resource_path).ends_with("familiar.gd"):
+		_spawn_pickup(mob.position, "wbuff")
+		Game.push_msg("Фамильяр мёртв! Выпал БАФ ОРУЖИЯ — подбери его.", Color("ffd060"))
+		return
 	var roll := rng.randf()
 	var r := hardcore_loot_mult if Game.hardcore else 1.0
 	if Game.anomaly_type == "gold":

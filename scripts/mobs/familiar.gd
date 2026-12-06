@@ -67,19 +67,61 @@ func _physics_process(delta: float) -> void:
 
 
 func _cast(player) -> void:
-	var fire := cast_index % 2 == 0
-	cast_index += 1
-	var a: float = (player.position - position).angle()
+	var ability := clampi(Game.life, 1, 10)
+	if ability == 5:
+		_haste_pulse()
+		return
+	if ability == 10:
+		ability = [1, 2, 3, 4, 6, 7, 8, 9][randi_range(0, 7)]
+	match ability:
+		1:
+			_spawn_shot(player, "fire", shot_speed, fire_damage)
+		2:
+			_spawn_shot(player, "frost", shot_speed, frost_damage)
+		3:
+			_spawn_fan(player, 6, "fire", 140.0, 5.0, 0.5)
+		4:
+			_spawn_shot(player, "poison", shot_speed * 0.9, 6.0)
+		6:
+			_spawn_shot(player, "fire", 320.0, 9.0)
+		7:
+			_spawn_shot(player, "fire", shot_speed, fire_damage, 0.3)
+			_spawn_shot(player, "frost", shot_speed, frost_damage, -0.3)
+		8:
+			_spawn_fan(player, 8, "frost", 130.0, 5.0, 0.38)
+		9:
+			_spawn_shot(player, "fire", 110.0, 16.0)
+
+
+func _spawn_shot(player, mode: String, spd: float, dmg: float, ang_off := 0.0) -> void:
+	var a: float = (player.position - position).angle() + ang_off
 	var s = ShotScene.instantiate()
-	s.mode = "fire" if fire else "frost"
+	s.mode = mode
 	s.position = position + Vector2(cos(a), sin(a)) * (radius + 6.0)
-	s.velocity = Vector2(cos(a), sin(a)) * shot_speed
-	s.damage = fire_damage if fire else frost_damage
+	s.velocity = Vector2(cos(a), sin(a)) * spd
+	s.damage = dmg
 	s.burn_time = fire_burn_time
 	s.burn_dps = fire_burn_dps
 	s.slow_time = frost_slow_time
 	s.slow_mult = frost_slow_mult
 	get_parent().add_child(s)
+	Sfx.play("spit")
+
+
+func _spawn_fan(player, count: int, mode: String, spd: float, dmg: float, spread: float) -> void:
+	var base: float = (player.position - position).angle()
+	for k in count:
+		var a: float = base + (float(k) - float(count - 1) / 2.0) * spread
+		var s = ShotScene.instantiate()
+		s.mode = mode
+		s.position = position + Vector2(cos(a), sin(a)) * (radius + 6.0)
+		s.velocity = Vector2(cos(a), sin(a)) * spd
+		s.damage = dmg
+		s.burn_time = fire_burn_time
+		s.burn_dps = fire_burn_dps
+		s.slow_time = frost_slow_time
+		s.slow_mult = frost_slow_mult
+		get_parent().add_child(s)
 	Sfx.play("spit")
 
 

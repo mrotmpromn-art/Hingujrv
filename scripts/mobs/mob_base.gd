@@ -29,6 +29,12 @@ var display_name := "ГЛАВНЫЙ ЗОМБАРЬ"
 @export var charge_time := 1.15
 @export var charge_boost := 2.6
 var hit_t := 0.0
+var zburn_t := 0.0
+var zburn_dps := 0.0
+var zslow_t := 0.0
+var zslow_mult := 1.0
+var zpoison_t := 0.0
+var zpoison_dps := 0.0
 var atk_cd := 0.0
 var spit_cd := 1.0
 var wob := 0.0
@@ -69,6 +75,22 @@ func wake_up() -> void:
 	modulate = Color.WHITE
 
 
+func apply_status(kind: String, time: float, power: float) -> void:
+	match kind:
+		"burn":
+			zburn_t = maxf(zburn_t, time)
+			zburn_dps = maxf(zburn_dps, power)
+		"slow":
+			if zslow_t > 0.0:
+				zslow_mult = minf(zslow_mult, power)
+			else:
+				zslow_mult = power
+			zslow_t = maxf(zslow_t, time)
+		"poison":
+			zpoison_t = maxf(zpoison_t, time)
+			zpoison_dps = maxf(zpoison_dps, power)
+
+
 func take_damage(amount: float) -> void:
 	if hp <= 0.0:
 		return
@@ -90,6 +112,23 @@ func _physics_process(delta: float) -> void:
 	hit_t = maxf(0.0, hit_t - delta)
 	if Game.anomaly_heal > 0.0 and hp > 0.0:
 		hp = minf(max_hp, hp + Game.anomaly_heal * delta)
+	if zburn_t > 0.0:
+		zburn_t -= delta
+		hp -= zburn_dps * delta
+		if hp <= 0.0:
+			_die()
+			return
+	if zpoison_t > 0.0:
+		zpoison_t -= delta
+		hp -= zpoison_dps * delta
+		if hp <= 0.0:
+			_die()
+			return
+	if zslow_t > 0.0:
+		zslow_t -= delta
+		if zslow_t <= 0.0:
+			zslow_mult = 1.0
+	var slow := zslow_mult if zslow_t > 0.0 else 1.0
 	var see := 0.75 if Game.anomaly_type == "fog" else 1.0
 	var sp_r := spit_range * (0.5 if Game.anomaly_type == "fog" else 1.0)
 	var player = _nearest_player()
@@ -116,14 +155,14 @@ func _physics_process(delta: float) -> void:
 	var want_close = radius + player.radius + 2.0
 	if ranged:
 		if d > preferred_range:
-			position += dir * speed * Game.anomaly_speed_mult * see * delta
+			position += dir * speed * slow * Game.anomaly_speed_mult * see * delta
 		spit_cd -= delta
 		if d < sp_r and spit_cd <= 0.0:
 			spit_cd = spit_interval
 			_spit(dir)
 	else:
 		if d > want_close * 0.8 or charging > 0.0:
-			position += dir * speed * boost * Game.anomaly_speed_mult * see * delta
+			position += dir * speed * slow * boost * Game.anomaly_speed_mult * see * delta
 		atk_cd -= delta
 		if d < want_close and atk_cd <= 0.0:
 			atk_cd = attack_interval

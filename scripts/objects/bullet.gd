@@ -43,6 +43,13 @@ func _hit(z: Node2D) -> void:
 	hit_ids[z.get_instance_id()] = true
 	pierce -= 1
 	z.take_damage(damage)
+	if z.has_method("apply_status"):
+		if Game.wbuff_fire > 0.0 and randf() < Game.wbuff_fire:
+			z.apply_status("burn", 2.0, 6.0)
+		if Game.wbuff_frost > 0.0 and randf() < Game.wbuff_frost:
+			z.apply_status("slow", 2.0, 0.5)
+		if Game.wbuff_poison > 0.0 and randf() < Game.wbuff_poison:
+			z.apply_status("poison", 3.0, 4.0)
 	Game.request_blood(position, Color("6a8a34"), 5)
 	Sfx.play("hit")
 	if splash > 0.0:

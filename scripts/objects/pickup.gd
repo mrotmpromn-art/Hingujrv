@@ -44,6 +44,9 @@ func _collect(player: Node2D) -> void:
 		"weapon":
 			player.unlock_weapon(windex)
 			get_tree().call_group("main", "_on_weapon_taken")
+		"wbuff":
+			Game.apply_weapon_buff()
+			Game.push_msg("БАФ ОРУЖИЯ: %s" % Game.wbuff_name, Color("ffd060"))
 	Sfx.play("pick")
 	queue_free()
 
@@ -125,6 +128,22 @@ func _draw() -> void:
 					player2 = p2
 			if player2 != null and pd2 < 60.0:
 				_label(wname, -30.0)
+		"wbuff":
+			var wglow := 0.3 + sin(Time.get_ticks_msec() / 1000.0 * 6.0) * 0.15
+			draw_circle(Vector2(0.0, y), 17.0, Color(1.0, 0.8, 0.3, wglow))
+			draw_rect(Rect2(-7.0, -11.0 + y, 14.0, 22.0), Color("6a5a2a"))
+			draw_rect(Rect2(-7.0, -11.0 + y, 14.0, 22.0), Color("c8a03a"), false, 1.5)
+			draw_circle(Vector2(-3.0, -4.0 + y), 3.0, Color("ff7030"))
+			draw_circle(Vector2(3.0, 3.0 + y), 3.0, Color("50a0ff"))
+			var wplayer = null
+			var wpd := 1000000000.0
+			for wp in get_tree().get_nodes_in_group("player"):
+				var wd = position.distance_to(wp.position)
+				if wd < wpd:
+					wpd = wd
+					wplayer = wp
+			if wplayer != null and wpd < 60.0:
+				_label(Game.wbuff_name if Game.wbuff_name != "" else "БАФ ОРУЖИЯ", -30.0)
 		"boots":
 			draw_rect(Rect2(-11.0, -9.0 + y, 7.0, 12.0), Color("8a5a2a"))
 			draw_rect(Rect2(-12.0, 3.0 + y, 12.0, 5.0), Color("5c3d1c"))

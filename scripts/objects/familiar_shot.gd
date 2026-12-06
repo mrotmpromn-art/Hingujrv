@@ -11,6 +11,8 @@ var burn_time := 3.0
 var burn_dps := 5.0
 var slow_time := 2.5
 var slow_mult := 0.55
+var poison_time := 2.0
+var poison_dps := 4.0
 
 
 func _physics_process(delta: float) -> void:
@@ -26,9 +28,12 @@ func _physics_process(delta: float) -> void:
 				if mode == "fire":
 					p.take_damage(damage, "огненный шар фамильяра")
 					p._start_burn("огонь фамильяра", burn_time, burn_dps)
-				else:
+				elif mode == "frost":
 					p.take_damage(damage, "ледяной шар фамильяра")
 					p._start_slow(slow_time, slow_mult)
+				else:
+					p.take_damage(damage, "ядовитый шар фамильяра")
+					p._start_poison("яд фамильяра", poison_time, poison_dps)
 				Game.request_blood(position, Color("ff9040") if mode == "fire" else Color("7fc8ff"), 6)
 				if p.hp <= 0.0 and hp_before > 0.0:
 					pass
@@ -43,7 +48,11 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, 8.0 * flick, Color(1.0, 0.5, 0.15, 0.35))
 		draw_circle(Vector2.ZERO, 5.5, Color(1.0, 0.45, 0.1, 0.9))
 		draw_circle(Vector2.ZERO, 2.8, Color(1.0, 0.9, 0.5))
-	else:
+	elif mode == "frost":
 		draw_circle(Vector2.ZERO, 8.0, Color(0.45, 0.75, 1.0, 0.35))
 		draw_circle(Vector2.ZERO, 5.5, Color(0.5, 0.8, 1.0, 0.9))
 		draw_circle(Vector2.ZERO, 2.8, Color(0.9, 0.97, 1.0))
+	else:
+		draw_circle(Vector2.ZERO, 8.0, Color(0.7, 0.4, 1.0, 0.35))
+		draw_circle(Vector2.ZERO, 5.5, Color(0.75, 0.45, 1.0, 0.9))
+		draw_circle(Vector2.ZERO, 2.8, Color(0.9, 0.8, 1.0))
