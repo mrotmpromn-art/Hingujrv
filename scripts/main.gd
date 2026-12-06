@@ -258,9 +258,9 @@ func _start_life() -> void:
 	wave_break = 0.0
 	_spawn_wave_mages()
 	if Game.life == 3 or Game.life == 5 or Game.life == Game.BOSS_LIFE:
-		wave_quota = int(round(16.0 * wave_size_mult))
+		wave_quota = int(round(14.0 * (1.0 + (Game.life - 1) * 0.17) * wave_size_mult))
 	else:
-		wave_quota = int(round((8.0 + Game.life * 2.0 + Game.wave_index * 2.0) * wave_size_mult))
+		wave_quota = int(round((7.0 + Game.wave_index * 2.0) * (1.0 + (Game.life - 1) * 0.17) * wave_size_mult))
 	Game.clear_messages()
 	Game.push_msg("Локация: %s — %s" % [str(Game.loc().name), str(Game.loc().desc)], Color("ffe9a0"))
 	Game.push_msg("Волна 1/%d" % Game.WAVES_PER_LIFE, Color("ffe9a0"))
@@ -385,9 +385,9 @@ func _tick_play(delta: float) -> void:
 			spawn_timer = 0.4
 			_spawn_wave_mages()
 			if Game.life == 3 or Game.life == 5 or Game.life == Game.BOSS_LIFE:
-				wave_quota = int(round(16.0 * wave_size_mult))
+				wave_quota = int(round(14.0 * (1.0 + (Game.life - 1) * 0.17) * wave_size_mult))
 			else:
-				wave_quota = int(round((8.0 + Game.life * 2.0 + Game.wave_index * 2.0) * wave_size_mult))
+				wave_quota = int(round((7.0 + Game.wave_index * 2.0) * (1.0 + (Game.life - 1) * 0.17) * wave_size_mult))
 			Game.push_msg("Волна %d/%d" % [Game.wave_index, Game.WAVES_PER_LIFE], Color("ffe9a0"))
 		return
 	if wave_spawned < wave_quota:
@@ -411,15 +411,27 @@ func _pick_mob_type() -> String:
 	if Game.life >= 3 and healer_count < 3 and roll < 0.10:
 		healer_count += 1
 		return "healer"
-	if Game.life >= 7 and roll < 0.28:
+	if Game.life >= 7:
+		if roll < 0.35:
+			return "zombie"
+		if roll < 0.60:
+			return "runner"
+		if roll < 0.72:
+			return "spitter"
+		if roll < 0.82:
+			return "bomber"
+		if roll < 0.92:
+			return "tank"
 		return "armored"
-	if Game.life >= 4 and roll < 0.44:
-		return "bomber" if rng.randf() < 0.4 else "tank"
-	if Game.life >= 4 and roll < 0.60:
-		return "spitter"
-	if Game.life >= 2 and roll < 0.78:
+	if roll < 0.35:
+		return "zombie"
+	if roll < 0.60:
 		return "runner"
-	return "zombie"
+	if roll < 0.72:
+		return "spitter"
+	if roll < 0.82:
+		return "bomber"
+	return "tank"
 
 
 func _edge_spawn_point() -> Vector2:
@@ -443,10 +455,10 @@ func _spawn_mob(type: String) -> void:
 	var z = MobScenes[type].instantiate()
 	z.position = _edge_spawn_point()
 	var hard := hardcore_mult if Game.hardcore else 1.0
-	z.max_hp = (z.max_hp + 5.0 * float(Game.life - 1)) * (1.0 + (Game.life - 1) * 0.35) * Game.weaken * hard * mob_hp_mult
+	z.max_hp = z.max_hp * (1.0 + (Game.life - 1) * 0.12) * Game.weaken * hard * mob_hp_mult
 	z.hp = z.max_hp
-	z.dmg = maxf(1.0, z.dmg * (1.0 + (Game.life - 1) * 0.25) * Game.weaken * hard)
-	z.speed = (z.speed + (Game.life - 1) * 6.0) * (0.6 + 0.4 * Game.weaken) * 0.9 * mob_speed_mult
+	z.dmg = maxf(1.0, z.dmg * (1.0 + (Game.life - 1) * 0.12) * Game.weaken * hard)
+	z.speed = z.speed * (0.6 + 0.4 * Game.weaken) * 0.9 * mob_speed_mult
 	if Game.hardcore:
 		z.speed *= 1.15
 	var loc: Dictionary = Game.loc()
@@ -516,10 +528,10 @@ func _spawn_wave_mages() -> void:
 	for pt in pts:
 		var z = MobScenes["mage"].instantiate()
 		z.position = pt
-		z.max_hp = (z.max_hp + 5.0 * float(Game.life - 1)) * (1.0 + (Game.life - 1) * 0.35) * Game.weaken * hard * mob_hp_mult * float(loc.zhp)
+		z.max_hp = z.max_hp * (1.0 + (Game.life - 1) * 0.12) * Game.weaken * hard * mob_hp_mult * float(loc.zhp)
 		z.hp = z.max_hp
-		z.dmg = maxf(1.0, z.dmg * (1.0 + (Game.life - 1) * 0.25) * Game.weaken * hard * float(loc.zdmg))
-		z.speed = (z.speed + (Game.life - 1) * 6.0) * (0.6 + 0.4 * Game.weaken) * 0.9 * mob_speed_mult * float(loc.zspeed)
+		z.dmg = maxf(1.0, z.dmg * (1.0 + (Game.life - 1) * 0.12) * Game.weaken * hard * float(loc.zdmg))
+		z.speed = z.speed * (0.6 + 0.4 * Game.weaken) * 0.9 * mob_speed_mult * float(loc.zspeed)
 		if Game.hardcore:
 			z.speed *= 1.15
 		add_child(z)

@@ -1,20 +1,36 @@
 extends "res://scripts/mobs/mob_base.gd"
 
-## Зомби-бомбер: быстрый, при смерти взрывается и ранит игрока рядом.
+## Зомби-бомбер: быстрый, с шашками динамита. Вблизи игрока начинает мигать
+## красным и через 0.8 сек подрывает себя. Взрыв (при смерти или самоподрыве):
+## сильный урон игроку + 20% макс. HP всем зомби вокруг (кроме боссов).
+## Подрыв одного бомбера вызывает цепную реакцию других.
 
-@export var explosion_radius := 95.0
-@export var explosion_dmg_mult := 1.8
+@export var explosion_radius := 110.0
+@export var explosion_dmg_mult := 3.0
 @export var zombie_dmg_pct := 0.2
+@export var fuse_time := 0.8
+
+var fuse := -1.0
 
 
 func _init() -> void:
 	radius = 14.0
-	max_hp = 45.0
-	hp = 45.0
-	speed = 58.0
+	max_hp = 55.0
+	hp = 55.0
+	speed = 73.0
 	dmg = 10.0
 	xp_value = 2
 	display_name = "ЗОМБИ-БОМБЕР"
+
+
+func _extra_ai(delta: float, player, d: float, _dir: Vector2, _slow: float) -> void:
+	if fuse > 0.0:
+		fuse -= delta
+		if fuse <= 0.0:
+			_die()
+		return
+	if player != null and d < radius + float(player.radius) + 10.0:
+		fuse = fuse_time
 
 
 func _die() -> void:
@@ -33,7 +49,11 @@ func _die() -> void:
 
 func _draw() -> void:
 	super._draw()
-	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 8.0)
+	var fast := fuse > 0.0
+	var rate := 16.0 if fast else 8.0
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * rate)
+	if fast:
+		draw_circle(Vector2.ZERO, radius + 6.0, Color(1.0, 0.15, 0.1, 0.25 + pulse * 0.35))
 	draw_circle(Vector2(0.0, 2.0), 12.0, Color("7a6a4a"))
 	draw_circle(Vector2(0.0, 2.0), 7.0, Color(1.0, 0.45, 0.2, 0.5 + pulse * 0.4))
 	for dy in [-9.0, -5.0, -1.0]:

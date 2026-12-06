@@ -28,6 +28,8 @@ var display_name := "ГЛАВНЫЙ ЗОМБАРЬ"
 @export var charge_interval := 5.3
 @export var charge_time := 1.15
 @export var charge_boost := 2.6
+@export var static_hold := false
+var no_knockback := false
 var hit_t := 0.0
 var zburn_t := 0.0
 var zburn_dps := 0.0
@@ -82,6 +84,7 @@ func apply_status(kind: String, time: float, power: float) -> void:
 				zburn_t = time
 				zburn_dps = power
 		"slow":
+			power = _slow_power(power)
 			if zslow_t > 0.0:
 				zslow_mult = minf(zslow_mult, power)
 			else:
@@ -90,6 +93,22 @@ func apply_status(kind: String, time: float, power: float) -> void:
 		"poison":
 			zpoison_t = maxf(zpoison_t, time)
 			zpoison_dps = maxf(zpoison_dps, power)
+
+
+func _slow_power(power: float) -> float:
+	return power
+
+
+func _move_dir_override(_player, _d: float, _dir: Vector2) -> Vector2:
+	return Vector2.ZERO
+
+
+func _extra_ai(_delta: float, _player, _d: float, _dir: Vector2, _slow: float) -> void:
+	pass
+
+
+func _on_melee_hit(_player) -> void:
+	pass
 
 
 func take_damage(amount: float) -> void:
@@ -183,20 +202,28 @@ func _physics_process(delta: float) -> void:
 	var boost := charge_boost if charging > 0.0 else 1.0
 	var want_close = radius + player.radius + 2.0
 	if ranged:
-		if d > preferred_range:
-			position += dir * speed * slow * Game.anomaly_speed_mult * see * delta
+		if not static_hold:
+			if d > preferred_range:
+				position += dir * speed * slow * Game.anomaly_speed_mult * see * delta
+			elif d < preferred_range * 0.5:
+				position -= dir * speed * 0.7 * slow * Game.anomaly_speed_mult * see * delta
 		spit_cd -= delta
 		if d < sp_r and spit_cd <= 0.0:
 			spit_cd = spit_interval
 			_spit(dir)
 	else:
-		if d > want_close * 0.8 or charging > 0.0:
+		var mv := _move_dir_override(player, d, dir)
+		if mv != Vector2.ZERO:
+			position += mv * speed * slow * Game.anomaly_speed_mult * see * delta
+		elif d > want_close * 0.8 or charging > 0.0:
 			position += dir * speed * slow * boost * Game.anomaly_speed_mult * see * delta
 		atk_cd -= delta
 		if d < want_close and atk_cd <= 0.0:
 			atk_cd = attack_interval
 			var cause := "удар главного зомбаря" if is_boss else "зомби разорвали тебя"
 			player.take_damage(dmg, cause)
+			_on_melee_hit(player)
+	_extra_ai(delta, player, d, dir, slow)
 	position = position.clamp(Vector2(-40.0, -40.0), Vector2(Game.world_w + 40.0, Game.world_h + 40.0))
 	_separate_from_zombies()
 	visible = not _dark_hidden()

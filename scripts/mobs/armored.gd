@@ -1,23 +1,30 @@
 extends "res://scripts/mobs/mob_base.gd"
 
-## Зомби-броневик: медленный и толстый, получает вдвое меньше урона
-## благодаря тактическому бронежилету с подсумками.
+## Зомби-броневик: самый медленный и очень живучий. Баллистическая защита:
+## прямой урон пулями режется на 50% (искры + рикошет), но процентный урон
+## от поджога/молний, взрывов бомберов и разломов проходит полностью.
+## Прикрывает собой слабых зомби за своей спиной.
 
 @export var armor_factor := 0.5
 
 
 func _init() -> void:
 	radius = 15.0
-	max_hp = 110.0
-	hp = 110.0
-	speed = 36.0
-	dmg = 14.0
+	max_hp = 192.0
+	hp = 192.0
+	speed = 30.0
+	dmg = 18.0
 	xp_value = 3
 	display_name = "ЗОМБИ-БРОНЕВИК"
 
 
-func take_damage(amount: float) -> void:
-	super.take_damage(amount * armor_factor)
+func take_damage_from(amount: float, _from_pos: Vector2) -> void:
+	hp -= amount * armor_factor * float(Game.loc().armor)
+	hit_t = 0.12
+	Game.request_blood(position + Vector2(0.0, -8.0), Color("ffe0a0"), 4)
+	Sfx.play("hit")
+	if hp <= 0.0:
+		_die()
 
 
 func _draw() -> void:

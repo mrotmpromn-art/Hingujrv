@@ -1,17 +1,23 @@
 extends Node2D
 
-## Кислотный плевок плевуна: летит, наносит урон игроку при касании.
+## Кислотный плевок плевуна: летит, при попадании в игрока или в конце полёта
+## взрывается и оставляет кислотную лужу.
 
 var velocity := Vector2.ZERO
 var damage := 8.0
 var lifetime := 2.0
+var pool_time := 3.0
+var pool_dps_mult := 1.2
+
+const PoolScene := preload("res://scenes/objects/acid_pool.tscn")
 
 
 func _physics_process(delta: float) -> void:
 	if Game.state == Game.State.PLAY and not Game.paused:
 		position += velocity * delta
 		lifetime -= delta
-		if lifetime <= 0.0 or position.x < -20.0 or position.x > Game.world_w + 20.0 or position.y < -20.0 or position.y > Game.world_h + 20.0:
+		var splash := lifetime <= 0.0
+		if position.x < -20.0 or position.x > Game.world_w + 20.0 or position.y < -20.0 or position.y > Game.world_h + 20.0:
 			queue_free()
 			return
 		var player = null
@@ -24,9 +30,21 @@ func _physics_process(delta: float) -> void:
 		if player != null and pd < player.radius + 5.0:
 			player.take_damage(damage, "кислотный плевок мутанта")
 			Game.request_blood(position, Color("9adf3a"), 6)
+			splash = true
+		if splash:
+			_splash()
 			queue_free()
 			return
 	queue_redraw()
+
+
+func _splash() -> void:
+	var pool = PoolScene.instantiate()
+	pool.position = position
+	pool.dps = maxf(1.0, damage * pool_dps_mult)
+	pool.duration = pool_time
+	get_parent().add_child(pool)
+	Sfx.play("spit")
 
 
 func _draw() -> void:

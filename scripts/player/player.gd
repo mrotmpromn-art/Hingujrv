@@ -425,7 +425,7 @@ func use_super() -> void:
 		var d = position.distance_to(z.position)
 		if d < super_ring_radius + float(z.radius):
 			z.take_damage(dmg)
-			if z.hp > 0.0:
+			if z.hp > 0.0 and not z.no_knockback:
 				var push = (z.position - position).normalized()
 				z.position += push * 60.0
 	Game.request_blood(position, Color("ffd0a0"), 24)
