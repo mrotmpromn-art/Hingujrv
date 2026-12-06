@@ -1,0 +1,119 @@
+extends "res://scripts/mobs/mob_base.gd"
+
+## Помощник босса — парящий череп-фамильяр. Кружит вокруг игрока и кидает
+## элементальные снаряды: огненный шар поджигает, ледяной замедляет.
+## Раз в 9 секунд пульс ярости лечит зомби рядом с ним.
+
+const ShotScene := preload("res://scenes/objects/familiar_shot.tscn")
+
+@export_group("Фамильяр")
+@export var orbit_distance := 170.0
+@export var orbit_speed := 2.2
+@export var cast_interval := 3.2
+@export var cast_range := 520.0
+@export var fire_damage := 7.0
+@export var fire_burn_time := 3.0
+@export var fire_burn_dps := 5.0
+@export var frost_damage := 5.0
+@export var frost_slow_time := 2.5
+@export var frost_slow_mult := 0.55
+@export var shot_speed := 185.0
+@export var haste_interval := 9.0
+@export var haste_heal_pct := 0.12
+@export var haste_radius := 260.0
+
+var cast_cd := 2.0
+var haste_cd := 6.0
+var cast_index := 0
+var cast_flash := 0.0
+var pulse_t := 0.0
+var angle_t := 0.0
+
+
+func _init() -> void:
+	radius = 12.0
+	max_hp = 120.0
+	hp = 120.0
+	speed = 130.0
+	dmg = 0.0
+	xp_value = 3
+	display_name = "ФАМИЛЬЯР"
+
+
+func _physics_process(delta: float) -> void:
+	wob += 9.0 * delta
+	hit_t = maxf(0.0, hit_t - delta)
+	cast_flash = maxf(0.0, cast_flash - delta)
+	pulse_t = maxf(0.0, pulse_t - delta)
+	if Game.state != Game.State.PLAY or dormant or hp <= 0.0:
+		queue_redraw()
+		return
+	var player = _nearest_player()
+	if player != null:
+		angle_t += orbit_speed * delta
+		var want: Vector2 = player.position + Vector2(cos(angle_t), sin(angle_t) * 0.6) * orbit_distance
+		position += (want - position) * minf(1.0, speed * delta / 40.0)
+		position = position.clamp(Vector2(-40.0, -40.0), Vector2(Game.world_w + 40.0, Game.world_h + 40.0))
+		cast_cd -= delta
+		if cast_cd <= 0.0 and position.distance_to(player.position) < cast_range:
+			cast_cd = cast_interval
+			cast_flash = 0.35
+			_cast(player)
+	haste_cd -= delta
+	if haste_cd <= 0.0:
+		haste_cd = haste_interval
+		_haste_pulse()
+	queue_redraw()
+
+
+func _cast(player) -> void:
+	var fire := cast_index % 2 == 0
+	cast_index += 1
+	var a: float = (player.position - position).angle()
+	var s = ShotScene.instantiate()
+	s.mode = "fire" if fire else "frost"
+	s.position = position + Vector2(cos(a), sin(a)) * (radius + 6.0)
+	s.velocity = Vector2(cos(a), sin(a)) * shot_speed
+	s.damage = fire_damage if fire else frost_damage
+	s.burn_time = fire_burn_time
+	s.burn_dps = fire_burn_dps
+	s.slow_time = frost_slow_time
+	s.slow_mult = frost_slow_mult
+	get_parent().add_child(s)
+	Sfx.play("spit")
+
+
+func _haste_pulse() -> void:
+	var healed := 0
+	for z in get_tree().get_nodes_in_group("zombies"):
+		if z == self or z.hp <= 0.0:
+			continue
+		if position.distance_to(z.position) < haste_radius:
+			z.hp = minf(z.max_hp, z.hp + z.max_hp * haste_heal_pct)
+			healed += 1
+	if healed > 0:
+		pulse_t = 0.6
+		Game.push_msg("Фамильяр взревел: зомби рядом восстановили силы!", Color("ffb060"))
+
+
+func _draw() -> void:
+	super._draw()
+	var t := Time.get_ticks_msec() / 1000.0
+	var hover := sin(t * 5.0) * 2.0
+	var body_col := Color("c8c0a8") if hit_t <= 0.0 else Color(2.0, 1.6, 1.6)
+	if cast_flash > 0.0 and cast_index % 2 == 1:
+		body_col = Color("a0d0ff")
+	elif cast_flash > 0.0:
+		body_col = Color("ffb060")
+	draw_circle(Vector2(0.0, 10.0), 9.0, Color(0.0, 0.0, 0.0, 0.18))
+	draw_circle(Vector2(0.0, hover), 11.0, body_col)
+	draw_rect(Rect2(-8.0, hover + 6.0, 16.0, 5.0), body_col)
+	draw_circle(Vector2(-4.0, hover - 2.0), 2.6, Color("ff5030") if cast_index % 2 == 0 else Color("40a0ff"))
+	draw_circle(Vector2(4.0, hover - 2.0), 2.6, Color("ff5030") if cast_index % 2 == 0 else Color("40a0ff"))
+	for k in 3:
+		draw_line(Vector2(-6.0 + k * 6.0, hover + 10.0), Vector2(-6.0 + k * 6.0, hover + 13.0), Color("6a6048"), 1.5)
+	if cast_flash > 0.0:
+		draw_arc(Vector2(0.0, hover), 14.0 + (0.35 - cast_flash) * 40.0, 0.0, TAU, 24, Color(1.0, 0.7, 0.3, cast_flash * 2.0), 2.0)
+	if pulse_t > 0.0:
+		var prog := 1.0 - pulse_t / 0.6
+		draw_arc(Vector2.ZERO, haste_radius * prog, 0.0, TAU, 48, Color(1.0, 0.65, 0.25, (1.0 - prog) * 0.6), 3.0)

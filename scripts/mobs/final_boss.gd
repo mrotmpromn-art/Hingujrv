@@ -8,6 +8,7 @@ extends Node2D
 signal mob_died(mob)
 
 const MouthScene := preload("res://scenes/objects/mouth_shot.tscn")
+const HellScene := preload("res://scenes/objects/familiar_shot.tscn")
 
 const HEAD_R := 55.0
 
@@ -19,6 +20,18 @@ const HEAD_R := 55.0
 @export_group("Пасть")
 @export var mouth_interval := 4.5
 @export var mouth_speed := 110.0
+@export_group("Шквал (андертаейл)")
+@export var ring_interval := 6.5
+@export var ring_count := 18
+@export var ring_speed := 130.0
+@export var spread_interval := 4.2
+@export var spread_count := 5
+@export var spread_speed := 165.0
+@export var hell_damage := 7.0
+@export var hell_telegraph := 1.2
+
+var ring_cd := 3.5
+var spread_cd := 5.5
 
 var hp := 1500.0
 var max_hp := 1500.0
@@ -51,19 +64,53 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 		return
 	hit_t = maxf(0.0, hit_t - delta)
+	var player = _nearest_player()
 	_arm_tick(delta, true)
 	_arm_tick(delta, false)
 	mouth_cd -= delta
 	if mouth_cd <= 0.0:
 		mouth_cd = mouth_interval
-		var player = _nearest_player()
 		if player != null:
 			var m = MouthScene.instantiate()
 			m.position = Vector2(Game.world_w / 2.0, 10.0)
 			m.velocity = (player.position - m.position).normalized() * mouth_speed
 			get_parent().add_child(m)
 			Sfx.play("spit")
+	_ring_tick(delta, player)
 	queue_redraw()
+
+
+func _ring_tick(delta: float, player) -> void:
+	if ring_cd > 0.0:
+		ring_cd -= delta
+		if ring_cd <= 0.0:
+			ring_cd = ring_interval
+			var origin := Vector2(Game.world_w / 2.0, 10.0)
+			for k in ring_count:
+				var a := TAU * float(k) / float(maxi(1, ring_count)) + randf_range(-0.04, 0.04)
+				var s = HellScene.instantiate()
+				s.mode = "fire"
+				s.position = origin + Vector2(cos(a), sin(a)) * 40.0
+				s.velocity = Vector2(cos(a), sin(a)) * ring_speed
+				s.damage = hell_damage
+				get_parent().add_child(s)
+			Game.push_msg("КОЛОСС ПЛЮЁТСЯ ОГНЁМ ВО ВСЕ СТОРОНЫ!", Color("ffb060"))
+			Sfx.play("spit")
+	if spread_cd > 0.0:
+		spread_cd -= delta
+		if spread_cd <= 0.0 and player != null:
+			spread_cd = spread_interval
+			var origin2 := Vector2(Game.world_w / 2.0, 10.0)
+			var base: float = (player.position - origin2).angle()
+			for k in spread_count:
+				var a2: float = base + (float(k) - float(spread_count - 1) / 2.0) * 0.22
+				var s2 = HellScene.instantiate()
+				s2.mode = "fire"
+				s2.position = origin2 + Vector2(cos(a2), sin(a2)) * 40.0
+				s2.velocity = Vector2(cos(a2), sin(a2)) * spread_speed
+				s2.damage = hell_damage
+				get_parent().add_child(s2)
+			Sfx.play("spit")
 
 
 func _arm_tick(delta: float, left: bool) -> void:
@@ -135,6 +182,9 @@ func _draw() -> void:
 	var head_col := Color("5a7a3a") if hit_t <= 0.0 else Color("c0e0a0")
 	draw_circle(Vector2.ZERO, HEAD_R + 6.0, Color("42591f"))
 	draw_circle(Vector2.ZERO, HEAD_R, head_col)
+	if ring_cd <= hell_telegraph and Game.state == Game.State.PLAY:
+		var pulse := 0.35 + 0.3 * absf(sin(Time.get_ticks_msec() / 1000.0 * 10.0))
+		draw_circle(Vector2(0.0, 26.0), 30.0 + (hell_telegraph - ring_cd) * 8.0, Color(1.0, 0.55, 0.15, pulse * 0.5))
 	draw_circle(Vector2(-18.0, 10.0), 7.0, Color("ff5040"))
 	draw_circle(Vector2(18.0, 10.0), 7.0, Color("ff5040"))
 	draw_circle(Vector2(-18.0, 10.0), 3.0, Color("201008"))

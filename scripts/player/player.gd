@@ -64,6 +64,11 @@ var poison_time := 0.0
 var poison_dps := 33.0
 var poison_cause := ""
 var poison_puff_cd := 0.0
+var burn_time := 0.0
+var burn_dps := 6.0
+var burn_cause := ""
+var slow_time := 0.0
+var slow_mult := 1.0
 var super_cd := 0.0
 var super_cd_max := 1.0
 var super_ring_t := -1.0
@@ -182,8 +187,9 @@ func _tick(delta: float) -> void:
 			dir.x -= 1.0
 		if Input.is_physical_key_pressed(KEY_RIGHT):
 			dir.x += 1.0
+	var slow := slow_mult if slow_time > 0.0 else 1.0
 	if dir != Vector2.ZERO:
-		position += dir.normalized() * speed * Game.anomaly_pspeed_mult * delta
+		position += dir.normalized() * speed * Game.anomaly_pspeed_mult * slow * delta
 		position = position.clamp(Vector2(10.0, 10.0), Vector2(Game.world_w - 10.0, Game.world_h - 10.0))
 		walk_t += 0.3
 	if player_index == 0:
@@ -200,6 +206,15 @@ func _tick(delta: float) -> void:
 		hp -= burn * delta
 		if hp <= 0.0:
 			_die("испепеляющий жар")
+	if burn_time > 0.0:
+		burn_time -= delta
+		hp -= burn_dps * delta
+		if hp <= 0.0:
+			_die(burn_cause)
+	if slow_time > 0.0:
+		slow_time -= delta
+		if slow_time <= 0.0:
+			slow_mult = 1.0
 	fire_cd = maxf(0.0, fire_cd - delta)
 	super_cd = maxf(0.0, super_cd - delta)
 	if super_ring_t >= 0.0:
@@ -257,6 +272,10 @@ func _animate() -> void:
 		gun.rotation = aim if visual.scale.x > 0.0 else PI - aim
 	if poison_time > 0.0:
 		visual.modulate = Color(0.72, 1.15, 0.62)
+	elif burn_time > 0.0:
+		visual.modulate = Color(1.4, 0.85, 0.55)
+	elif slow_time > 0.0:
+		visual.modulate = Color(0.65, 0.8, 1.3)
 	elif invuln > 0.0 and tick_frame % 8 < 4:
 		visual.modulate = Color(1.7, 1.2, 1.2)
 	else:
@@ -439,6 +458,20 @@ func _start_poison(cause: String, time := POISON_TIME, dps := POISON_DPS) -> voi
 	poison_time = time
 	poison_dps = dps
 	poison_cause = cause
+
+
+func _start_burn(cause: String, time := 3.0, dps := 6.0) -> void:
+	burn_time = maxf(burn_time, time)
+	burn_dps = maxf(burn_dps, dps)
+	burn_cause = cause
+
+
+func _start_slow(time := 2.5, mult := 0.55) -> void:
+	if slow_time > 0.0:
+		slow_mult = minf(slow_mult, mult)
+	else:
+		slow_mult = mult
+	slow_time = maxf(slow_time, time)
 
 
 func _food_poison(cause: String) -> void:

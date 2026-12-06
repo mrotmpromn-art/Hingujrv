@@ -4,12 +4,22 @@ extends "res://scripts/mobs/mob_base.gd"
 ## Идёт на игрока, бьёт в ближнем бою, каждые 7 секунд выплёвывает 3 обычных зомби.
 
 const ZombieScene := preload("res://scenes/mobs/zombie.tscn")
+const HellScene := preload("res://scenes/objects/familiar_shot.tscn")
 
 @export var spawn_interval := 7.0
 @export var spawn_count := 3
 @export var zombie_cap := 24
+@export_group("Шквал (андертаейл)")
+@export var hell_enabled := true
+@export var hell_interval := 6.0
+@export var hell_count := 14
+@export var hell_speed := 145.0
+@export var hell_damage := 6.0
+@export var hell_slow_time := 2.5
+@export var hell_telegraph := 1.2
 
 var spawn_cd := 7.0
+var hell_cd := 4.0
 
 
 func _init() -> void:
@@ -43,6 +53,21 @@ func _physics_process(delta: float) -> void:
 				z.mob_died.connect(Callable(main_node, "_on_mob_died"))
 			Game.push_msg("Масса выплёвывает зомби!", Color("ff8080"))
 			Sfx.play("spit")
+	if hell_enabled:
+		hell_cd -= delta
+		if hell_cd <= 0.0:
+			hell_cd = hell_interval
+			for k in hell_count:
+				var a := TAU * float(k) / float(maxi(1, hell_count)) + randf_range(-0.05, 0.05)
+				var s = HellScene.instantiate()
+				s.mode = "frost"
+				s.position = position + Vector2(cos(a), sin(a)) * (radius + 8.0)
+				s.velocity = Vector2(cos(a), sin(a)) * hell_speed
+				s.damage = hell_damage
+				s.slow_time = hell_slow_time
+				get_parent().add_child(s)
+			Game.push_msg("МАССА ИСПУСКАЕТ ШКВАЛ ЛЬДА! Уворачивайся!", Color("a0d0ff"))
+			Sfx.play("spit")
 	queue_redraw()
 
 
@@ -57,3 +82,7 @@ func _draw() -> void:
 		draw_circle(e, 3.0, Color("ffd040"))
 		draw_circle(e, 1.4, Color("201808"))
 	draw_circle(Vector2(0.0, 8.0), 6.0, Color("1a1208"))
+	if hell_enabled and hell_cd <= hell_telegraph and Game.state == Game.State.PLAY:
+		var pulse := 0.35 + 0.25 * absf(sin(Time.get_ticks_msec() / 1000.0 * 10.0))
+		draw_circle(Vector2.ZERO, radius + 14.0, Color(0.5, 0.8, 1.0, pulse * 0.45))
+		draw_arc(Vector2.ZERO, radius + 18.0, 0.0, TAU, 40, Color(0.6, 0.85, 1.0, pulse), 3.0)

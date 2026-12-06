@@ -13,6 +13,7 @@ const RobeBossScene := preload("res://scenes/mobs/robe_boss.tscn")
 const GunnerScene := preload("res://scenes/mobs/gunner.tscn")
 const MassBossScene := preload("res://scenes/mobs/mass_boss.tscn")
 const FinalBossScene := preload("res://scenes/mobs/final_boss.tscn")
+const FamiliarScene := preload("res://scenes/mobs/familiar.tscn")
 const MobScenes := {
 	"zombie": preload("res://scenes/mobs/zombie.tscn"),
 	"runner": preload("res://scenes/mobs/runner.tscn"),
@@ -69,6 +70,12 @@ const H := 640.0
 @export var anomaly_gold_mult := 2.0
 @export var anomaly_adrenaline_speed := 1.4
 @export var anomaly_mend_hp := 3.0
+@export_group("Помощник босса")
+@export var familiar_count := 1
+@export var familiar_hp := 120.0
+@export var familiar_cast_interval := 3.2
+@export var familiar_fire_damage := 7.0
+@export var familiar_frost_damage := 5.0
 
 var decorations: Array = []
 var particles: Array = []
@@ -463,6 +470,7 @@ func _spawn_weapon_boss() -> void:
 	g.drops_weapon = Game.life
 	add_child(g)
 	g.mob_died.connect(_on_mob_died)
+	_spawn_familiars(g.position)
 	var wname: String = Game.WEAPONS[mini(Game.life, Game.WEAPONS.size() - 1)].name
 	Game.push_msg("ОРУЖЕЙНИК: у него %s! Отбери его." % wname, Color("ff8080"))
 	Sfx.play("boss")
@@ -488,6 +496,7 @@ func _spawn_lukashenko() -> void:
 	add_child(b)
 	b.mob_died.connect(_on_mob_died)
 	Game.boss = b
+	_spawn_familiars(b.position)
 	for k in potato_count:
 		var pt = PotatoScene.instantiate()
 		pt.position = b.position + Vector2(cos(TAU * float(k) / 6.0), sin(TAU * float(k) / 6.0)) * 80.0
@@ -512,6 +521,7 @@ func _spawn_mass() -> void:
 	add_child(m)
 	m.mob_died.connect(_on_mob_died)
 	Game.boss = m
+	_spawn_familiars(m.position)
 	Game.push_msg("ЗОМБИ-МАССА РАСПОЛЗАЕТСЯ!", Color("ff8080"))
 	Sfx.play("boss")
 
@@ -525,6 +535,7 @@ func _spawn_final_boss() -> void:
 	add_child(f)
 	f.mob_died.connect(_on_mob_died)
 	Game.boss = f
+	_spawn_familiars(Vector2(ww / 2.0, 120.0))
 	Game.push_msg("КОЛОСС ПУСТОШИ ПРОСНУЛСЯ. БЕЙ ПО ГОЛОВЕ!", Color("ff8080"))
 	Sfx.play("boss")
 
@@ -538,6 +549,7 @@ func _spawn_vanguard() -> void:
 	boss.drops_weapon = 5
 	add_child(boss)
 	boss.mob_died.connect(_on_mob_died)
+	_spawn_familiars(boss.position)
 	for k in 6:
 		var s = DarkSlavScene.instantiate()
 		s.position = boss.position + Vector2(cos(TAU * float(k) / 6.0), sin(TAU * float(k) / 6.0)) * 70.0
@@ -548,6 +560,26 @@ func _spawn_vanguard() -> void:
 		s.mob_died.connect(_on_mob_died)
 	Game.push_msg("АРМИЯ ЧЁРНЫХ СЛАВЯН КИДАЕТ ЗИГИ!", Color("ff8080"))
 	Game.push_msg("ВЛАДЫКА В БЕЛО-КРАСНОЙ РЯСЕ ВЕДЁТ ИХ", Color("ffd0d0"))
+	Sfx.play("boss")
+
+
+func _spawn_familiars(center: Vector2) -> void:
+	if familiar_count <= 0:
+		return
+	var hard := hardcore_mult if Game.hardcore else 1.0
+	for k in familiar_count:
+		var fc = FamiliarScene.instantiate()
+		var a := TAU * float(k) / float(maxi(1, familiar_count))
+		fc.position = center + Vector2(cos(a), sin(a)) * 90.0
+		fc.max_hp = familiar_hp * (1.0 + (Game.life - 1) * 0.15) * Game.weaken * hard
+		fc.hp = fc.max_hp
+		fc.speed = 130.0 * (0.6 + 0.4 * Game.weaken)
+		fc.cast_interval = familiar_cast_interval
+		fc.fire_damage = familiar_fire_damage
+		fc.frost_damage = familiar_frost_damage
+		add_child(fc)
+		fc.mob_died.connect(_on_mob_died)
+	Game.push_msg("У босса есть помощник — фамильяр! Огонь жжёт, лёд замедляет.", Color("ffb060"))
 	Sfx.play("boss")
 
 

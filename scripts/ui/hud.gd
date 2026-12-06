@@ -182,6 +182,14 @@ func _draw_play_hud() -> void:
 		var pulse := 0.18 + sin(t * 18.0) * 0.08
 		draw_rect(Rect2(0.0, 0.0, W, H), Color(0.23, 0.63, 0.16, pulse))
 		_center("ОТРАВЛЕНИЕ!", 90.0, 22, Color("c8ffc0"))
+	if p.burn_time > 0.0:
+		var pulse2 := 0.16 + sin(t * 22.0) * 0.08
+		draw_rect(Rect2(0.0, 0.0, W, H), Color(0.85, 0.35, 0.05, pulse2))
+		_center("ГОРИШЬ!", 64.0, 22, Color("ffd8a0"))
+	if p.slow_time > 0.0:
+		var pulse3 := 0.14 + sin(t * 14.0) * 0.07
+		draw_rect(Rect2(0.0, 0.0, W, H), Color(0.2, 0.45, 0.85, pulse3))
+		_center("ЗАМЕДЛЕНИЕ!", 116.0, 20, Color("b0dcff"))
 
 
 func _draw_hotbar(p) -> void:
