@@ -1,28 +1,38 @@
 extends "res://scripts/mobs/boss_base.gd"
 
 ## Босс 4 уровня — «Техно-Некромант». Призыватель и телепортер.
-## Фазовый сдвиг: от критического урона телепорт + взрывающийся зомби на старом месте.
-## Купол неуязвимости: раз в 12 сек 2 обелиска, пока живы — босс получает на 80% меньше урона.
+## Плазменный веер: каждые 3 сек — веер из 3 зарядов в сторону игрока.
+## Фазовый сдвиг: не чаще раза в 8 сек, телепорт + бомбер с фитилём 1.5 сек.
+## Купол неуязвимости: раз в 18 сек 2 обелиска, пока живы — босс получает на 60% меньше урона.
 
 const BomberScene := preload("res://scenes/mobs/bomber.tscn")
 const ObeliskScene := preload("res://scenes/objects/boss_obelisk.tscn")
 
+@export_group("Плазменный веер")
+@export var plasma_interval := 3.0
+@export var plasma_count := 3
+@export var plasma_spread := 0.5
+@export var plasma_speed := 250.0
+@export var plasma_damage := 9.0
 @export_group("Фазовый сдвиг")
 @export var phase_crit_pct := 0.10
-@export var phase_cd_time := 6.0
+@export var phase_cd_time := 8.0
+@export var phase_bomber_fuse := 1.5
 @export_group("Купол неуязвимости")
-@export var dome_interval := 12.0
-@export var dome_dr := 0.2
+@export var dome_interval := 18.0
+@export var dome_dr := 0.4
 
+var plasma_cd := 2.0
 var phase_cd := 3.0
 var dome_cd := 4.0
+var prev_obelisks := 0
 var teleport_flash := 0.0
 
 
 func _init() -> void:
 	radius = 30.0
-	max_hp = 6000.0
-	hp = 6000.0
+	max_hp = 3500.0
+	hp = 3500.0
 	speed = 42.0
 	dmg = 20.0
 	xp_value = 18
@@ -50,14 +60,17 @@ func take_damage(amount: float) -> void:
 
 func _phase_shift() -> void:
 	phase_cd = phase_cd_time
-	spawn_minion(BomberScene, position, 1.0)
+	var bm = spawn_minion(BomberScene, position, 1.0)
+	if bm != null:
+		bm.fuse = phase_bomber_fuse
 	var pt := Vector2(randf_range(120.0, Game.world_w - 120.0), randf_range(120.0, Game.world_h - 120.0))
 	var pl = _nearest_player()
 	if pl != null and pt.distance_to(pl.position) < 220.0:
 		pt = Vector2(Game.world_w - pl.position.x, Game.world_h - pl.position.y).clamp(Vector2(80.0, 80.0), Vector2(Game.world_w - 80.0, Game.world_h - 80.0))
 	position = pt
 	teleport_flash = 0.35
-	Game.push_msg("НЕКРОМАНТ: ФАЗОВЫЙ СДВИГ! Осторожно, бомба!", Color("c090ff"))
+	vuln_pause(2.25)
+	Game.push_msg("НЕКРОМАНТ: ФАЗОВЫЙ СДВИГ! Отойди от бомбы!", Color("c090ff"))
 	Sfx.play("boss")
 
 
@@ -65,9 +78,19 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
+	plasma_cd -= delta * rate_mult
 	phase_cd -= delta * rate_mult
 	dome_cd -= delta * rate_mult
 	teleport_flash = maxf(0.0, teleport_flash - delta)
+	if plasma_cd <= 0.0:
+		plasma_cd = plasma_interval
+		fan(plasma_count, plasma_spread, plasma_speed, plasma_damage, "plasma", 1.1)
+		Sfx.play("spit")
+	var oc := get_tree().get_nodes_in_group("obelisks").size()
+	if prev_obelisks > 0 and oc == 0:
+		vuln_pause(2.5)
+		Game.push_msg("Купол пал! Некромант открыт для урона!", Color("a0e0ff"))
+	prev_obelisks = oc
 	if dome_cd <= 0.0:
 		dome_cd = dome_interval
 		if not _dome_active():
@@ -75,6 +98,7 @@ func _physics_process(delta: float) -> void:
 				var o = ObeliskScene.instantiate()
 				o.position = pt
 				get_parent().add_child(o)
+			prev_obelisks = 2
 			Game.push_msg("КУПОЛ НЕУЯЗВИМОСТИ! Уничтожь обелиски!", Color("c090ff"))
 			Sfx.play("boss")
 	queue_redraw()

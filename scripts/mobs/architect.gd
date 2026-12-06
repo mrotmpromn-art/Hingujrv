@@ -1,35 +1,43 @@
 extends "res://scripts/mobs/boss_base.gd"
 
-## Босс 10 уровня — «Архитектор Апокалипсиса». Финальный босс (HP x10).
-## Смена реальности: каждые 15 сек запускает Тьму / Кровавый дождь / Землетрясение на 8 сек.
-## Лазерная сетка: 4 вращающихся луча + волны летающих мозгов.
-## Фаза Ярости: ниже 30% HP — скорость x1.4, все способности в 2 раза быстрее и комбинируются.
+## Босс 10 уровня — «Архитектор Апокалипсиса». Финальный босс (HP x5.5).
+## Смена реальности: раз в 25 сек запускает Тьму / Кровавый дождь / Землетрясение на 6 сек;
+## следующая погода — не раньше чем через 15 сек после окончания предыдущей.
+## Лазерная сетка: 3 вращающихся луча циклами (5 сек вкл / 4 сек выкл);
+## во время лучей мозги не призываются; лазеры и Землетрясение не работают одновременно.
+## Фаза Ярости: ниже 30% HP — скорость x1.25, перезарядка способностей -20%.
 
 const FamiliarScene := preload("res://scenes/mobs/familiar.tscn")
 
 @export_group("Смена реальности")
-@export var weather_interval := 15.0
-@export var weather_time := 8.0
+@export var weather_interval := 25.0
+@export var weather_time := 6.0
 @export_group("Лазерная сетка")
 @export var beam_dps := 15.0
 @export var beam_len := 620.0
-@export var beam_spin := 0.8
+@export var beam_spin := 0.6
+@export var beam_count := 3
+@export var laser_on_time := 5.0
+@export var laser_off_time := 4.0
 @export var brain_interval := 6.0
 @export var brain_count := 3
 @export_group("Фаза Ярости")
 @export var rage_threshold := 0.3
-@export var rage_speed_mult := 1.4
+@export var rage_speed_mult := 1.25
+@export var rage_rate_mult := 1.25
 
 var weather_cd := 8.0
 var beam_angle := 0.0
+var laser_on := true
+var laser_t := 5.0
 var brain_cd := 4.0
 var raged := false
 
 
 func _init() -> void:
 	radius = 46.0
-	max_hp = 18000.0
-	hp = 18000.0
+	max_hp = 9900.0
+	hp = 9900.0
 	speed = 26.0
 	dmg = 28.0
 	xp_value = 40
@@ -38,17 +46,32 @@ func _init() -> void:
 	display_name = "АРХИТЕКТОР АПОКАЛИПСИСА"
 
 
+func _quake_active() -> bool:
+	return Game.anomaly_type == "quake" and Game.anomaly_t > 0.0
+
+
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
 	var rm := rate_mult
-	beam_angle += beam_spin * delta * (2.0 if raged else 1.0)
+	beam_angle += beam_spin * delta
 	weather_cd -= delta * rm
+	laser_t -= delta
+	if laser_t <= 0.0:
+		if laser_on:
+			laser_on = false
+			laser_t = laser_off_time
+			vuln_pause(2.5)
+		elif _quake_active():
+			laser_t = 1.0
+		else:
+			laser_on = true
+			laser_t = laser_on_time
 	brain_cd -= delta * rm
 	if not raged and hp <= max_hp * rage_threshold:
 		raged = true
-		rate_mult = 2.0
+		rate_mult = rage_rate_mult
 		speed *= rage_speed_mult
 		Game.push_msg("АРХИТЕКТОР СБРАСЫВАЕТ БРОНЮ — ФАЗА ЯРОСТИ!", Color("ff5040"))
 		Sfx.play("boss")
@@ -68,42 +91,50 @@ func _physics_process(delta: float) -> void:
 		Game.anomaly_heal_p = 0.0
 		Game.push_msg("АРХИТЕКТОР МЕНЯЕТ РЕАЛЬНОСТЬ: %s!" % names[pick], Color("ff5040"))
 		Sfx.play("boss")
-	if brain_cd <= 0.0:
-		brain_cd = brain_interval
-		for k in brain_count:
-			var side := randi_range(0, 3)
-			var pt := Vector2(randf_range(60.0, Game.world_w - 60.0), randf_range(60.0, Game.world_h - 60.0))
-			if side == 0:
-				pt = Vector2(randf_range(0.0, Game.world_w), 30.0)
-			elif side == 1:
-				pt = Vector2(randf_range(0.0, Game.world_w), Game.world_h - 30.0)
-			elif side == 2:
-				pt = Vector2(30.0, randf_range(0.0, Game.world_h))
-			else:
-				pt = Vector2(Game.world_w - 30.0, randf_range(0.0, Game.world_h))
-			var f = FamiliarScene.instantiate()
-			f.position = pt
-			f.max_hp = maxf(20.0, f.max_hp * (1.0 + (Game.life - 1) * 0.15) * Game.weaken)
-			f.hp = f.max_hp
-			f.speed = 150.0 * (0.6 + 0.4 * Game.weaken)
-			get_parent().add_child(f)
-			if get_parent().has_method("_on_mob_died"):
-				f.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
-		Game.push_msg("Волна летающих мозгов!", Color("ff90c0"))
-		Sfx.play("spit")
-	for p in get_tree().get_nodes_in_group("player"):
-		if p.hp <= 0.0:
-			continue
-		for k in 4:
-			var dirv := Vector2(cos(beam_angle + TAU * float(k) / 4.0), sin(beam_angle + TAU * float(k) / 4.0))
-			var off: Vector2 = p.position - position
-			var along: float = clampf(off.dot(dirv), 0.0, beam_len)
-			var closest := position + dirv * along
-			if p.position.distance_to(closest) < 12.0 + float(p.radius) * 0.5:
-				p.hp -= beam_dps * delta
-				Game.request_blood(p.position, Color("ff5040"), 1)
-				if p.hp <= 0.0:
-					p._die("лазерная сетка Архитектора")
+		if pick == "quake" and laser_on:
+			laser_on = false
+			laser_t = weather_time
+			Game.push_msg("Лазерная сетка отключена из-за Землетрясения!", Color("ff9060"))
+		vuln_pause(2.25)
+	if not laser_on:
+		brain_cd -= delta * rm
+		if brain_cd <= 0.0:
+			brain_cd = brain_interval
+			for k in brain_count:
+				var side := randi_range(0, 3)
+				var pt := Vector2(randf_range(60.0, Game.world_w - 60.0), randf_range(60.0, Game.world_h - 60.0))
+				if side == 0:
+					pt = Vector2(randf_range(0.0, Game.world_w), 30.0)
+				elif side == 1:
+					pt = Vector2(randf_range(0.0, Game.world_w), Game.world_h - 30.0)
+				elif side == 2:
+					pt = Vector2(30.0, randf_range(0.0, Game.world_h))
+				else:
+					pt = Vector2(Game.world_w - 30.0, randf_range(0.0, Game.world_h))
+				var f = FamiliarScene.instantiate()
+				f.position = pt
+				f.max_hp = maxf(20.0, f.max_hp * (1.0 + (Game.life - 1) * 0.15) * Game.weaken)
+				f.hp = f.max_hp
+				f.speed = 150.0 * (0.6 + 0.4 * Game.weaken)
+				get_parent().add_child(f)
+				if get_parent().has_method("_on_mob_died"):
+					f.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
+			Game.push_msg("Волна летающих мозгов!", Color("ff90c0"))
+			Sfx.play("spit")
+	if laser_on:
+		for p in get_tree().get_nodes_in_group("player"):
+			if p.hp <= 0.0:
+				continue
+			for k in beam_count:
+				var dirv := Vector2(cos(beam_angle + TAU * float(k) / float(beam_count)), sin(beam_angle + TAU * float(k) / float(beam_count)))
+				var off: Vector2 = p.position - position
+				var along: float = clampf(off.dot(dirv), 0.0, beam_len)
+				var closest := position + dirv * along
+				if p.position.distance_to(closest) < 12.0 + float(p.radius) * 0.5:
+					p.hp -= beam_dps * delta
+					Game.request_blood(p.position, Color("ff5040"), 1)
+					if p.hp <= 0.0:
+						p._die("лазерная сетка Архитектора")
 	queue_redraw()
 
 
@@ -120,9 +151,10 @@ func _draw() -> void:
 		draw_line(Vector2(cos(a), sin(a)) * 30.0, Vector2(cos(a), sin(a)) * 44.0, Color(0.44, 0.78, 1.0, 0.6), 2.5)
 	draw_circle(Vector2.ZERO, 14.0 + 2.0 * sin(t * 5.0), Color(0.45, 0.75, 1.0, 0.7 * pulse))
 	draw_circle(Vector2.ZERO, 6.0, Color(0.9, 0.97, 1.0, 0.8))
-	for k in 4:
-		var dirv := Vector2(cos(beam_angle + TAU * float(k) / 4.0), sin(beam_angle + TAU * float(k) / 4.0))
-		var width := 7.0 + 2.0 * sin(t * 24.0)
-		draw_line(Vector2.ZERO, dirv * beam_len, Color(1.0, 0.2, 0.15, 0.30), width * 2.2)
-		draw_line(Vector2.ZERO, dirv * beam_len, Color(1.0, 0.55, 0.4, 0.75), width)
-		draw_line(Vector2.ZERO, dirv * beam_len, Color(1.0, 0.95, 0.85, 0.9), width * 0.35)
+	if laser_on:
+		for k in beam_count:
+			var dirv := Vector2(cos(beam_angle + TAU * float(k) / float(beam_count)), sin(beam_angle + TAU * float(k) / float(beam_count)))
+			var width := 7.0 + 2.0 * sin(t * 24.0)
+			draw_line(Vector2.ZERO, dirv * beam_len, Color(1.0, 0.2, 0.15, 0.30), width * 2.2)
+			draw_line(Vector2.ZERO, dirv * beam_len, Color(1.0, 0.55, 0.4, 0.75), width)
+			draw_line(Vector2.ZERO, dirv * beam_len, Color(1.0, 0.95, 0.85, 0.9), width * 0.35)

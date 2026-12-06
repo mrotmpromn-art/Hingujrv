@@ -8,12 +8,12 @@ extends "res://scripts/mobs/boss_base.gd"
 @export var flask_interval := 6.0
 @export var flask_count := 4
 @export var puddle_dps := 9.0
-@export var puddle_duration := 5.0
+@export var puddle_duration := 4.0
 @export_group("Паразитическое лечение")
 @export var drain_interval := 9.0
 @export var drain_count := 3
 @export var drain_pct := 0.04
-@export var heal_pct := 0.02
+@export var heal_pct := 0.01
 
 var flask_cd := 3.0
 var drain_cd := 5.0
@@ -23,8 +23,8 @@ var drain_t := 0.0
 
 func _init() -> void:
 	radius = 32.0
-	max_hp = 4800.0
-	hp = 4800.0
+	max_hp = 2800.0
+	hp = 2800.0
 	speed = 38.0
 	dmg = 18.0
 	xp_value = 16
@@ -49,6 +49,7 @@ func _physics_process(delta: float) -> void:
 			spawn_zone(pos, 52.0, puddle_duration, puddle_dps, Color(0.3, 0.85, 0.25, 0.35), 0.85, "токсичная лужа чумного доктора", true, 0.9)
 		Game.push_msg("ЧУМНОЙ ДОКТОР РАЗБРАСЫВАЕТ СПОРЫ!", Color("7adf6a"))
 		Sfx.play("spit")
+		vuln_pause(2.25)
 	if drain_cd <= 0.0:
 		drain_cd = drain_interval
 		donors = nearest_zombies(drain_count)
@@ -69,6 +70,7 @@ func _physics_process(delta: float) -> void:
 			hp = minf(max_hp, hp + max_hp * heal_pct * delta)
 		else:
 			drain_t = 0.0
+			vuln_pause(2.25)
 	queue_redraw()
 
 

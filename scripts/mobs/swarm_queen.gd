@@ -21,8 +21,8 @@ var web_cd := 2.5
 
 func _init() -> void:
 	radius = 34.0
-	max_hp = 9000.0
-	hp = 9000.0
+	max_hp = 5250.0
+	hp = 5250.0
 	speed = 36.0
 	dmg = 22.0
 	xp_value = 28
@@ -50,6 +50,7 @@ func _physics_process(delta: float) -> void:
 			get_parent().add_child(c)
 		Game.push_msg("КОРОЛЕВА РОЯ ОТКЛАДЫВАЕТ КОКОНЫ! Уничтожь их!", Color("ff90c0"))
 		Sfx.play("boss")
+		vuln_pause(2.25)
 	if web_cd <= 0.0:
 		web_cd = web_interval
 		var pl = _nearest_player()
@@ -64,6 +65,7 @@ func _physics_process(delta: float) -> void:
 			get_parent().add_child(w)
 		Game.push_msg("ЕДКАЯ ПАУТИНА!", Color("c0ff90"))
 		Sfx.play("spit")
+		vuln_pause(2.25)
 	queue_redraw()
 
 

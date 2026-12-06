@@ -30,6 +30,7 @@ var display_name := "ГЛАВНЫЙ ЗОМБАРЬ"
 @export var charge_boost := 2.6
 @export var static_hold := false
 var no_knockback := false
+var vuln_t := 0.0
 var hit_t := 0.0
 var zburn_t := 0.0
 var zburn_dps := 0.0
@@ -176,7 +177,9 @@ func _physics_process(delta: float) -> void:
 		zslow_t -= delta
 		if zslow_t <= 0.0:
 			zslow_mult = 1.0
-	var slow := zslow_mult if zslow_t > 0.0 else 1.0
+	if vuln_t > 0.0:
+		vuln_t -= delta
+	var slow := (zslow_mult if zslow_t > 0.0 else 1.0) * (0.45 if vuln_t > 0.0 else 1.0)
 	var see := 0.75 if Game.anomaly_type == "fog" else 1.0
 	var sp_r := spit_range * (0.5 if Game.anomaly_type == "fog" else 1.0)
 	var player = _nearest_player()

@@ -70,6 +70,7 @@ var burn_cause := ""
 var slow_time := 0.0
 var slow_mult := 1.0
 var stun_time := 0.0
+var god_mode := false
 var super_cd := 0.0
 var super_cd_max := 1.0
 var super_ring_t := -1.0
@@ -169,6 +170,8 @@ func _physics_process(delta: float) -> void:
 
 func _tick(delta: float) -> void:
 	tick_frame += 1
+	if god_mode and hp > 0.0:
+		hp = max_hp
 	stun_time = maxf(0.0, stun_time - delta)
 	if stun_time > 0.0:
 		_animate()
@@ -317,6 +320,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				cycle_weapon(1)
 			KEY_SPACE, KEY_F:
 				use_super()
+			KEY_F10:
+				god_mode = not god_mode
+				Game.push_msg("БЕССМЕРТИЕ: ВКЛ (тест)" if god_mode else "БЕССМЕРТИЕ: ВЫКЛ", Color("a0ffd0"))
 			_:
 				pass
 	elif event is InputEventMouseButton and event.pressed:

@@ -8,10 +8,10 @@ const ChainScene := preload("res://scenes/objects/chain_shot.tscn")
 
 @export_group("Непробиваемый щит")
 @export var shield_interval := 10.0
-@export var shield_time := 4.0
+@export var shield_time := 3.0
 @export var shield_slow := 0.4
 @export_group("Цепной захват")
-@export var chain_interval := 8.0
+@export var chain_interval := 9.0
 @export var chain_speed := 380.0
 @export var chain_damage := 24.0
 
@@ -23,8 +23,8 @@ var shield_dir := Vector2.RIGHT
 
 func _init() -> void:
 	radius = 36.0
-	max_hp = 7200.0
-	hp = 7200.0
+	max_hp = 4200.0
+	hp = 4200.0
 	speed = 44.0
 	dmg = 30.0
 	xp_value = 22
@@ -56,6 +56,8 @@ func _physics_process(delta: float) -> void:
 	chain_cd -= delta * rate_mult
 	if shield_t > 0.0:
 		shield_t -= delta
+		if shield_t <= 0.0:
+			vuln_pause(2.5)
 		apply_status("slow", 0.2, shield_slow)
 	elif shield_cd <= 0.0:
 		var pl = _nearest_player()
@@ -77,6 +79,7 @@ func _physics_process(delta: float) -> void:
 			get_parent().add_child(c)
 			Game.push_msg("ЦЕПНОЙ ЗАХВАТ!", Color("ffb060"))
 			Sfx.play("spit")
+			vuln_pause(2.25)
 	queue_redraw()
 
 

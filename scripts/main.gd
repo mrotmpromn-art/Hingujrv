@@ -56,17 +56,17 @@ const H := 640.0
 @export var weapon_dmg_mult := 1.0
 @export var ammo_per_pickup := 40
 @export var start_reserve := 120
-@export_group("Боссы уровней (HP: x6, финальный x10)")
-@export var butcher_hp := 4200.0
-@export var plague_doctor_hp := 4800.0
-@export var cryomancer_hp := 5400.0
-@export var techno_necromancer_hp := 6000.0
-@export var astral_devourer_hp := 6600.0
-@export var gladiator_hp := 7200.0
-@export var mad_alchemist_hp := 7800.0
-@export var cyber_destroyer_hp := 8400.0
-@export var swarm_queen_hp := 9000.0
-@export var architect_hp := 18000.0
+@export_group("Боссы уровней (HP: x3.5, финальный x5.5)")
+@export var butcher_hp := 2450.0
+@export var plague_doctor_hp := 2800.0
+@export var cryomancer_hp := 3150.0
+@export var techno_necromancer_hp := 3500.0
+@export var astral_devourer_hp := 3850.0
+@export var gladiator_hp := 4200.0
+@export var mad_alchemist_hp := 4550.0
+@export var cyber_destroyer_hp := 4900.0
+@export var swarm_queen_hp := 5250.0
+@export var architect_hp := 9900.0
 @export_group("Звук")
 @export var sfx_volume := 1.0
 @export_group("Аномалии")
@@ -81,8 +81,8 @@ const H := 640.0
 @export var anomaly_adrenaline_speed := 1.4
 @export var anomaly_mend_hp := 3.0
 @export_group("Тьма и разломы")
-@export var fog_vision_radius := 380.0
-@export var cave_vision_radius := 320.0
+@export var fog_vision_radius := 300.0
+@export var cave_vision_radius := 260.0
 @export var quake_fissure_interval := 1.6
 @export_group("Помощник босса")
 @export var familiar_count := 1
@@ -343,7 +343,7 @@ func _tick_play(delta: float) -> void:
 		if rain_tick_t <= 0.0:
 			rain_tick_t = rain_tick_interval
 			for z in get_tree().get_nodes_in_group("zombies"):
-				if is_instance_valid(z) and z.hp > 0.0:
+				if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss:
 					z.hp = minf(z.max_hp, z.hp + z.max_hp * rain_heal_pct)
 	if Game.anomaly_type == "quake":
 		quake_spawn_t -= delta

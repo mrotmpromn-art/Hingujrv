@@ -10,8 +10,8 @@ const ShardScene := preload("res://scenes/objects/ricochet_shard.tscn")
 @export var prison_interval := 9.0
 @export var prison_start_r := 200.0
 @export var prison_end_r := 70.0
-@export var prison_time := 2.0
-@export var freeze_time := 1.5
+@export var prison_time := 2.5
+@export var freeze_time := 1.0
 @export_group("Снежный буран")
 @export var blizzard_interval := 6.0
 @export var blizzard_count := 5
@@ -29,8 +29,8 @@ var prison_t := 0.0
 
 func _init() -> void:
 	radius = 30.0
-	max_hp = 5400.0
-	hp = 5400.0
+	max_hp = 3150.0
+	hp = 3150.0
 	speed = 40.0
 	dmg = 20.0
 	xp_value = 17
@@ -74,9 +74,11 @@ func _physics_process(delta: float) -> void:
 				pl3.stun_time = maxf(pl3.stun_time, freeze_time)
 				Game.push_msg("ЗАМОРОЗКА! Ты вмерз в лёд!", Color("a0d0ff"))
 				Sfx.play("boss")
+			vuln_pause(2.5)
 	if blizzard_cd <= 0.0:
 		blizzard_cd = blizzard_interval
 		fan(blizzard_count, 0.7, shard_speed, shard_damage, "frost")
+		vuln_pause(2.25)
 		for s in get_parent().get_children():
 			if s.get_script() != null and str(s.get_script().resource_path).ends_with("ricochet_shard.gd"):
 				s.bounces = 2

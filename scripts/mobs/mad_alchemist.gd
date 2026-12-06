@@ -13,6 +13,7 @@ extends "res://scripts/mobs/boss_base.gd"
 @export_group("Мутагенный взрыв")
 @export var mutagen_interval := 9.0
 @export var mutagen_radius := 220.0
+@export var mutagen_max := 3
 @export var mutagen_warn := 1.2
 
 var gas_cd := 0.5
@@ -28,8 +29,8 @@ var mut_t := 0.0
 
 func _init() -> void:
 	radius = 30.0
-	max_hp = 7800.0
-	hp = 7800.0
+	max_hp = 4550.0
+	hp = 4550.0
 	speed = 52.0
 	dmg = 18.0
 	xp_value = 24
@@ -65,6 +66,7 @@ func _physics_process(delta: float) -> void:
 			spawn_zone(position + Vector2(randf_range(-60.0, 60.0), randf_range(-60.0, 60.0)), 38.0, 3.0, 8.0, Color(1.0, 0.5, 0.1, 0.4), 1.0, "горючая смесь алхимика")
 		if jet_t <= 0.0:
 			jet_t = -1.0
+			vuln_pause(2.5)
 	if mut_state == 0 and mutagen_cd <= 0.0:
 		var pl = _nearest_player()
 		if pl != null:
@@ -78,14 +80,19 @@ func _physics_process(delta: float) -> void:
 		if mut_t >= mutagen_warn:
 			mut_state = 0
 			mutagen_cd = mutagen_interval
+			var cand: Array = []
 			for z in get_tree().get_nodes_in_group("zombies"):
 				if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss and z.position.distance_to(mut_pos) < mutagen_radius:
-					z.speed *= 2.2
-					z.hp = z.max_hp
-					z.dmg = maxf(1.0, z.dmg * 1.3)
-					z.modulate = Color(0.6, 1.4, 0.6)
+					cand.append(z)
+			cand.sort_custom(func(a, b): return mut_pos.distance_to(a.position) < mut_pos.distance_to(b.position))
+			for z in cand.slice(0, mutagen_max):
+				z.speed *= 2.2
+				z.hp = z.max_hp
+				z.dmg = maxf(1.0, z.dmg * 1.3)
+				z.modulate = Color(0.6, 1.4, 0.6)
 			Game.request_blood(mut_pos, Color("7adf6a"), 24)
 			Sfx.play("boom")
+			vuln_pause(2.25)
 	queue_redraw()
 
 

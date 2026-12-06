@@ -28,8 +28,8 @@ var hole_cd := 6.0
 
 func _init() -> void:
 	radius = 40.0
-	max_hp = 6600.0
-	hp = 6600.0
+	max_hp = 3850.0
+	hp = 3850.0
 	speed = 34.0
 	dmg = 22.0
 	xp_value = 20
@@ -70,6 +70,7 @@ func _physics_process(delta: float) -> void:
 		get_parent().add_child(h)
 		Game.push_msg("ГРАВИТАЦИОННАЯ СИНГУЛЯРНОСТЬ! Держись от центра!", Color("c090ff"))
 		Sfx.play("boss")
+		vuln_pause(2.5)
 	queue_redraw()
 
 

@@ -16,7 +16,7 @@ extends "res://scripts/mobs/boss_base.gd"
 @export var laser_aim_time := 2.0
 @export var laser_fire_time := 4.0
 @export var laser_dps := 20.0
-@export var laser_turn := 1.5
+@export var laser_turn := 1.2
 
 var missile_cd := 3.0
 var missile_queue := 0
@@ -29,8 +29,8 @@ var laser_angle := 0.0
 
 func _init() -> void:
 	radius = 34.0
-	max_hp = 8400.0
-	hp = 8400.0
+	max_hp = 4900.0
+	hp = 4900.0
 	speed = 30.0
 	dmg = 24.0
 	xp_value = 26
@@ -54,6 +54,8 @@ func _physics_process(delta: float) -> void:
 			missile_queue -= 1
 			var target: Vector2 = pl.position + Vector2(randf_range(-40.0, 40.0), randf_range(-40.0, 40.0)) if pl != null else position
 			spawn_marker(target, missile_warn, missile_radius, missile_damage, 0.5, "ракетный удар кибер-разрушителя")
+			if missile_queue <= 0:
+				vuln_pause(2.25)
 	elif missile_cd <= 0.0:
 		missile_cd = missile_interval
 		missile_queue = missile_count
@@ -94,6 +96,7 @@ func _physics_process(delta: float) -> void:
 		if laser_t >= laser_fire_time:
 			laser_state = 0
 			laser_cd = laser_interval
+			vuln_pause(2.5)
 	queue_redraw()
 
 

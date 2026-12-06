@@ -32,6 +32,8 @@ func _physics_process(delta: float) -> void:
 				elif mode == "frost":
 					p.take_damage(damage, "ледяной шар фамильяра")
 					p._start_slow(slow_time, slow_mult)
+				elif mode == "plasma":
+					p.take_damage(damage, "плазменный заряд некроманта")
 				else:
 					p.take_damage(damage, "ядовитый шар фамильяра")
 					p._start_poison("яд фамильяра", poison_time, poison_dps)
@@ -54,6 +56,10 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, 8.0 * s, Color(0.45, 0.75, 1.0, 0.35))
 		draw_circle(Vector2.ZERO, 5.5 * s, Color(0.5, 0.8, 1.0, 0.9))
 		draw_circle(Vector2.ZERO, 2.8 * s, Color(0.9, 0.97, 1.0))
+	elif mode == "plasma":
+		draw_circle(Vector2.ZERO, 8.0 * s, Color(0.4, 0.9, 1.0, 0.35))
+		draw_circle(Vector2.ZERO, 5.5 * s, Color(0.45, 0.85, 1.0, 0.9))
+		draw_circle(Vector2.ZERO, 2.8 * s, Color(0.95, 1.0, 1.0))
 	else:
 		draw_circle(Vector2.ZERO, 8.0 * s, Color(0.7, 0.4, 1.0, 0.35))
 		draw_circle(Vector2.ZERO, 5.5 * s, Color(0.75, 0.45, 1.0, 0.9))

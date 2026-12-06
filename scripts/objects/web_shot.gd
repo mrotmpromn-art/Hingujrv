@@ -5,7 +5,7 @@ extends Node2D
 var velocity := Vector2.ZERO
 var damage := 3.0
 var slow_time := 4.0
-var slow_mult := 0.5
+var slow_mult := 0.7
 var lifetime := 3.0
 
 
@@ -22,7 +22,7 @@ func _physics_process(delta: float) -> void:
 		if p.hp > 0.0 and position.distance_to(p.position) < float(p.radius) + 8.0:
 			p.take_damage(damage, "едкая паутина")
 			p._start_slow(slow_time, slow_mult)
-			Game.push_msg("Липкая паутина! Скорость -50%!", Color("c0ff90"))
+			Game.push_msg("Липкая паутина! Скорость -30%!", Color("c0ff90"))
 			Game.request_blood(position, Color("c0ff90"), 8)
 			queue_free()
 			return

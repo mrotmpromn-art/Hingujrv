@@ -8,7 +8,7 @@ const FamiliarScene := preload("res://scenes/mobs/familiar.tscn")
 var hp := 60.0
 var radius := 15.0
 var hatch_time := 3.0
-var hatch_count := 3
+var hatch_count := 2
 
 var t := 0.0
 var hit_t := 0.0

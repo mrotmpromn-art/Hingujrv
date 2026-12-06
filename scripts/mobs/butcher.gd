@@ -25,8 +25,8 @@ var enraged := false
 
 func _init() -> void:
 	radius = 34.0
-	max_hp = 4200.0
-	hp = 4200.0
+	max_hp = 2450.0
+	hp = 2450.0
 	speed = 48.0
 	dmg = 26.0
 	xp_value = 15
@@ -60,10 +60,11 @@ func _physics_process(delta: float) -> void:
 		trail_t -= delta
 		if trail_t <= 0.0:
 			trail_t = 0.05
-			spawn_zone(position, 26.0, 2.5, trail_dps, Color(1.0, 0.4, 0.1, 0.4), 0.7, "огненный след мясника")
+			spawn_zone(position, 26.0, 3.0, trail_dps, Color(1.0, 0.4, 0.1, 0.4), 0.75, "огненный след мясника")
 		if phase_t >= dash_time:
 			dash_phase = 0
 			dash_cd = dash_interval
+			vuln_pause(2.25)
 	if not enraged and hp <= max_hp * 0.5:
 		enraged = true
 		Game.push_msg("МЯСНИК РЫЧИТ И ЗОВЁТ СТАЮ!", Color("ff6060"))

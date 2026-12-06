@@ -11,6 +11,11 @@ var is_final := false
 var rate_mult := 1.0
 
 
+## Окно уязвимости: после мощной суперспособности босс 2-2.5 сек двигается медленнее.
+func vuln_pause(t := 2.25) -> void:
+	vuln_t = maxf(vuln_t, t)
+
+
 func spawn_zone(pos: Vector2, r: float, dur: float, d: float, col: Color, slowp := 1.0, cause := "опасная зона", do_blur := false, arm := 0.0) -> void:
 	var zn = ZoneScene.instantiate()
 	zn.position = pos
@@ -69,7 +74,7 @@ func nearest_zombies(count: int) -> Array:
 	return list.slice(0, count)
 
 
-func spawn_minion(scene: PackedScene, pos: Vector2, speed_mul := 1.0) -> void:
+func spawn_minion(scene: PackedScene, pos: Vector2, speed_mul := 1.0) -> Node:
 	var z = scene.instantiate()
 	z.position = pos
 	z.max_hp = maxf(10.0, z.max_hp * (1.0 + (Game.life - 1) * 0.2) * Game.weaken)
@@ -79,3 +84,4 @@ func spawn_minion(scene: PackedScene, pos: Vector2, speed_mul := 1.0) -> void:
 	get_parent().add_child(z)
 	if get_parent().has_method("_on_mob_died"):
 		z.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
+	return z
