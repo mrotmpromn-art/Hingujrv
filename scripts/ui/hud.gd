@@ -72,7 +72,6 @@ func _draw_menu() -> void:
 	var rows := [
 		"Уровень старта: %d" % Game.start_level,
 		"Скин: %s" % Game.SKINS[Game.skin_index].name,
-		"Карта: %s" % Game.MAPS[Game.map_index].name,
 		"Сложность: %s" % ("ХАРДКОР" if Game.hardcore else "Норма"),
 		"Режим: %s" % Game.MODES[Game.game_mode],
 	]

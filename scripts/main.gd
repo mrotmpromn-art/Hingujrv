@@ -202,6 +202,7 @@ func _start_life() -> void:
 	else:
 		wave_quota = int(round((8.0 + Game.life * 2.0 + Game.wave_index * 2.0) * wave_size_mult))
 	Game.clear_messages()
+	Game.push_msg("Локация: " + str(Game.LOCATIONS[Game.location_index].name), Color("ffe9a0"))
 	Game.push_msg("Волна 1/%d" % Game.WAVES_PER_LIFE, Color("ffe9a0"))
 	Game.boss = null
 	_make_decorations()
@@ -554,7 +555,7 @@ func _draw() -> void:
 	if shake > 0.0:
 		offset = Vector2(rng.randf_range(-shake, shake) * 0.5, rng.randf_range(-shake, shake) * 0.5)
 	draw_set_transform(offset, 0.0, Vector2.ONE)
-	var mp: Dictionary = Game.MAPS[Game.map_index]
+	var mp: Dictionary = Game.LOCATIONS[Game.location_index]
 	draw_rect(Rect2(0.0, 0.0, ww, wh), mp.ground)
 	for d in decorations:
 		if d.t == 0:
@@ -564,9 +565,22 @@ func _draw() -> void:
 			for k in 5:
 				var a := float(k) / 5.0 * TAU
 				draw_line(d.pos, d.pos + Vector2(cos(a), sin(a)) * 8.0 * d.s, mp.grass, 1.5)
-		else:
+		elif d.t == 2:
 			draw_line(d.pos, d.pos + Vector2(14.0 * d.s, 4.0 * d.s), mp.crack, 1.0)
 			draw_line(d.pos + Vector2(14.0 * d.s, 4.0 * d.s), d.pos + Vector2(26.0 * d.s, -3.0 * d.s), mp.crack, 1.0)
+		elif d.t == 3:
+			var rock := PackedVector2Array([d.pos + Vector2(-10.0, 4.0) * d.s, d.pos + Vector2(-5.0, -7.0) * d.s, d.pos + Vector2(4.0, -9.0) * d.s, d.pos + Vector2(10.0, -1.0) * d.s, d.pos + Vector2(7.0, 5.0) * d.s, d.pos + Vector2(-4.0, 6.0) * d.s])
+			draw_colored_polygon(rock, mp.spot)
+			draw_line(d.pos + Vector2(-5.0, -7.0) * d.s, d.pos + Vector2(4.0, -9.0) * d.s, mp.spot2, 2.0)
+		elif d.t == 4:
+			var bc := Color(0.85, 0.82, 0.7, 0.65)
+			draw_line(d.pos + Vector2(-7.0, 0.0) * d.s, d.pos + Vector2(7.0, 2.0) * d.s, bc, 2.5)
+			draw_circle(d.pos + Vector2(-8.0, -1.0) * d.s, 2.5 * d.s, bc)
+			draw_circle(d.pos + Vector2(8.0, 3.0) * d.s, 2.5 * d.s, bc)
+		else:
+			var tip: Vector2 = d.pos + Vector2(0.0, -13.0) * d.s
+			draw_colored_polygon(PackedVector2Array([d.pos + Vector2(-5.0, 2.0) * d.s, tip, d.pos + Vector2(5.0, 2.0) * d.s]), mp.accent)
+			draw_circle(tip, 3.0 * d.s, Color(mp.accent, 0.5))
 	for p in particles:
 		var c: Color = p.color
 		c.a = clampf(p.t / p.max_t, 0.0, 1.0)
