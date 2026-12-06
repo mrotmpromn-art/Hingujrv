@@ -1,9 +1,10 @@
 extends Node2D
 
-## Колосс пустоши — финальный босс 10-го уровня. Голова торчит из-за верхнего
-## края экрана (урон проходит только по голове), руки по бокам бьют по земле
-## в случайных местах (область одной руки — 35% ширины экрана) с красным
-## телеграфом, изо рта вылетают медленные большие снаряды.
+## Колосс пустоши — финальный босс 10-го уровня. Голова торчит из-за верхнего края
+## экрана (урон проходит только по голове), руки по бокам бьют по земле в случайных
+## местах (область одной руки — 35% ширины экрана) с красным телеграфом.
+## Атаки изо рта идут фиксированными КОМБО в стиле Undertale — цикл из 4 паттернов,
+## комбинации надо запоминать: ОГНЕННЫЙ ДОЖДЬ → СПИРАЛЬ ПАСТИ → ВЕЕР И КОЛЬЦО → СЖАТИЕ.
 
 signal mob_died(mob)
 
@@ -20,18 +21,33 @@ const HEAD_R := 55.0
 @export_group("Пасть")
 @export var mouth_interval := 4.5
 @export var mouth_speed := 110.0
-@export_group("Шквал (андертаейл)")
-@export var ring_interval := 6.5
-@export var ring_count := 18
-@export var ring_speed := 130.0
-@export var spread_interval := 4.2
-@export var spread_count := 5
-@export var spread_speed := 165.0
+@export_group("Комбо (андертаейл)")
+@export var hell_enabled := true
+@export var combo_pause := 2.2
 @export var hell_damage := 7.0
-@export var hell_telegraph := 1.2
+@export var rain_columns := 4
+@export var rain_speed := 170.0
+@export var spiral_step_angle := 0.32
+@export var spiral_speed := 150.0
+@export var fan_count := 5
+@export var fan_speed := 165.0
+@export var ring_count := 22
+@export var ring_speed := 140.0
+@export var gap_telegraph := 1.2
+@export var squeeze_speed := 120.0
 
-var ring_cd := 3.5
-var spread_cd := 5.5
+var pattern_index := 0
+var pattern_step := 0
+var pattern_t := 0.0
+var pausing := true
+var step_cd := 0.0
+var spiral_angle := 0.0
+var gap_angle := 0.0
+var col_xs: Array = []
+var wave_num := 0
+var wave_t := 0.0
+var aim_pos := Vector2.ZERO
+var fan_num := 0
 
 var hp := 1500.0
 var max_hp := 1500.0
@@ -59,6 +75,10 @@ func _ready() -> void:
 	add_to_group("zombies")
 
 
+func _mouth_origin() -> Vector2:
+	return Vector2(Game.world_w / 2.0, 10.0)
+
+
 func _physics_process(delta: float) -> void:
 	if Game.state != Game.State.PLAY or hp <= 0.0:
 		queue_redraw()
@@ -72,45 +92,153 @@ func _physics_process(delta: float) -> void:
 		mouth_cd = mouth_interval
 		if player != null:
 			var m = MouthScene.instantiate()
-			m.position = Vector2(Game.world_w / 2.0, 10.0)
+			m.position = _mouth_origin()
 			m.velocity = (player.position - m.position).normalized() * mouth_speed
 			get_parent().add_child(m)
 			Sfx.play("spit")
-	_ring_tick(delta, player)
+	if hell_enabled:
+		_combo_tick(delta, player)
 	queue_redraw()
 
 
-func _ring_tick(delta: float, player) -> void:
-	if ring_cd > 0.0:
-		ring_cd -= delta
-		if ring_cd <= 0.0:
-			ring_cd = ring_interval
-			var origin := Vector2(Game.world_w / 2.0, 10.0)
+func _combo_tick(delta: float, player) -> void:
+	if pausing:
+		pattern_t -= delta
+		if pattern_t <= 0.0:
+			pausing = false
+			pattern_t = 0.0
+			pattern_step = 0
+			step_cd = 0.0
+			var names := ["ОГНЕННЫЙ ДОЖДЬ", "СПИРАЛЬ ПАСТИ", "ВЕЕР И КОЛЬЦО", "СЖАТИЕ"]
+			Game.push_msg("КОЛОСС: %s — запоминай!" % names[pattern_index % 4], Color("ffb060"))
+			Sfx.play("boss")
+		return
+	pattern_t += delta
+	match pattern_index % 4:
+		0:
+			_pat_rain(delta)
+		1:
+			_pat_mouth_spiral(delta)
+		2:
+			_pat_fan_ring(delta, player)
+		3:
+			_pat_squeeze(delta)
+
+
+func _end_combo() -> void:
+	pausing = true
+	pattern_index += 1
+	pattern_t = combo_pause
+
+
+func _fire_mouth(a: float, spd: float) -> void:
+	var s = HellScene.instantiate()
+	s.mode = "fire"
+	s.position = _mouth_origin() + Vector2(cos(a), sin(a)) * 40.0
+	s.velocity = Vector2(cos(a), sin(a)) * spd
+	s.damage = hell_damage
+	get_parent().add_child(s)
+
+
+func _pat_rain(delta: float) -> void:
+	wave_t += delta
+	if pattern_step == 0:
+		col_xs = []
+		for j in rain_columns:
+			var base_x: float = (float(j) + 0.5) * Game.world_w / float(maxi(1, rain_columns))
+			col_xs.append(clampf(base_x + randf_range(-60.0, 60.0), 40.0, Game.world_w - 40.0))
+		wave_num = 0
+		wave_t = 0.0
+		pattern_step = 1
+	elif pattern_step == 1:
+		if wave_t >= gap_telegraph:
+			wave_t = 0.0
+			for cx in col_xs:
+				for j in 5:
+					var s = HellScene.instantiate()
+					s.mode = "fire"
+					s.position = Vector2(cx, -12.0 - float(j) * 26.0)
+					s.velocity = Vector2(0.0, rain_speed)
+					s.damage = hell_damage
+					get_parent().add_child(s)
+			wave_num += 1
+			Sfx.play("spit")
+			if wave_num >= 2:
+				pattern_step = 2
+	elif pattern_step == 2 and wave_t >= 0.8:
+		_end_combo()
+
+
+func _pat_mouth_spiral(delta: float) -> void:
+	step_cd -= delta
+	spiral_angle += spiral_step_angle
+	if step_cd <= 0.0:
+		step_cd = 0.1
+		for arm in 3:
+			_fire_mouth(spiral_angle + TAU * float(arm) / 3.0, spiral_speed)
+	if pattern_t >= 3.2:
+		_end_combo()
+
+
+func _pat_fan_ring(delta: float, player) -> void:
+	wave_t += delta
+	if pattern_step == 0:
+		aim_pos = player.position if player != null else _mouth_origin() + Vector2(0.0, 200.0)
+		fan_num = 0
+		wave_t = 0.0
+		pattern_step = 1
+	elif pattern_step == 1:
+		if wave_t >= 0.6:
+			var base: float = (aim_pos - _mouth_origin()).angle()
+			for k in fan_count:
+				_fire_mouth(base + (float(k) - float(fan_count - 1) / 2.0) * 0.2, fan_speed)
+			fan_num += 1
+			Sfx.play("spit")
+			wave_t = 0.0
+			if fan_num >= 2:
+				pattern_step = 2
+				gap_angle = randf_range(0.0, TAU)
+			elif player != null:
+				aim_pos = player.position
+	elif pattern_step == 2:
+		wave_t += delta
+		if wave_t >= gap_telegraph:
+			wave_t = 0.0
 			for k in ring_count:
-				var a := TAU * float(k) / float(maxi(1, ring_count)) + randf_range(-0.04, 0.04)
+				var a := TAU * float(k) / float(maxi(1, ring_count))
+				if absf(wrapf(a - gap_angle, -PI, PI)) < 0.45:
+					continue
+				_fire_mouth(a, ring_speed)
+			Sfx.play("spit")
+			pattern_step = 3
+	elif pattern_step == 3 and wave_t >= 0.8:
+		_end_combo()
+
+
+func _pat_squeeze(delta: float) -> void:
+	wave_t += delta
+	if pattern_step == 0:
+		gap_angle = randf_range(0.0, TAU)
+		wave_t = 0.0
+		pattern_step = 1
+	elif pattern_step == 1:
+		if wave_t >= gap_telegraph:
+			wave_t = 0.0
+			var center := Vector2(Game.world_w / 2.0, Game.world_h / 2.0)
+			for k in 26:
+				var a := TAU * float(k) / 26.0
+				if absf(wrapf(a - gap_angle, -PI, PI)) < 0.45:
+					continue
 				var s = HellScene.instantiate()
 				s.mode = "fire"
-				s.position = origin + Vector2(cos(a), sin(a)) * 40.0
-				s.velocity = Vector2(cos(a), sin(a)) * ring_speed
+				s.position = center + Vector2(cos(a), sin(a)) * 640.0
+				s.velocity = -Vector2(cos(a), sin(a)) * squeeze_speed
 				s.damage = hell_damage
 				get_parent().add_child(s)
-			Game.push_msg("КОЛОСС ПЛЮЁТСЯ ОГНЁМ ВО ВСЕ СТОРОНЫ!", Color("ffb060"))
 			Sfx.play("spit")
-	if spread_cd > 0.0:
-		spread_cd -= delta
-		if spread_cd <= 0.0 and player != null:
-			spread_cd = spread_interval
-			var origin2 := Vector2(Game.world_w / 2.0, 10.0)
-			var base: float = (player.position - origin2).angle()
-			for k in spread_count:
-				var a2: float = base + (float(k) - float(spread_count - 1) / 2.0) * 0.22
-				var s2 = HellScene.instantiate()
-				s2.mode = "fire"
-				s2.position = origin2 + Vector2(cos(a2), sin(a2)) * 40.0
-				s2.velocity = Vector2(cos(a2), sin(a2)) * spread_speed
-				s2.damage = hell_damage
-				get_parent().add_child(s2)
-			Sfx.play("spit")
+			pattern_step = 2
+	elif pattern_step == 2 and wave_t >= 1.5:
+		_end_combo()
 
 
 func _arm_tick(delta: float, left: bool) -> void:
@@ -182,9 +310,6 @@ func _draw() -> void:
 	var head_col := Color("5a7a3a") if hit_t <= 0.0 else Color("c0e0a0")
 	draw_circle(Vector2.ZERO, HEAD_R + 6.0, Color("42591f"))
 	draw_circle(Vector2.ZERO, HEAD_R, head_col)
-	if ring_cd <= hell_telegraph and Game.state == Game.State.PLAY:
-		var pulse := 0.35 + 0.3 * absf(sin(Time.get_ticks_msec() / 1000.0 * 10.0))
-		draw_circle(Vector2(0.0, 26.0), 30.0 + (hell_telegraph - ring_cd) * 8.0, Color(1.0, 0.55, 0.15, pulse * 0.5))
 	draw_circle(Vector2(-18.0, 10.0), 7.0, Color("ff5040"))
 	draw_circle(Vector2(18.0, 10.0), 7.0, Color("ff5040"))
 	draw_circle(Vector2(-18.0, 10.0), 3.0, Color("201008"))
@@ -192,6 +317,31 @@ func _draw() -> void:
 	draw_rect(Rect2(-20.0, 30.0, 40.0, 14.0), Color("201408"))
 	for k in 4:
 		draw_polygon(PackedVector2Array([Vector2(-18.0 + k * 10.0, 30.0), Vector2(-14.0 + k * 10.0, 30.0), Vector2(-16.0 + k * 10.0, 40.0), Vector2(-20.0 + k * 10.0, 40.0)]), PackedColorArray([Color("d8d0b0"), Color("d8d0b0"), Color("d8d0b0"), Color("d8d0b0")]))
+	if Game.state != Game.State.PLAY or pausing or not hell_enabled:
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	var pulse := 0.4 + 0.25 * absf(sin(t * 8.0))
+	var mouth_local := Vector2(0.0, 30.0)
+	match pattern_index % 4:
+		0:
+			if pattern_step == 1:
+				for cx in col_xs:
+					var lx: float = float(cx) - position.x
+					draw_rect(Rect2(lx - 34.0, -position.y, 68.0, float(Game.world_h)), Color(1.0, 0.55, 0.15, 0.14))
+					draw_rect(Rect2(lx - 34.0, -position.y, 68.0, float(Game.world_h)), Color(1.0, 0.55, 0.15, 0.55), false, 2.0)
+		2:
+			if pattern_step == 1:
+				draw_line(mouth_local, aim_pos - position, Color(1.0, 0.3, 0.2, 0.65), 3.0)
+				draw_circle(aim_pos - position, 13.0, Color(1.0, 0.3, 0.2, 0.4))
+			elif pattern_step == 2:
+				var mo := _mouth_origin() - position
+				draw_arc(mo, 90.0, gap_angle - 0.45, gap_angle + 0.45, 20, Color(0.5, 0.85, 1.0, pulse), 7.0)
+				draw_arc(mo, 130.0, gap_angle - 0.45, gap_angle + 0.45, 20, Color(0.5, 0.85, 1.0, pulse * 0.6), 3.0)
+		3:
+			if pattern_step == 1:
+				var c := Vector2(Game.world_w / 2.0, Game.world_h / 2.0) - position
+				draw_arc(c, 180.0, gap_angle - 0.45, gap_angle + 0.45, 20, Color(0.5, 0.85, 1.0, pulse), 7.0)
+				draw_arc(c, 220.0, gap_angle - 0.45, gap_angle + 0.45, 20, Color(0.5, 0.85, 1.0, pulse * 0.6), 3.0)
 
 
 func _draw_arm(left: bool) -> void:

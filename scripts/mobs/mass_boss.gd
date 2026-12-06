@@ -1,7 +1,8 @@
 extends "res://scripts/mobs/mob_base.gd"
 
-## Зомби-масса — босс 5-го уровня: гигантский клубок зомби (600 HP).
-## Идёт на игрока, бьёт в ближнем бою, каждые 7 секунд выплёвывает 3 обычных зомби.
+## Зомби-масса — босс 5-го уровня с механикой в стиле Undertale.
+## Атаки идут фиксированными КОМБО, цикл повторяется — комбинации надо
+## запоминать: спираль льда → кольцо с проёмом → три волны → прицельный крест.
 
 const ZombieScene := preload("res://scenes/mobs/zombie.tscn")
 const HellScene := preload("res://scenes/objects/familiar_shot.tscn")
@@ -9,17 +10,31 @@ const HellScene := preload("res://scenes/objects/familiar_shot.tscn")
 @export var spawn_interval := 7.0
 @export var spawn_count := 3
 @export var zombie_cap := 24
-@export_group("Шквал (андертаейл)")
+@export_group("Комбо (андертаейл)")
 @export var hell_enabled := true
-@export var hell_interval := 6.0
-@export var hell_count := 14
-@export var hell_speed := 145.0
-@export var hell_damage := 6.0
-@export var hell_slow_time := 2.5
-@export var hell_telegraph := 1.2
+@export var combo_pause := 2.2
+@export var hell_damage := 7.0
+@export var spiral_step_angle := 0.38
+@export var spiral_speed := 150.0
+@export var ring_count := 20
+@export var ring_speed := 135.0
+@export var wave_speed := 150.0
+@export var gap_telegraph := 1.1
+@export var cross_speed := 210.0
 
 var spawn_cd := 7.0
-var hell_cd := 4.0
+var pattern_index := 0
+var pattern_step := 0
+var pattern_t := 0.0
+var pausing := true
+var step_cd := 0.0
+var spiral_angle := 0.0
+var gap_angle := 0.0
+var gap_x := 0.0
+var wave_num := 0
+var wave_t := 0.0
+var aim_pos := Vector2.ZERO
+var cross_num := 0
 
 
 func _init() -> void:
@@ -54,21 +69,127 @@ func _physics_process(delta: float) -> void:
 			Game.push_msg("Масса выплёвывает зомби!", Color("ff8080"))
 			Sfx.play("spit")
 	if hell_enabled:
-		hell_cd -= delta
-		if hell_cd <= 0.0:
-			hell_cd = hell_interval
-			for k in hell_count:
-				var a := TAU * float(k) / float(maxi(1, hell_count)) + randf_range(-0.05, 0.05)
+		_combo_tick(delta)
+	queue_redraw()
+
+
+func _combo_tick(delta: float) -> void:
+	if pausing:
+		pattern_t -= delta
+		if pattern_t <= 0.0:
+			pausing = false
+			pattern_t = 0.0
+			pattern_step = 0
+			step_cd = 0.0
+			var names := ["СПИРАЛЬ ЛЬДА", "КОЛЬЦО С ПРОЁМОМ", "ТРИ ВОЛНЫ", "ПРИЦЕЛЬНЫЙ КРЕСТ"]
+			Game.push_msg("МАССА: %s — запоминай!" % names[pattern_index % 4], Color("a0d0ff"))
+			Sfx.play("boss")
+		return
+	pattern_t += delta
+	match pattern_index % 4:
+		0:
+			_pat_spiral(delta)
+		1:
+			_pat_gap_ring()
+		2:
+			_pat_waves(delta)
+		3:
+			_pat_cross(delta)
+
+
+func _end_pattern() -> void:
+	pausing = true
+	pattern_index += 1
+	pattern_t = combo_pause
+
+
+func _fire_orb(angle: float, spd: float) -> void:
+	var s = HellScene.instantiate()
+	s.mode = "frost"
+	s.position = position + Vector2(cos(angle), sin(angle)) * (radius + 8.0)
+	s.velocity = Vector2(cos(angle), sin(angle)) * spd
+	s.damage = hell_damage
+	s.slow_time = 2.5
+	get_parent().add_child(s)
+
+
+func _pat_spiral(delta: float) -> void:
+	step_cd -= delta
+	spiral_angle += spiral_step_angle
+	if step_cd <= 0.0:
+		step_cd = 0.09
+		_fire_orb(spiral_angle, spiral_speed)
+		_fire_orb(spiral_angle + PI, spiral_speed)
+	if pattern_t >= 3.0:
+		_end_pattern()
+
+
+func _pat_gap_ring() -> void:
+	if pattern_step == 0:
+		gap_angle = randf_range(0.0, TAU)
+		pattern_step = 1
+	elif pattern_step == 1 and pattern_t >= gap_telegraph:
+		pattern_step = 2
+		for k in ring_count:
+			var a := TAU * float(k) / float(maxi(1, ring_count))
+			if absf(wrapf(a - gap_angle, -PI, PI)) < 0.55:
+				continue
+			_fire_orb(a, ring_speed)
+		Sfx.play("spit")
+	elif pattern_step == 2 and pattern_t >= gap_telegraph + 0.8:
+		_end_pattern()
+
+
+func _pat_waves(delta: float) -> void:
+	wave_t += delta
+	if pattern_step == 0:
+		gap_x = randf_range(140.0, Game.world_w - 140.0)
+		wave_num = 0
+		wave_t = 0.0
+		pattern_step = 1
+	elif pattern_step == 1:
+		if wave_t >= gap_telegraph:
+			wave_t = 0.0
+			for k in 14:
+				var x := 40.0 + float(k) * (Game.world_w - 80.0) / 13.0
+				if absf(x - gap_x) < 95.0:
+					continue
 				var s = HellScene.instantiate()
 				s.mode = "frost"
-				s.position = position + Vector2(cos(a), sin(a)) * (radius + 8.0)
-				s.velocity = Vector2(cos(a), sin(a)) * hell_speed
+				s.position = Vector2(x, -12.0)
+				s.velocity = Vector2(0.0, wave_speed)
 				s.damage = hell_damage
-				s.slow_time = hell_slow_time
 				get_parent().add_child(s)
-			Game.push_msg("МАССА ИСПУСКАЕТ ШКВАЛ ЛЬДА! Уворачивайся!", Color("a0d0ff"))
+			wave_num += 1
 			Sfx.play("spit")
-	queue_redraw()
+			if wave_num >= 3:
+				pattern_step = 2
+	elif pattern_step == 2 and wave_t >= 0.8:
+		_end_pattern()
+
+
+func _pat_cross(delta: float) -> void:
+	wave_t += delta
+	if pattern_step == 0:
+		aim_pos = Game.player.position if Game.player != null else position
+		cross_num = 0
+		wave_t = 0.0
+		pattern_step = 1
+	elif pattern_step == 1:
+		if wave_t >= 0.6:
+			var base: float = (aim_pos - position).angle()
+			for off in [-0.22, 0.0, 0.22]:
+				_fire_orb(base + off, cross_speed)
+			cross_num += 1
+			Sfx.play("spit")
+			if cross_num >= 3:
+				pattern_step = 2
+				wave_t = 0.0
+			else:
+				aim_pos = Game.player.position if Game.player != null else position
+				wave_t = 0.0
+	elif pattern_step == 2 and wave_t >= 0.7:
+		_end_pattern()
 
 
 func _draw() -> void:
@@ -82,7 +203,20 @@ func _draw() -> void:
 		draw_circle(e, 3.0, Color("ffd040"))
 		draw_circle(e, 1.4, Color("201808"))
 	draw_circle(Vector2(0.0, 8.0), 6.0, Color("1a1208"))
-	if hell_enabled and hell_cd <= hell_telegraph and Game.state == Game.State.PLAY:
-		var pulse := 0.35 + 0.25 * absf(sin(Time.get_ticks_msec() / 1000.0 * 10.0))
-		draw_circle(Vector2.ZERO, radius + 14.0, Color(0.5, 0.8, 1.0, pulse * 0.45))
-		draw_arc(Vector2.ZERO, radius + 18.0, 0.0, TAU, 40, Color(0.6, 0.85, 1.0, pulse), 3.0)
+	if Game.state != Game.State.PLAY or pausing or not hell_enabled:
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	var pulse := 0.4 + 0.25 * absf(sin(t * 8.0))
+	match pattern_index % 4:
+		1:
+			if pattern_step == 1:
+				draw_arc(Vector2.ZERO, radius + 70.0, gap_angle - 0.55, gap_angle + 0.55, 20, Color(0.5, 0.85, 1.0, pulse), 7.0)
+				draw_arc(Vector2.ZERO, radius + 110.0, gap_angle - 0.55, gap_angle + 0.55, 20, Color(0.5, 0.85, 1.0, pulse * 0.6), 3.0)
+		2:
+			if pattern_step == 1:
+				draw_rect(Rect2(gap_x - 95.0, 0.0, 190.0, Game.world_h), Color(0.5, 0.85, 1.0, 0.16))
+				draw_rect(Rect2(gap_x - 95.0, 0.0, 190.0, Game.world_h), Color(0.5, 0.85, 1.0, 0.5), false, 2.0)
+		3:
+			if pattern_step == 1:
+				draw_line(Vector2.ZERO, aim_pos - position, Color(1.0, 0.3, 0.2, 0.65), 3.0)
+				draw_circle(aim_pos - position, 13.0, Color(1.0, 0.3, 0.2, 0.4))
