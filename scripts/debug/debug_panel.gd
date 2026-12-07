@@ -98,6 +98,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func toggle() -> void:
 	open = not open
 	visible = open
+	Sfx.play("ui")
 	if open:
 		_reapply_all()
 		if pause_on_open and Game.state == Game.State.PLAY:
@@ -220,6 +221,7 @@ func _grant_buff() -> void:
 		return
 	var bk := Game.apply_weapon_buff(p.weapon_index)
 	if bk != "":
+		Sfx.play("buff")
 		Game.push_msg("БАФ: %s — %s" % [Game.WBUFF_INFO[bk]["name"], Game.WBUFF_INFO[bk]["desc"]], Game.WBUFF_INFO[bk]["color"])
 	else:
 		Game.push_msg("Все бафы уже использованы.", Color("c7b48a"))

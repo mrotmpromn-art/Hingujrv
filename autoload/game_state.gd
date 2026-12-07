@@ -6,6 +6,8 @@ extends Node
 signal state_changed(new_state: int)
 signal blood_requested(pos: Vector2, color: Color, count: int)
 signal leveled_up(new_level: int)
+signal damage_number_requested(pos: Vector2, amount: float, color: Color)
+signal ring_requested(pos: Vector2, color: Color, radius: float)
 
 enum State { MENU, STORY, PLAY, DEATH, INTERLUDE, ENDING, GAMEOVER }
 

@@ -84,6 +84,10 @@ var dash_cd := 0.0
 var dashing := 0.0
 var dash_dir := Vector2.ZERO
 var radius_base := 13.0
+var muzzle_t := 0.0
+var dash_ghosts: Array = []
+var ghost_t := 0.0
+var heart_t := 0.0
 
 var visual: Node2D = null
 
@@ -211,6 +215,16 @@ func _tick(delta: float) -> void:
 			dir.x -= 1.0
 		if Input.is_physical_key_pressed(KEY_RIGHT):
 			dir.x += 1.0
+	if dashing > 0.0:
+		ghost_t -= delta
+		if ghost_t <= 0.0:
+			ghost_t = 0.03
+			dash_ghosts.append({"pos": position, "t": 0.3, "max_t": 0.3})
+	for gi in range(dash_ghosts.size() - 1, -1, -1):
+		dash_ghosts[gi].t -= delta
+		if dash_ghosts[gi].t <= 0.0:
+			dash_ghosts.remove_at(gi)
+	muzzle_t = maxf(0.0, muzzle_t - delta)
 	var slow := slow_mult if slow_time > 0.0 else 1.0
 	if dir != Vector2.ZERO and dashing <= 0.0:
 		position += dir.normalized() * speed * Game.anomaly_pspeed_mult * slow * Game.dbg_player_speed * delta
@@ -225,6 +239,11 @@ func _tick(delta: float) -> void:
 	invuln = maxf(0.0, invuln - delta)
 	if Game.anomaly_heal_p > 0.0 and hp > 0.0:
 		hp = minf(max_hp, hp + Game.anomaly_heal_p * delta)
+	if hp > 0.0 and hp / max_hp < 0.3:
+		heart_t -= delta
+		if heart_t <= 0.0:
+			heart_t = 0.9
+			Sfx.play("heart")
 	var burn := float(Game.loc().burn)
 	if burn > 0.0 and hp > 0.0:
 		hp -= burn * delta
@@ -273,6 +292,8 @@ func _tick(delta: float) -> void:
 				fire_cd = float(weapon().interval) / maxf(0.05, Game.dbg_fire_rate)
 				_shoot()
 			else:
+				if reserve <= 0:
+					Sfx.play("dry", 0.4)
 				_reload()
 	if poison_time > 0.0:
 		poison_time -= delta
@@ -371,11 +392,12 @@ func dash() -> void:
 	dash_cd = dash_cd_time
 	invuln = maxf(invuln, dash_invuln_time)
 	Game.request_blood(position, Color("dfe8ff"), 5)
-	Sfx.play("reload")
+	Sfx.play("dash")
 
 
 func _shoot() -> void:
 	var w: Dictionary = weapon()
+	muzzle_t = 0.06
 	Game.request_blood(position + Vector2(cos(aim), sin(aim)) * 30.0, Color("ffe08a") if float(w.splash) <= 0.0 else Color("ffc46a"), 8 if float(w.splash) > 0.0 else 4)
 	var pellets := int(w.pellets)
 	for k in pellets:
@@ -407,6 +429,7 @@ func _reload() -> void:
 		return
 	var w: Dictionary = weapon()
 	if cur_mag() >= int(w.mag) or (reserve <= 0 and not Game.dbg_infinite_ammo):
+		Sfx.play("dry", 0.4)
 		return
 	reload_left[weapon_index] = _reload_time(w)
 	Sfx.play_reload(weapon_index)
@@ -478,6 +501,7 @@ func use_super() -> void:
 				var push = (z.position - position).normalized()
 				z.position += push * 60.0
 	Game.request_blood(position, Color("ffd0a0"), 24)
+	Sfx.play("shock")
 	Sfx.play("boom")
 	hurt.emit()
 	Game.push_msg("СУПЕР-СИЛА (ур. %d): урон %d, радиус %d, −%d HP" % [lvl, int(dmg), int(super_ring_radius), int(super_cost_hp)], Color("ffe08a"))
@@ -698,6 +722,14 @@ func _build_gun() -> void:
 
 func _draw() -> void:
 	draw_circle(Vector2(0.0, 15.0), 9.0, Color(0.0, 0.0, 0.0, 0.18))
+	for g in dash_ghosts:
+		var ga: float = clampf(g.t / g.max_t, 0.0, 1.0) * 0.35
+		draw_circle(g.pos - position, 10.0, Color(0.7, 0.85, 1.0, ga))
+	if muzzle_t > 0.0 and has_rifle:
+		var md := Vector2(cos(aim), sin(aim))
+		var mp := md * 34.0
+		draw_colored_polygon(PackedVector2Array([mp + md * 14.0, mp + md.rotated(2.4) * 7.0, mp + md.rotated(-2.4) * 7.0]), Color(1.0, 0.9, 0.4, 0.85))
+		draw_circle(mp + md * 6.0, 6.0, Color(1.0, 0.75, 0.25, 0.7))
 	if Game.game_mode != 0:
 		draw_string(ThemeDB.fallback_font, Vector2(-30.0, -50.0), "ИГРОК %d" % (player_index + 1), HORIZONTAL_ALIGNMENT_CENTER, 60.0, 10, Color("ffe9a0") if player_index == 0 else Color("8ac0ff"))
 		draw_rect(Rect2(-16.0, -46.0, 32.0, 4.0), Color(0.0, 0.0, 0.0, 0.55))

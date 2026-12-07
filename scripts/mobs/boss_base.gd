@@ -27,6 +27,8 @@ func spawn_zone(pos: Vector2, r: float, dur: float, d: float, col: Color, slowp 
 	zn.cause = cause
 	zn.blur = do_blur
 	zn.arm_time = arm * Game.dbg_telegraph
+	if arm > 0.0:
+		Sfx.play("warn", 0.5)
 	get_parent().add_child(zn)
 
 
@@ -38,6 +40,7 @@ func spawn_marker(pos: Vector2, warn: float, brad: float, dmg: float, trk := 0.6
 	m.damage = dmg
 	m.track = trk
 	m.cause = cause
+	Sfx.play("warn", 0.5)
 	get_parent().add_child(m)
 
 

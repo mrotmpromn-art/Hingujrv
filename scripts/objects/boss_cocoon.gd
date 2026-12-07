@@ -49,7 +49,7 @@ func _hatch() -> void:
 		get_parent().add_child(f)
 		if get_parent().has_method("_on_mob_died"):
 			f.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
-	Sfx.play("boss")
+	Sfx.play("squish")
 	Game.push_msg("Из коконов вылупились мозги!", Color("ff90c0"))
 	queue_free()
 

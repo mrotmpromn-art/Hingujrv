@@ -84,7 +84,9 @@ func apply_status(kind: String, time: float, power: float) -> void:
 			if zburn_t <= 0.0:
 				zburn_t = time
 				zburn_dps = power
+				Sfx.play("burn", 0.3)
 		"slow":
+			Sfx.play("freeze", 0.4)
 			power = _slow_power(power)
 			if zslow_t > 0.0:
 				zslow_mult = minf(zslow_mult, power)
@@ -226,6 +228,7 @@ func _physics_process(delta: float) -> void:
 		atk_cd -= delta
 		if d < want_close and atk_cd <= 0.0:
 			atk_cd = attack_interval
+			Sfx.play("zatk", 0.5)
 			var cause := "удар главного зомбаря" if is_boss else "зомби разорвали тебя"
 			player.take_damage(dmg, cause)
 			_on_melee_hit(player)
@@ -261,6 +264,17 @@ func _spit(dir: Vector2) -> void:
 func _draw() -> void:
 	if _dark_hidden():
 		return
+	if zburn_t > 0.0:
+		for k in 3:
+			var fa := fposmod(wob + float(k) * 2.1, TAU)
+			var fh := 8.0 + 6.0 * sin(wob * 3.0 + float(k) * 2.0)
+			draw_circle(Vector2(cos(fa) * radius * 0.6, -fh - sin(wob + float(k)) * 3.0), 2.2, Color(1.0, 0.5, 0.15, 0.7))
+			draw_circle(Vector2(cos(fa + 1.5) * radius * 0.5, -fh - 6.0), 1.5, Color("ff8030"))
+	if zslow_t > 0.0:
+		for k in 4:
+			var ca := TAU * float(k) / 4.0 + wob * 0.2
+			var cp := Vector2(cos(ca), sin(ca)) * (radius * 0.8)
+			draw_colored_polygon(PackedVector2Array([cp + Vector2(-2.0, 3.0), cp + Vector2(0.0, -4.0), cp + Vector2(2.0, 3.0)]), Color("7fc8ff", 0.75))
 	if hp < max_hp and not dormant:
 		var w := maxf(30.0, radius * 2.4)
 		var frac := clampf(hp / max_hp, 0.0, 1.0)

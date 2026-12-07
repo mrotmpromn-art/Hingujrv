@@ -39,11 +39,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mpos := get_global_mouse_position()
 		if _pause_rect().has_point(mpos):
 			Game.paused = not Game.paused
+			Sfx.play("ui")
 			get_viewport().set_input_as_handled()
 			return
 		if _gear_rect().has_point(mpos):
 			for dp in get_tree().get_nodes_in_group("debug_panel"):
 				dp.toggle()
+				Sfx.play("ui")
 				get_viewport().set_input_as_handled()
 				return
 		var pl = Game.player
@@ -51,6 +53,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var idx := int((mpos.x - 286.0) / 39.0)
 			if idx >= 0 and idx < 10:
 				pl.select_weapon(idx)
+				Sfx.play("ui")
 				get_viewport().set_input_as_handled()
 
 
@@ -304,6 +307,15 @@ func _draw_play_hud() -> void:
 	if p.slow_time > 0.0:
 		var pulse3 := 0.14 + sin(t * 14.0) * 0.07
 		draw_rect(Rect2(0.0, 0.0, W, H), Color(0.2, 0.45, 0.85, pulse3))
+	if p.hp / p.max_hp < 0.3 and p.hp > 0.0:
+		var vp := 0.22 + 0.14 * sin(t * 9.0)
+		var vc := Color(0.75, 0.05, 0.05, vp)
+		var band := 46.0
+		draw_rect(Rect2(0.0, 0.0, W, band), vc)
+		draw_rect(Rect2(0.0, H - band, W, band), vc)
+		draw_rect(Rect2(0.0, band, band, H - band * 2.0), vc)
+		draw_rect(Rect2(W - band, band, band, H - band * 2.0), vc)
+		_center("ЗДОРОВЬЕ НА ИСХОДЕ!", H - 150.0, 15, Color("ff6a5a", 0.6 + 0.3 * sin(t * 9.0)))
 	if Game.paused:
 		draw_rect(Rect2(0.0, 0.0, W, H), Color(0.0, 0.0, 0.0, 0.55))
 		_center("ПАУЗА", H / 2.0 - 10.0, 46, Color("ffe9a0"))

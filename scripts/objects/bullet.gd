@@ -75,9 +75,11 @@ func _hit(z: Node2D) -> void:
 			_chain_lightning(z)
 	Game.request_blood(position, Color("6a8a34"), 5)
 	Sfx.play("hit")
+	Game.damage_number_requested.emit(global_position, damage, Color(1.0, 0.95, 0.7))
 	if splash > 0.0:
 		Sfx.play("boom")
 		Game.request_blood(position, Color("ff9040"), 16)
+		Game.ring_requested.emit(global_position, Color("ffb060", 0.8), splash_radius)
 		for other in get_tree().get_nodes_in_group("zombies"):
 			if other != z and position.distance_to(other.position) < splash_radius + other.radius:
 				other.take_damage(splash)
@@ -93,8 +95,12 @@ func _chain_lightning(from: Node2D) -> void:
 		if position.distance_to(other.position) < 160.0 + float(other.radius):
 			other.take_damage(other.max_hp * 0.01)
 			Game.request_blood(other.position, Color("ffe86a"), 4)
+			for k in 6:
+				var lp: Vector2 = position.lerp(other.position, float(k) / 6.0) + Vector2(randf_range(-9.0, 9.0), randf_range(-9.0, 9.0))
+				Game.request_blood(lp, Color("ffe86a"), 1)
 			hits += 1
 	if hits > 0:
+		Sfx.play("thunder", 0.25)
 		Sfx.play("hit")
 
 

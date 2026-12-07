@@ -101,6 +101,7 @@ var anomaly_timer := 20.0
 var arena_timer := 0.0
 var healer_count := 0
 var rain_tick_t := 2.0
+var crowd_t := 4.0
 
 var rng := RandomNumberGenerator.new()
 var ww := 960.0
@@ -156,6 +157,8 @@ func _ready() -> void:
 	cam.make_current()
 	Game.state_changed.connect(_on_state_changed)
 	Game.blood_requested.connect(_spawn_blood)
+	Game.damage_number_requested.connect(_spawn_damage_number)
+	Game.ring_requested.connect(_spawn_ring)
 	Game.leveled_up.connect(_on_level_up)
 	_make_decorations()
 	dbg_panel = DebugPanelScript.new()
@@ -236,6 +239,7 @@ func _start_life() -> void:
 	particles.clear()
 	shake = 0.0
 	spawn_timer = 0.4
+	Sfx.play("respawn")
 	anomaly_timer = rng.randf_range(anomaly_interval_min, anomaly_interval_max)
 	Game.anomaly_type = ""
 	Game.anomaly_name = ""
@@ -347,6 +351,15 @@ func _tick_play(delta: float) -> void:
 		particles[i].t -= delta
 		if particles[i].t <= 0.0:
 			particles.remove_at(i)
+	crowd_t -= delta
+	if crowd_t <= 0.0:
+		crowd_t = rng.randf_range(3.0, 7.0)
+		var pl = Game.player
+		if is_instance_valid(pl):
+			for z in get_tree().get_nodes_in_group("zombies"):
+				if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss and z.position.distance_to(pl.position) < 420.0:
+					Sfx.play("growl" if rng.randf() < 0.6 else "shuffle", 1.0)
+					break
 	if Game.game_mode == 2:
 		arena_timer -= delta
 		if arena_timer <= 0.0:
@@ -642,6 +655,7 @@ func _on_player_died(cause: String, idx: int = 0) -> void:
 		Game.arena_winner = 2 if idx == 1 else 1
 		Game.set_state(Game.State.GAMEOVER)
 		return
+	Sfx.play("death")
 	Game.player_died(cause)
 
 
@@ -657,6 +671,7 @@ func _on_player_hurt() -> void:
 func _on_mob_died(mob: Node2D) -> void:
 	_spawn_blood(mob.position, Color("5a7a2a"), 14)
 	if mob == Game.boss:
+		Sfx.play("fanfare")
 		Game.boss = null
 		if mob.get("is_final"):
 			Game.boss_defeated()
@@ -690,6 +705,28 @@ func _on_mob_died(mob: Node2D) -> void:
 			if roll <= 0.0:
 				_spawn_pickup(mob.position, kinds[k])
 				break
+
+
+func _spawn_damage_number(pos: Vector2, amount: float, color: Color) -> void:
+	particles.append({
+		"pos": pos + Vector2(rng.randf_range(-4.0, 4.0), -12.0),
+		"vel": Vector2(rng.randf_range(-8.0, 8.0), -52.0),
+		"t": 0.7,
+		"max_t": 0.7,
+		"color": color,
+		"text": str(maxi(1, roundi(amount))),
+	})
+
+
+func _spawn_ring(pos: Vector2, color: Color, radius: float) -> void:
+	particles.append({
+		"pos": pos,
+		"vel": Vector2.ZERO,
+		"t": 0.35,
+		"max_t": 0.35,
+		"color": color,
+		"ring": radius,
+	})
 
 
 func _spawn_blood(pos: Vector2, color: Color, count: int) -> void:
@@ -762,8 +799,15 @@ func _draw() -> void:
 			draw_circle(tip, 3.0 * d.s, Color(mp.accent, 0.5))
 	for p in particles:
 		var c: Color = p.color
-		c.a = clampf(p.t / p.max_t, 0.0, 1.0)
-		draw_rect(Rect2(p.pos.x - 2.0, p.pos.y - 2.0, 4.0, 4.0), c)
+		var life := clampf(p.t / p.max_t, 0.0, 1.0)
+		c.a = life
+		if p.has("text"):
+			draw_string(ThemeDB.fallback_font, p.pos + Vector2(0.0, (1.0 - life) * 4.0), p.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 13, c)
+		elif p.has("ring"):
+			var rr: float = float(p.ring) * (1.2 - 0.2 * life)
+			draw_arc(p.pos, rr, 0.0, TAU, 32, c, 3.0)
+		else:
+			draw_rect(Rect2(p.pos.x - 2.0, p.pos.y - 2.0, 4.0, 4.0), c)
 	var m := get_global_mouse_position()
 	draw_arc(m, 9.0, 0.0, TAU, 24, Color(0.12, 0.08, 0.03, 0.8), 1.5)
 	var pl = Game.player

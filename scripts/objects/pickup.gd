@@ -50,6 +50,7 @@ func _collect(player: Node2D) -> void:
 				Game.push_msg("БАФ ОРУЖИЯ: %s — %s" % [Game.WBUFF_INFO[bk].name, Game.WBUFF_INFO[bk].desc], Color("ffd060"))
 			else:
 				Game.push_msg("Бафов больше нет — все уже использованы.", Color("c7b48a"))
+			Sfx.play("buff")
 	Sfx.play("pick")
 	queue_free()
 
