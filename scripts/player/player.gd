@@ -58,6 +58,7 @@ var fire_cd := 0.0
 var reloading := 0.0
 var reload_total := 1.0
 var invuln := 0.0
+var dead := false
 var walk_t := 0.0
 var aim := 0.0
 var tick_frame := 0
@@ -65,6 +66,7 @@ var inv_canned := 0
 var inv_fish := 0
 var inv_medkit := 0
 var boots_count := 0
+var boots_applied_pct := 0.0
 var poison_time := 0.0
 var poison_dps := 33.0
 var poison_cause := ""
@@ -514,14 +516,13 @@ func use_super() -> void:
 
 
 func apply_boots() -> void:
-	var old_pct := mini(int(boots_count * boots_bonus_pct), int(boots_cap_pct))
-	boots_count += 1
-	var new_pct := mini(int(boots_count * boots_bonus_pct), int(boots_cap_pct))
-	if new_pct > old_pct:
-		speed *= 1.0 + boots_bonus_pct / 100.0
-	else:
+	var new_pct := minf(boots_applied_pct + boots_bonus_pct, boots_cap_pct)
+	if new_pct <= boots_applied_pct:
 		Game.push_msg("Предел ботинок: скорость больше не растёт (+%d%% макс)." % int(boots_cap_pct), Color("c7b48a"))
 		return
+	speed = speed / (1.0 + boots_applied_pct / 100.0) * (1.0 + new_pct / 100.0)
+	boots_applied_pct = new_pct
+	boots_count += 1
 	if leg_l != null:
 		leg_l.color = Color("5c3d1c")
 	if leg_r != null:
@@ -622,7 +623,7 @@ func unlock_weapon(idx: int) -> void:
 
 
 func take_damage(dmg: float, cause: String) -> void:
-	if invuln > 0.0 or poison_time > 0.0:
+	if dead or invuln > 0.0:
 		return
 	hp -= dmg
 	invuln = 0.5
@@ -648,6 +649,9 @@ func apply_level_up() -> void:
 
 
 func _die(cause: String) -> void:
+	if dead:
+		return
+	dead = true
 	hp = 0.0
 	died.emit(cause)
 
