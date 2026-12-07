@@ -256,6 +256,7 @@ func _tick(delta: float) -> void:
 				reserve -= take
 				if i == weapon_index:
 					Sfx.play("reload")
+					Sfx.play_reload(i)
 	reloading = cur_reload()
 	var rl = weapon().get("reload")
 	reload_total = _reload_time(weapon())
@@ -390,7 +391,7 @@ func _shoot() -> void:
 		b.shooter = self
 		get_parent().add_child(b)
 	shot_fired.emit()
-	Sfx.play("shot")
+	Sfx.play_shot(weapon_index)
 
 
 func _reload_time(w: Dictionary) -> float:
@@ -408,6 +409,7 @@ func _reload() -> void:
 	if cur_mag() >= int(w.mag) or (reserve <= 0 and not Game.dbg_infinite_ammo):
 		return
 	reload_left[weapon_index] = _reload_time(w)
+	Sfx.play_reload(weapon_index)
 
 
 func eat(kind: String) -> void:
