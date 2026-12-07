@@ -157,7 +157,7 @@ func _alert_pack() -> void:
 			continue
 		if z.get("pack_boost_t") == null:
 			continue
-		if position.distance_to(z.position) < 220.0:
+		if position.distance_to(z.position) < 75.0:
 			z.receive_alert()
 
 
