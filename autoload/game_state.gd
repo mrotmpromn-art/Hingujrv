@@ -314,7 +314,7 @@ func start_new_game() -> void:
 	player_level = 1
 	player_xp = 0
 	arena_winner = 0
-	if game_mode == 2:
+	if game_mode == 1:
 		location_index = randi_range(0, LOCATIONS.size() - 1)
 		cleared = 0
 		lives_left = 2

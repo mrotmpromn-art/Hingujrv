@@ -481,7 +481,7 @@ func _draw_death() -> void:
 
 func _draw_gameover() -> void:
 	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.09, 0.02, 0.02, 0.85))
-	if Game.game_mode == 2:
+	if Game.game_mode == 1:
 		_center("ПОБЕДИЛ ИГРОК %d" % Game.arena_winner, 240.0, 48, Color("ffe9a0"))
 		_center("Причина: " + Game.last_death_cause, 310.0, 16, Color("e8b0a0"))
 		if _blink():

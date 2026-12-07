@@ -44,7 +44,7 @@ func _physics_process(delta: float) -> void:
 				if pierce <= 0:
 					queue_free()
 					return
-		if Game.game_mode == 2 and shooter != null:
+		if Game.game_mode == 1 and shooter != null:
 			for p in get_tree().get_nodes_in_group("player"):
 				if p == shooter or p.hp <= 0.0:
 					continue

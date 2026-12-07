@@ -360,7 +360,7 @@ func _tick_play(delta: float) -> void:
 				if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss and z.position.distance_to(pl.position) < 420.0:
 					Sfx.play("growl" if rng.randf() < 0.6 else "shuffle", 1.0)
 					break
-	if Game.game_mode == 2:
+	if Game.game_mode == 1:
 		arena_timer -= delta
 		if arena_timer <= 0.0:
 			arena_timer = 8.0
@@ -415,15 +415,19 @@ func _pick_mob_type() -> String:
 		if roll < 0.92:
 			return "tank"
 		return "armored"
-	if roll < 0.35:
-		return "zombie"
-	if roll < 0.60:
-		return "runner"
-	if roll < 0.72:
-		return "spitter"
-	if roll < 0.82:
-		return "bomber"
-	return "tank"
+	if Game.life >= 4:
+		if roll < 0.35:
+			return "zombie"
+		if roll < 0.60:
+			return "runner"
+		if roll < 0.72:
+			return "spitter"
+		if roll < 0.82:
+			return "bomber"
+		return "tank"
+	if Game.life >= 2:
+		return "runner" if roll < 25.0 / 60.0 else "zombie"
+	return "zombie"
 
 
 func _edge_spawn_point() -> Vector2:
@@ -656,9 +660,9 @@ func debug_kill_all() -> void:
 
 
 func _on_player_died(cause: String, idx: int = 0) -> void:
-	if Game.game_mode == 2:
+	if Game.game_mode == 1:
 		Game.last_death_cause = cause
-		Game.arena_winner = 2 if idx == 1 else 1
+		Game.arena_winner = 1 if idx == 1 else 2
 		Game.set_state(Game.State.GAMEOVER)
 		return
 	Sfx.play("death")

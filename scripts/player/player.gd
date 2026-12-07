@@ -137,7 +137,7 @@ func apply_skin() -> void:
 
 
 func setup_weapons() -> void:
-	if Game.game_mode == 2:
+	if Game.game_mode == 1:
 		weapons_unlocked = Game.WEAPONS.size()
 	else:
 		weapons_unlocked = clampi(Game.cleared + 1, 1, Game.WEAPONS.size())
@@ -534,7 +534,7 @@ func apply_boots() -> void:
 func _p2_aim() -> float:
 	var target = null
 	var best := 420.0
-	var group := "player" if Game.game_mode == 2 else "zombies"
+	var group := "player" if Game.game_mode == 1 else "zombies"
 	for n in get_tree().get_nodes_in_group(group):
 		if n == self or n.hp <= 0.0:
 			continue
