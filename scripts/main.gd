@@ -30,6 +30,11 @@ const MobScenes := {
 	"armored": preload("res://scenes/mobs/armored.tscn"),
 }
 
+## Имена файлов своих картинок (папка custom): тип моба -> имя файла.
+const MobSlugs := {"zombie": "зомби", "runner": "бегун", "tank": "здоровяк", "spitter": "плевун", "healer": "лекарь", "mage": "маг", "bomber": "бомбер", "armored": "броневик"}
+## Боссы по номеру уровня -> имя файла.
+const BossSlugs := {1: "мясник", 2: "чумной_доктор", 3: "криомант", 4: "техно_некромант", 5: "астральный_пожиратель", 6: "мутант_гладиатор", 7: "безумный_алхимик", 8: "кибер_разрушитель", 9: "королева_роя", 10: "архитектор_апокалипсиса"}
+
 const W := 960.0
 const H := 640.0
 
@@ -471,6 +476,7 @@ func _spawn_mob(type: String) -> void:
 	elif type == "zombie" and rng.randf() < 0.15:
 		z.technique = "flank"
 		z.flank_side = -1.0 if rng.randf() < 0.5 else 1.0
+	z.apply_custom_image(MobSlugs.get(type, ""))
 	add_child(z)
 	z.mob_died.connect(_on_mob_died)
 	wave_spawned += 1
@@ -542,6 +548,7 @@ func _spawn_wave_mages() -> void:
 		z.speed *= Game.dbg_zspeed
 		z.max_hp = maxf(1.0, z.max_hp * Game.dbg_zhp)
 		z.hp = z.max_hp
+		z.apply_custom_image(MobSlugs["mage"])
 		add_child(z)
 		z.mob_died.connect(_on_mob_died)
 	if wave_active:
@@ -565,6 +572,7 @@ func _spawn_level_boss() -> void:
 	b.max_hp = b.hp
 	b.dmg = maxf(2.0, b.dmg * Game.weaken * hard)
 	b.speed *= maxf(0.05, Game.dbg_boss_speed)
+	b.apply_custom_image(BossSlugs.get(Game.life, ""))
 	if Game.life == Game.BOSS_LIFE:
 		b.position = Vector2(ww / 2.0, -30.0)
 	else:

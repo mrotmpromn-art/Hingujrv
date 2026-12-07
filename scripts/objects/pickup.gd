@@ -4,10 +4,36 @@ extends Node2D
 
 var kind := "ammo"
 var windex := 0
+var custom_img: Texture2D = null
+
+
+## Имя файла своей картинки для этого предмета (папка custom).
+func _custom_slug() -> String:
+	match kind:
+		"ammo":
+			return "патроны"
+		"medkit":
+			return "аптечка"
+		"canned":
+			return "консервы"
+		"fish":
+			return "рыба"
+		"boots":
+			return "ботинки"
+		"wbuff":
+			return "бафф"
+		"pistol":
+			return "пистолет"
+		"rifle":
+			return "ружьё"
+		"weapon":
+			return Game.weapon_slug(windex)
+	return ""
 
 
 func _ready() -> void:
 	add_to_group("pickup")
+	custom_img = Game.custom_tex(_custom_slug())
 
 
 func _physics_process(delta: float) -> void:
@@ -58,6 +84,19 @@ func _collect(player: Node2D) -> void:
 func _draw() -> void:
 	var bob := sin(Time.get_ticks_msec() / 1000.0 * 3.0) * 1.5
 	var y := bob
+	if custom_img != null:
+		var th := maxf(1.0, float(custom_img.get_height()))
+		var k := 24.0 / th
+		var iw := float(custom_img.get_width()) * k
+		draw_texture_rect(custom_img, Rect2(-iw * 0.5, -12.0 + y * 0.4, iw, 24.0), false)
+		if kind == "pistol" or kind == "rifle":
+			var pl = null
+			for p in get_tree().get_nodes_in_group("player"):
+				pl = p
+				break
+			if pl != null and position.distance_to(pl.position) < 60.0:
+				_label("E — взять", -26.0)
+			return
 	match kind:
 		"pistol":
 			draw_rect(Rect2(-9.0, -3.0 + y, 18.0, 6.0), Color("4a4a52"))

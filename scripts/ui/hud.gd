@@ -181,6 +181,19 @@ func _gun_parts(idx: int) -> Array:
 	]
 
 
+## Своя иконка оружия (custom/<имя оружия>.png); false — если картинки нет.
+func _custom_weapon_icon(idx: int, center: Vector2, target_h: float) -> bool:
+	if idx < 0 or idx >= Game.WEAPONS.size():
+		return false
+	var tex := Game.custom_tex(Game.weapon_slug(idx))
+	if tex == null:
+		return false
+	var k := target_h / maxf(1.0, float(tex.get_height()))
+	var w := float(tex.get_width()) * k
+	draw_texture_rect(tex, Rect2(center - Vector2(w * 0.5, target_h * 0.5), Vector2(w, target_h)), false)
+	return true
+
+
 func _weapon_icon(idx: int, center: Vector2, scale: float) -> void:
 	for part in _gun_parts(idx):
 		var pts := PackedVector2Array()
@@ -211,13 +224,15 @@ func _draw_menu() -> void:
 	if Game.SKINS[Game.skin_index].get("custom", false):
 		var ok := Game.custom_skin != null
 		_center("Свой скин: " + Game.custom_skin_status(), 378.0, 13, Color("9adf8a") if ok else Color("ff8060"))
-		if ok:
-			var tex := Game.custom_skin
-			var tw := float(tex.get_width())
-			var th := float(maxf(1.0, float(tex.get_height())))
-			var ph := 44.0
-			var pw := tw * ph / th
-			draw_texture_rect(tex, Rect2(W - 70.0 - pw, 205.0, pw, ph), false, Color.WHITE)
+	else:
+		_center("Свои картинки: %d найдено — имена файлов в custom/СПИСОК КАРТИНОК.txt" % Game.custom_files_found(), 378.0, 13, Color("c7b48a"))
+	if Game.SKINS[Game.skin_index].get("custom", false) and Game.custom_skin != null:
+		var tex := Game.custom_skin
+		var tw := float(tex.get_width())
+		var th := float(maxf(1.0, float(tex.get_height())))
+		var ph := 44.0
+		var pw := tw * ph / th
+		draw_texture_rect(tex, Rect2(W - 70.0 - pw, 205.0, pw, ph), false, Color.WHITE)
 	var lines := [
 		"WASD — движение · мышь — прицел · ЛКМ — огонь · R — перезарядка · E — подобрать",
 		"ПРОБЕЛ — супер-сила · 1/2/3 — еда и аптечка · ESC — пауза",
@@ -419,7 +434,8 @@ func _draw_hotbar(p) -> void:
 		_rrect(slot, 6.0, bg)
 		_rrect_line(slot, 6.0, Color("ffe9a0") if selected else Color(0.35, 0.28, 0.15, 1.0), 1.5)
 		if not locked:
-			_weapon_icon(i, slot.position + slot.size / 2.0 + Vector2(0.0, 2.0), 0.55)
+			if not _custom_weapon_icon(i, slot.position + slot.size / 2.0 + Vector2(0.0, 2.0), 22.0):
+				_weapon_icon(i, slot.position + slot.size / 2.0 + Vector2(0.0, 2.0), 0.55)
 			draw_string(font, Vector2(slot.position.x, slot.position.y + 10.0), str((i + 1) % 10), HORIZONTAL_ALIGNMENT_CENTER, 36.0, 9, Color(1.0, 1.0, 1.0, 0.55))
 		else:
 			draw_string(font, Vector2(slot.position.x, slot.position.y + 19.0), "✕", HORIZONTAL_ALIGNMENT_CENTER, 36.0, 13, Color(0.4, 0.36, 0.3, 0.7))
@@ -515,7 +531,8 @@ func _draw_interlude() -> void:
 		_rrect(win, 16.0, Color(0.07, 0.06, 0.03, 0.92))
 		_rrect_line(win, 16.0, Color("ffe9a0"), 2.0)
 		_center("НОВОЕ ОРУЖИЕ", 212.0, 16, Color("ffe9a0"))
-		_weapon_icon(widx, Vector2(W / 2.0, 275.0), 3.2)
+		if not _custom_weapon_icon(widx, Vector2(W / 2.0, 275.0), 96.0):
+			_weapon_icon(widx, Vector2(W / 2.0, 275.0), 3.2)
 		_center(str(w.name), 340.0, 24, Color("f2e4c0"))
 		_center("Урон: %d" % int(float(w.dmg)), 368.0, 16, Color("ff9a6a"))
 		var bk := Game.weapon_buff(widx)

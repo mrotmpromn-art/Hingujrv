@@ -25,7 +25,9 @@ const SKINS := [
 ]
 
 const CUSTOM_SKIN_NAMES := ["custom_skin.png", "custom_skin.jpg", "custom_skin.jpeg", "custom_skin.webp"]
+const CUSTOM_TEX_EXTS := ["png", "jpg", "jpeg", "webp"]
 var custom_skin: Texture2D = null
+var custom_tex_cache := {}
 
 ## Арсенал: оружие i открывается на уровне (жизни) i+1.
 ## dmg — урон; interval — между выстрелами; mag — магазин; pellets — пуль за выстрел;
@@ -203,7 +205,7 @@ func menu_adjust(delta: int) -> void:
 			start_level = clampi(start_level + delta, 1, BOSS_LIFE)
 		1:
 			skin_index = wrapi(skin_index + delta, 0, SKINS.size())
-			_load_custom_skin()
+			custom_rescan()
 		2:
 			hardcore = not hardcore
 		3:
@@ -214,10 +216,12 @@ func _ready() -> void:
 	_load_custom_skin()
 
 
-## Ищет файл скина игрока (custom_skin.png/jpg/webp): сначала рядом с игрой,
-## затем в папке пользователя user://, затем в папке проекта res://.
+## Ищет файл скина игрока: custom/скин.png или старое имя custom_skin.png/jpg/webp
+## (рядом с игрой, в user://, в папке проекта).
 func _load_custom_skin() -> void:
-	custom_skin = null
+	custom_skin = custom_tex("скин")
+	if custom_skin != null:
+		return
 	var exe_dir := OS.get_executable_path().get_base_dir()
 	var dirs := [exe_dir, "user://", "res://"]
 	for d: String in dirs:
@@ -228,6 +232,55 @@ func _load_custom_skin() -> void:
 				if img != null:
 					custom_skin = ImageTexture.create_from_image(img)
 					return
+
+
+func custom_rescan() -> void:
+	custom_tex_cache.clear()
+	_load_custom_skin()
+
+
+## Картинка объекта по имени файла (без расширения): ищется в папке custom
+## рядом с игрой, затем в user://custom, в res://custom, затем просто
+## <имя>.png рядом с игрой. Результат кешируется.
+func custom_tex(slug: String) -> Texture2D:
+	if slug == "":
+		return null
+	if custom_tex_cache.has(slug):
+		return custom_tex_cache[slug]
+	var tex: Texture2D = null
+	var exe_dir := OS.get_executable_path().get_base_dir()
+	var dirs := [exe_dir.path_join("custom"), "user://custom", "res://custom", exe_dir, "user://", "res://"]
+	for d: String in dirs:
+		for e: String in CUSTOM_TEX_EXTS:
+			var p := d.path_join(slug + "." + e)
+			if FileAccess.file_exists(p):
+				var img := Image.load_from_file(p)
+				if img != null:
+					tex = ImageTexture.create_from_image(img)
+					break
+		if tex != null:
+			break
+	custom_tex_cache[slug] = tex
+	return tex
+
+
+func weapon_slug(i: int) -> String:
+	return WEAPONS[clampi(i, 0, WEAPONS.size() - 1)].name.to_lower()
+
+
+## Сколько картинок лежит в папках custom (по уникальным именам файлов).
+func custom_files_found() -> int:
+	var names := {}
+	var exe_dir := OS.get_executable_path().get_base_dir()
+	var dirs := [exe_dir.path_join("custom"), "user://custom", "res://custom"]
+	for d: String in dirs:
+		var dir := DirAccess.open(d)
+		if dir == null:
+			continue
+		for f: String in dir.get_files():
+			if f.get_extension().to_lower() in CUSTOM_TEX_EXTS:
+				names[f.get_basename()] = true
+	return names.size()
 
 
 func custom_skin_status() -> String:
