@@ -88,6 +88,8 @@ var muzzle_t := 0.0
 var dash_ghosts: Array = []
 var ghost_t := 0.0
 var heart_t := 0.0
+var vel := Vector2.ZERO
+var prev_pos := Vector2.ZERO
 
 var visual: Node2D = null
 
@@ -115,6 +117,7 @@ func _ready() -> void:
 	speed = speed * maxf(0.2, speed_mult)
 	speed *= float(Game.loc().pspeed)
 	hp = max_hp
+	prev_pos = position
 
 
 func apply_skin() -> void:
@@ -304,6 +307,9 @@ func _tick(delta: float) -> void:
 			Game.request_blood(position + Vector2(randf_range(-8.0, 8.0), -14.0), Color("7dff6a"), 1)
 		if hp <= 0.0:
 			_die(poison_cause)
+	if delta > 0.0:
+		vel = (position - prev_pos) / delta
+		prev_pos = position
 	_animate()
 
 

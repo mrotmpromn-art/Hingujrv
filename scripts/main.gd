@@ -461,6 +461,12 @@ func _spawn_mob(type: String) -> void:
 	z.speed *= Game.dbg_zspeed
 	z.max_hp = maxf(1.0, z.max_hp * Game.dbg_zhp)
 	z.hp = z.max_hp
+	if type == "runner":
+		z.technique = "intercept" if rng.randf() < 0.55 else "flank"
+		z.flank_side = -1.0 if rng.randf() < 0.5 else 1.0
+	elif type == "zombie" and rng.randf() < 0.15:
+		z.technique = "flank"
+		z.flank_side = -1.0 if rng.randf() < 0.5 else 1.0
 	add_child(z)
 	z.mob_died.connect(_on_mob_died)
 	wave_spawned += 1

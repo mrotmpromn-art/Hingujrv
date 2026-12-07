@@ -43,6 +43,9 @@ var spit_cd := 1.0
 var wob := 0.0
 var charge_cd := 5.0
 var charging := 0.0
+@export var technique := "chase"
+@export var flank_side := 1.0
+var pack_boost_t := 0.0
 
 var visual: Node2D = null
 var arm_l: Polygon2D = null
@@ -106,6 +109,26 @@ func _move_dir_override(_player, _d: float, _dir: Vector2) -> Vector2:
 	return Vector2.ZERO
 
 
+## Техника сближения: chase — прямо на игрока, intercept — бежит на упреждение
+## (угадывает, куда игрок пойдёт, по его скорости), flank — заходит по дуге сбоку.
+func _technique_dir(player, d: float, dir: Vector2) -> Vector2:
+	if technique == "intercept":
+		var vel = player.get("vel")
+		if vel != null and vel.length() > 10.0:
+			var lead := clampf(d / 260.0, 0.25, 0.8)
+			var tgt: Vector2 = (player.position + vel * lead).clamp(Vector2(10.0, 10.0), Vector2(Game.world_w - 10.0, Game.world_h - 10.0))
+			var off := tgt - position
+			if off.length() > 1.0:
+				return off.normalized()
+	elif technique == "flank":
+		var side := Vector2(-dir.y, dir.x) * flank_side
+		var arc := clampf(d * 0.45, 20.0, 150.0)
+		var foff: Vector2 = player.position + side * arc - position
+		if foff.length() > 1.0:
+			return foff.normalized()
+	return dir
+
+
 func _extra_ai(_delta: float, _player, _d: float, _dir: Vector2, _slow: float) -> void:
 	pass
 
@@ -119,8 +142,30 @@ func take_damage(amount: float) -> void:
 		return
 	hp -= amount * float(Game.loc().armor)
 	hit_t = 0.12
+	_alert_pack()
 	if hp <= 0.0:
 		_die()
+
+
+## Взаимодействие зомби между собой: раненый поднимает тревогу —
+## соседние зомби получают ускорение и прут к игроку всей стаей.
+func _alert_pack() -> void:
+	if is_boss:
+		return
+	for z in get_tree().get_nodes_in_group("zombies"):
+		if z == self or not is_instance_valid(z) or z.hp <= 0.0 or z.is_boss:
+			continue
+		if z.get("pack_boost_t") == null:
+			continue
+		if position.distance_to(z.position) < 220.0:
+			z.receive_alert()
+
+
+func receive_alert() -> void:
+	if dormant or pack_boost_t > 0.0:
+		return
+	pack_boost_t = 2.2
+	Sfx.play("growl", 1.0)
 
 
 func take_damage_from(amount: float, _from_pos: Vector2) -> void:
@@ -220,11 +265,14 @@ func _physics_process(delta: float) -> void:
 			spit_cd = spit_interval
 			_spit(dir)
 	else:
+		pack_boost_t = maxf(0.0, pack_boost_t - delta)
+		var pack := 1.3 if pack_boost_t > 0.0 else 1.0
+		var mdir := _technique_dir(player, d, dir)
 		var mv := _move_dir_override(player, d, dir)
 		if mv != Vector2.ZERO:
-			position += mv * speed * slow * Game.anomaly_speed_mult * see * delta
+			position += mv * speed * slow * pack * Game.anomaly_speed_mult * see * delta
 		elif d > want_close * 0.8 or charging > 0.0:
-			position += dir * speed * slow * boost * Game.anomaly_speed_mult * see * delta
+			position += mdir * speed * slow * boost * pack * Game.anomaly_speed_mult * see * delta
 		atk_cd -= delta
 		if d < want_close and atk_cd <= 0.0:
 			atk_cd = attack_interval
@@ -280,6 +328,8 @@ func _draw() -> void:
 		var frac := clampf(hp / max_hp, 0.0, 1.0)
 		draw_rect(Rect2(-w * 0.5, -radius - 16.0, w, 4.0), Color(0.0, 0.0, 0.0, 0.55))
 		draw_rect(Rect2(-w * 0.5, -radius - 16.0, w * frac, 4.0), Color("c02020") if frac < 0.35 else Color("8adf5a"))
+	if pack_boost_t > 0.0 and not dormant:
+		draw_string(ThemeDB.fallback_font, Vector2(-6.0, -radius - 22.0), "!", HORIZONTAL_ALIGNMENT_CENTER, 12.0, 14, Color("ff7a30", 0.6 + 0.4 * sin(wob * 12.0)))
 	if dormant:
 		draw_string(ThemeDB.fallback_font, Vector2(-20.0, -radius - 24.0), "z z z", HORIZONTAL_ALIGNMENT_CENTER, 40.0, 12, Color(1.0, 1.0, 1.0, 0.6))
 		var player = _nearest_player()
