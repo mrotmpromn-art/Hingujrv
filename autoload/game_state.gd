@@ -21,7 +21,11 @@ const SKINS := [
 	{"name": "Берсерк", "body": Color(1.1, 0.5, 0.45), "head": Color(1, 0.78, 0.72), "legs": Color(0.35, 0.15, 0.12)},
 	{"name": "Тень", "body": Color(0.42, 0.44, 0.58), "head": Color(0.52, 0.54, 0.68), "legs": Color(0.15, 0.15, 0.2)},
 	{"name": "Картошка", "body": Color(0.85, 0.68, 0.38), "head": Color(0.92, 0.8, 0.52), "legs": Color(0.4, 0.32, 0.18)},
+	{"name": "СВОЙ ФАЙЛ", "body": Color(0.75, 0.75, 0.78), "head": Color(0.75, 0.75, 0.78), "legs": Color(0.3, 0.3, 0.34), "custom": true},
 ]
+
+const CUSTOM_SKIN_NAMES := ["custom_skin.png", "custom_skin.jpg", "custom_skin.jpeg", "custom_skin.webp"]
+var custom_skin: Texture2D = null
 
 ## Арсенал: оружие i открывается на уровне (жизни) i+1.
 ## dmg — урон; interval — между выстрелами; mag — магазин; pellets — пуль за выстрел;
@@ -199,10 +203,37 @@ func menu_adjust(delta: int) -> void:
 			start_level = clampi(start_level + delta, 1, BOSS_LIFE)
 		1:
 			skin_index = wrapi(skin_index + delta, 0, SKINS.size())
+			_load_custom_skin()
 		2:
 			hardcore = not hardcore
 		3:
 			game_mode = wrapi(game_mode + delta, 0, MODES.size())
+
+
+func _ready() -> void:
+	_load_custom_skin()
+
+
+## Ищет файл скина игрока (custom_skin.png/jpg/webp): сначала рядом с игрой,
+## затем в папке пользователя user://, затем в папке проекта res://.
+func _load_custom_skin() -> void:
+	custom_skin = null
+	var exe_dir := OS.get_executable_path().get_base_dir()
+	var dirs := [exe_dir, "user://", "res://"]
+	for d: String in dirs:
+		for n: String in CUSTOM_SKIN_NAMES:
+			var p := d.path_join(n)
+			if FileAccess.file_exists(p):
+				var img := Image.load_from_file(p)
+				if img != null:
+					custom_skin = ImageTexture.create_from_image(img)
+					return
+
+
+func custom_skin_status() -> String:
+	if custom_skin != null:
+		return "%dx%d загружен" % [custom_skin.get_width(), custom_skin.get_height()]
+	return "нет custom_skin.png рядом с игрой"
 
 
 func loc() -> Dictionary:

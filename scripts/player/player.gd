@@ -109,6 +109,11 @@ func _ready() -> void:
 	gun = get_node_or_null("Visual/Gun") as Node2D
 	leg_l = get_node_or_null("Visual/LegL") as Polygon2D
 	leg_r = get_node_or_null("Visual/LegR") as Polygon2D
+	var body_s := get_node_or_null("Visual/Body") as Sprite2D
+	if body_s != null:
+		body_default_tex = body_s.texture
+		body_default_scale = body_s.scale
+		body_default_pos = body_s.position
 	if gun != null:
 		gun.visible = false
 	apply_skin()
@@ -122,18 +127,49 @@ func _ready() -> void:
 	prev_pos = position
 
 
+var body_default_tex: Texture2D = null
+var body_default_scale := Vector2.ONE
+var body_default_pos := Vector2.ZERO
+
+
 func apply_skin() -> void:
 	var s: Dictionary = Game.SKINS[wrapi(Game.skin_index + player_index, 0, Game.SKINS.size())]
 	var body_s := get_node_or_null("Visual/Body") as Sprite2D
 	var head_s := get_node_or_null("Visual/Head") as Sprite2D
+	if s.get("custom", false) and Game.custom_skin != null:
+		_apply_custom_skin(body_s, head_s, s.legs)
+		return
 	if body_s != null:
+		body_s.texture = body_default_tex
+		body_s.scale = body_default_scale
+		body_s.position = body_default_pos
 		body_s.modulate = s.body
 	if head_s != null:
+		head_s.visible = true
 		head_s.modulate = s.head
 	if leg_l != null:
 		leg_l.color = s.legs
 	if leg_r != null:
 		leg_r.color = s.legs
+
+
+func _apply_custom_skin(body_s: Sprite2D, head_s: Sprite2D, legs_col: Color) -> void:
+	if body_s == null:
+		return
+	var tex := Game.custom_skin
+	var tw := maxf(1.0, float(tex.get_width()))
+	var th := maxf(1.0, float(tex.get_height()))
+	var k := 34.0 / th
+	body_s.texture = tex
+	body_s.scale = Vector2(k, k)
+	body_s.position = Vector2(0.0, 4.0 - th * k * 0.5)
+	body_s.modulate = Color.WHITE
+	if head_s != null:
+		head_s.visible = false
+	if leg_l != null:
+		leg_l.color = legs_col
+	if leg_r != null:
+		leg_r.color = legs_col
 
 
 func setup_weapons() -> void:

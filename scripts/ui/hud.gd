@@ -208,6 +208,16 @@ func _draw_menu() -> void:
 			_rrect_line(pill, 13.0, Color("ffe9a0"), 1.5)
 		_center(rows[i], 224.0 + i * 30.0, 17, col)
 	_center("W/S — строка   A/D — изменить   ENTER — старт", 356.0, 13, Color("8a6f3c"))
+	if Game.SKINS[Game.skin_index].get("custom", false):
+		var ok := Game.custom_skin != null
+		_center("Свой скин: " + Game.custom_skin_status(), 378.0, 13, Color("9adf8a") if ok else Color("ff8060"))
+		if ok:
+			var tex := Game.custom_skin
+			var tw := float(tex.get_width())
+			var th := float(maxf(1.0, float(tex.get_height())))
+			var ph := 44.0
+			var pw := tw * ph / th
+			draw_texture_rect(tex, Rect2(W - 70.0 - pw, 205.0, pw, ph), false, Color.WHITE)
 	var lines := [
 		"WASD — движение · мышь — прицел · ЛКМ — огонь · R — перезарядка · E — подобрать",
 		"ПРОБЕЛ — супер-сила · 1/2/3 — еда и аптечка · ESC — пауза",
