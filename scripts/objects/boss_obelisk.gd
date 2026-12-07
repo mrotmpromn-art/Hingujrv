@@ -11,6 +11,7 @@ var hit_t := 0.0
 
 func _ready() -> void:
 	add_to_group("obelisks")
+	Game.apply_custom_sprite(self, "обелиск", 56.0)
 
 
 func _physics_process(delta: float) -> void:

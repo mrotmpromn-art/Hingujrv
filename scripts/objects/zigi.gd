@@ -35,3 +35,7 @@ func _draw() -> void:
 	draw_line(Vector2(7.0, -4.0), Vector2(-7.0, 4.0), Color("403455"), 3.0)
 	draw_line(Vector2(-7.0, 4.0), Vector2(7.0, 4.0), Color("2c2434"), 3.0)
 	draw_circle(Vector2.ZERO, 2.0, Color("6a5a85"))
+
+
+func _ready() -> void:
+	Game.apply_custom_sprite(self, "зига", 18.0)

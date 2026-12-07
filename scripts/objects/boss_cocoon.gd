@@ -61,3 +61,7 @@ func _draw() -> void:
 	draw_arc(Vector2.ZERO, radius + 3.0, 0.0, TAU, 20, Color(0.9, 0.6, 0.75, 0.6), 1.5)
 	var frac := clampf(1.0 - t / hatch_time, 0.0, 1.0)
 	draw_arc(Vector2.ZERO, radius + 7.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 20, Color("ff70a0"), 2.5)
+
+
+func _ready() -> void:
+	Game.apply_custom_sprite(self, "кокон", radius * 2.4)

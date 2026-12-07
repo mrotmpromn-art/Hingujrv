@@ -42,3 +42,7 @@ func _draw() -> void:
 	draw_arc(Vector2.ZERO, 44.0 + 4.0 * sin(tsec * 7.0), 0.0, TAU, 30, Color(0.8, 0.4, 1.0, 0.6 * pulse), 2.5)
 	draw_arc(Vector2.ZERO, 60.0, tsec * 2.0, tsec * 2.0 + 4.2, 24, Color(0.6, 0.3, 0.9, 0.5), 2.0)
 	draw_arc(Vector2.ZERO, 80.0, -tsec * 1.4, -tsec * 1.4 + 3.4, 24, Color(0.5, 0.25, 0.8, 0.35), 2.0)
+
+
+func _ready() -> void:
+	Game.apply_custom_sprite(self, "чёрная_дыра", 120.0)

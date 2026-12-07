@@ -5,6 +5,7 @@ extends Node2D
 var kind := "ammo"
 var windex := 0
 var custom_img: Texture2D = null
+var custom_spr: Sprite2D = null
 
 
 ## Имя файла своей картинки для этого предмета (папка custom).
@@ -34,9 +35,13 @@ func _custom_slug() -> String:
 func _ready() -> void:
 	add_to_group("pickup")
 	custom_img = Game.custom_tex(_custom_slug())
+	if custom_img != null:
+		custom_spr = Game.apply_custom_sprite(self, _custom_slug(), 24.0, Vector2(0.0, -2.0))
 
 
 func _physics_process(delta: float) -> void:
+	if custom_spr != null:
+		custom_spr.position.y = -2.0 + sin(Time.get_ticks_msec() / 1000.0 * 3.0) * 0.6
 	if Game.state == Game.State.PLAY and not Game.paused and kind != "rifle" and kind != "pistol":
 		var player = null
 		var pd := 1000000000.0
@@ -85,10 +90,6 @@ func _draw() -> void:
 	var bob := sin(Time.get_ticks_msec() / 1000.0 * 3.0) * 1.5
 	var y := bob
 	if custom_img != null:
-		var th := maxf(1.0, float(custom_img.get_height()))
-		var k := 24.0 / th
-		var iw := float(custom_img.get_width()) * k
-		draw_texture_rect(custom_img, Rect2(-iw * 0.5, -12.0 + y * 0.4, iw, 24.0), false)
 		if kind == "pistol" or kind == "rifle":
 			var pl = null
 			for p in get_tree().get_nodes_in_group("player"):

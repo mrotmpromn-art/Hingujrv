@@ -57,17 +57,7 @@ var head_base_y := 0.0
 ## Своя картинка моба: если в папке custom лежит <имя>.png, она рисуется
 ## поверх стандартной графики (высота ~2.6 радиуса, пропорции сохранены).
 func apply_custom_image(slug: String) -> void:
-	var tex := Game.custom_tex(slug)
-	if tex == null:
-		return
-	var s := Sprite2D.new()
-	s.name = "CustomImg"
-	var th := radius * 2.6
-	var k := th / maxf(1.0, float(tex.get_height()))
-	s.texture = tex
-	s.scale = Vector2(k, k)
-	s.position = Vector2(0.0, -2.0)
-	add_child(s)
+	Game.apply_custom_sprite(self, slug, radius * 2.6, Vector2(0.0, -2.0))
 
 
 func _ready() -> void:

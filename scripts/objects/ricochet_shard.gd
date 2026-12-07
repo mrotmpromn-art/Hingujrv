@@ -56,3 +56,7 @@ func _draw() -> void:
 	var pts := PackedVector2Array([dirv * 10.0, dirv.rotated(2.5) * 5.0, -dirv * 7.0, dirv.rotated(-2.5) * 5.0])
 	draw_colored_polygon(pts, Color(0.7, 0.88, 1.0, 0.95))
 	draw_circle(Vector2.ZERO, 4.0, Color(0.9, 0.97, 1.0, 0.8))
+
+
+func _ready() -> void:
+	Game.apply_custom_sprite(self, "рикошет", 20.0)

@@ -53,4 +53,5 @@ func _draw() -> void:
 
 
 func _ready() -> void:
+	Game.apply_custom_sprite(self, "кислота", 14.0)
 	add_to_group("hit_zones")

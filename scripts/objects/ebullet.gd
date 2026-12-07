@@ -39,3 +39,4 @@ func _draw() -> void:
 
 func _ready() -> void:
 	add_to_group("hit_zones")
+	Game.apply_custom_sprite(self, "вражеская_пуля", 18.0)

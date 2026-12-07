@@ -268,6 +268,23 @@ func weapon_slug(i: int) -> String:
 	return WEAPONS[clampi(i, 0, WEAPONS.size() - 1)].name.to_lower()
 
 
+## Дочерний узел Sprite2D со своей картинкой (custom/<имя>.png) поверх объекта.
+## target_h — высота картинки в пикселях мира, offset — смещение от центра.
+## Если файла нет, ничего не добавляет и возвращает null.
+func apply_custom_sprite(node: Node2D, slug: String, target_h: float, offset := Vector2.ZERO) -> Sprite2D:
+	var tex := custom_tex(slug)
+	if tex == null:
+		return null
+	var s := Sprite2D.new()
+	s.name = "CustomImg"
+	var k := target_h / maxf(1.0, float(tex.get_height()))
+	s.texture = tex
+	s.scale = Vector2(k, k)
+	s.position = offset
+	node.add_child(s)
+	return s
+
+
 ## Сколько картинок лежит в папках custom (по уникальным именам файлов).
 func custom_files_found() -> int:
 	var names := {}

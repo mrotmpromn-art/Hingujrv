@@ -63,3 +63,7 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, 4.0, Color(0.75, 0.7, 0.55))
 	if state == 0:
 		draw_line(-dirv * 14.0, dirv * 4.0, Color(0.6, 0.55, 0.45), 4.0)
+
+
+func _ready() -> void:
+	Game.apply_custom_sprite(self, "цепь", 22.0)

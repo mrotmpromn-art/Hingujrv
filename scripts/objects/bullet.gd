@@ -15,6 +15,7 @@ var shooter = null
 
 func _ready() -> void:
 	add_to_group("bullets")
+	Game.apply_custom_sprite(self, "пуля", 16.0)
 
 
 func _physics_process(delta: float) -> void:

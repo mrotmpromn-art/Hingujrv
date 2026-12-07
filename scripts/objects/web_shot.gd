@@ -34,3 +34,7 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, 4.0, Color(0.85, 1.0, 0.65, 0.9))
 	for a in [0.4, 1.9, 3.3, 4.8]:
 		draw_line(Vector2.ZERO, Vector2(cos(a), sin(a)) * 10.0, Color(0.8, 1.0, 0.6, 0.7), 1.5)
+
+
+func _ready() -> void:
+	Game.apply_custom_sprite(self, "паутина", 22.0)

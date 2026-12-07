@@ -30,3 +30,7 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, pool_radius, Color(0.5, 0.75, 0.15, 0.30 * fade))
 	draw_circle(Vector2.ZERO, pool_radius * 0.7, Color(0.62, 0.85, 0.22, 0.35 * fade))
 	draw_arc(Vector2.ZERO, pool_radius, 0.0, TAU, 36, Color(0.7, 0.95, 0.3, 0.55 * fade), 2.0)
+
+
+func _ready() -> void:
+	Game.apply_custom_sprite(self, "лужа_кислоты", pool_radius * 2.0)
