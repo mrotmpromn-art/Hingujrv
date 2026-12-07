@@ -3,7 +3,8 @@ extends Node2D
 ## HUD: скруглённые панели, иконки вместо текста, пауза, бафы по краям экрана.
 ## Правая панель удалена — патроны теперь под курсором, жизни слева.
 
-const W := 960.0
+const S := 1080.0 / 640.0
+const W := 1920.0 / S
 const H := 640.0
 
 var t := 0.0
@@ -21,7 +22,7 @@ func _blink() -> bool:
 
 
 func _hotbar_rect() -> Rect2:
-	return Rect2(280.0, H - 98.0, 400.0, 86.0)
+	return Rect2(W / 2.0 - 200.0, H - 98.0, 400.0, 86.0)
 
 
 func _pause_rect() -> Rect2:
@@ -36,7 +37,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Game.state != Game.State.PLAY:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var mpos := get_global_mouse_position()
+		var mpos := to_local(get_global_mouse_position())
 		if _pause_rect().has_point(mpos):
 			Game.paused = not Game.paused
 			Sfx.play("ui")
@@ -50,7 +51,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 		var pl = Game.player
 		if _hotbar_rect().has_point(mpos) and is_instance_valid(pl):
-			var idx := int((mpos.x - 286.0) / 39.0)
+			var idx := int((mpos.x - _hotbar_rect().position.x - 6.0) / 39.0)
 			if idx >= 0 and idx < 10:
 				pl.select_weapon(idx)
 				Sfx.play("ui")
@@ -349,7 +350,7 @@ func _draw_play_hud() -> void:
 
 func _draw_pause_button() -> void:
 	var r := _pause_rect()
-	var hovered: bool = r.has_point(get_global_mouse_position())
+	var hovered: bool = r.has_point(to_local(get_global_mouse_position()))
 	_rrect(r, 9.0, Color(0.14, 0.1, 0.05, 0.85) if not hovered else Color(0.24, 0.18, 0.08, 0.9))
 	_rrect_line(r, 9.0, Color("ffe9a0"), 1.5)
 	var bc := Color("ffe9a0")
@@ -363,7 +364,7 @@ func _draw_pause_button() -> void:
 
 func _draw_gear_button() -> void:
 	var r := _gear_rect()
-	var hovered: bool = r.has_point(get_global_mouse_position())
+	var hovered: bool = r.has_point(to_local(get_global_mouse_position()))
 	_rrect(r, 9.0, Color(0.14, 0.1, 0.05, 0.85) if not hovered else Color(0.24, 0.18, 0.08, 0.9))
 	_rrect_line(r, 9.0, Color("ffe9a0"), 1.5)
 	var c := Vector2(r.position.x + 22.0, r.position.y + 18.0)

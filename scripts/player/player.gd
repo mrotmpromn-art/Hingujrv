@@ -36,9 +36,10 @@ const BulletScene := preload("res://scenes/objects/bullet.tscn")
 @export var dash_time := 0.18
 @export var dash_invuln_time := 0.35
 
-const W := 960.0
-const H := 640.0
-const HOTBAR := Rect2(280.0, 542.0, 400.0, 86.0)
+const W := 1920.0
+const H := 1080.0
+const UI_S := 1080.0 / 640.0
+const HOTBAR := Rect2((1920.0 - 400.0 * UI_S) * 0.5, 542.0 * UI_S, 400.0 * UI_S, 86.0 * UI_S)
 const POISON_TIME := 3.2
 const POISON_DPS := 33.0
 

@@ -35,11 +35,13 @@ const MobSlugs := {"zombie": "зомби", "runner": "бегун", "tank": "зд
 ## Боссы по номеру уровня -> имя файла.
 const BossSlugs := {1: "мясник", 2: "чумной_доктор", 3: "криомант", 4: "техно_некромант", 5: "астральный_пожиратель", 6: "мутант_гладиатор", 7: "безумный_алхимик", 8: "кибер_разрушитель", 9: "королева_роя", 10: "архитектор_апокалипсиса"}
 
-const W := 960.0
-const H := 640.0
+const W := 1920.0
+const H := 1080.0
+## Экранный масштаб HUD: HUD рисуется в логическом пространстве 640 по высоте.
+const HUD_S := 1080.0 / 640.0
 
 @export_group("Карта (мир)")
-@export var world_size := Vector2(960.0, 640.0) : set = _set_world_size
+@export var world_size := Vector2(1920.0, 1080.0) : set = _set_world_size
 @export var decor_count := 60
 @export var camera_zoom := 1.0
 @export_group("Баланс")
@@ -109,8 +111,8 @@ var rain_tick_t := 2.0
 var crowd_t := 4.0
 
 var rng := RandomNumberGenerator.new()
-var ww := 960.0
-var wh := 640.0
+var ww := 1920.0
+var wh := 1080.0
 var cam: Camera2D = null
 var hud_layer: CanvasLayer = null
 var dbg_panel: Node = null
@@ -155,6 +157,7 @@ func _ready() -> void:
 	add_child(hud_layer)
 	hud.get_parent().remove_child(hud)
 	hud_layer.add_child(hud)
+	hud.scale = Vector2(HUD_S, HUD_S)
 	cam = Camera2D.new()
 	cam.zoom = Vector2.ONE * maxf(0.25, camera_zoom)
 	add_child(cam)

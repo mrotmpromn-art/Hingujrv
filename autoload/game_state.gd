@@ -161,8 +161,8 @@ const LOCATIONS := [
 	{"name": "Выжженная земля", "desc": "жара — ты теряешь 1.5 HP/сек", "ground": Color("7a5a40"), "spot": Color("64483a"), "spot2": Color("6e5240"), "grass": Color("4c382c"), "crack": Color(0.24, 0.14, 0.08, 0.65), "accent": Color("ff8a4a"), "kinds": [0, 2, 3], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.0, "armor": 1.0, "food": 1.0, "spikes": 1.0, "dark": false, "burn": 1.5},
 	{"name": "Логово Колосса", "desc": "логово — зомби бьют на 20% больнее", "ground": Color("3a3026"), "spot": Color("2c241c"), "spot2": Color("342a20"), "grass": Color("221c14"), "crack": Color(0.1, 0.08, 0.06, 0.8), "accent": Color("c04030"), "kinds": [3, 5, 4], "zspeed": 1.0, "pspeed": 1.0, "zhp": 1.0, "zdmg": 1.2, "armor": 1.0, "food": 1.0, "spikes": 1.0, "dark": false, "burn": 0.0},
 ]
-var world_w := 960.0
-var world_h := 640.0
+var world_w := 1920.0
+var world_h := 1080.0
 
 const MODES := ["Одиночный", "Арена"]
 
