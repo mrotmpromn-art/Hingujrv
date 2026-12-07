@@ -80,7 +80,7 @@ const H := 640.0
 @export var anomaly_adrenaline_speed := 1.4
 @export var anomaly_mend_hp := 3.0
 @export_group("Тьма")
-@export var fog_vision_radius := 300.0
+@export var fog_vision_radius := 120.0
 @export var cave_vision_radius := 260.0
 @export_group("Помощник босса")
 @export var familiar_count := 1

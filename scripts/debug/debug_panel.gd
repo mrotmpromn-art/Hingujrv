@@ -409,7 +409,7 @@ func _build_tab_visual() -> void:
 	_slider(vb, "Размер хитбокса игрока (x)", 0.3, 1.5, 0.05, 1.0, _gget("dbg_player_radius"), _gset("dbg_player_radius"))
 	_check(vb, "Коллизия между зомби", true, _gcheck("dbg_zombie_collision"), _gcheck_set("dbg_zombie_collision"))
 	_slider(vb, "Радиус отталкивания зомби (x)", 0.5, 2.0, 0.05, 1.0, _gget("dbg_separate_mult"), _gset("dbg_separate_mult"))
-	_slider(vb, "Радиус обзора во время Тьмы (px)", 50.0, 1000.0, 10.0, 300.0, func() -> float: return float(Game.vision_fog), _set_vision, "%.0f")
+	_slider(vb, "Радиус обзора во время Тьмы (px)", 50.0, 1000.0, 10.0, 120.0, func() -> float: return float(Game.vision_fog), _set_vision, "%.0f")
 
 
 func _build_tab_weather() -> void:
