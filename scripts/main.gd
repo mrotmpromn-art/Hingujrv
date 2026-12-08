@@ -131,10 +131,10 @@ func setup_net() -> void:
 		return
 	var sp := MultiplayerSpawner.new()
 	sp.name = "NetSpawner"
-	sp.spawn_path = Game.net_container.get_path()
 	sp.spawn_function = Game.net_spawn_func
 	sp.spawn_limit = 0
 	add_child(sp)
+	sp.spawn_path = Game.net_container.get_path()
 	Game.net_spawner = sp
 
 

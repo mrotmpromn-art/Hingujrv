@@ -419,7 +419,8 @@ func rpc_xp(level: int, xp: int, kills: int) -> void:
 ## Баф оружия с учётом персональных кооп-бафов.
 func weapon_buff_for(windex: int, pl: Node = null) -> String:
 	if net_active and pl != null:
-		return str(coop_weapon_buffs.get("%d_%d" % [windex, int(pl.name)]))
+		var v = coop_weapon_buffs.get("%d_%d" % [windex, int(pl.name)])
+		return str(v) if v != null else ""
 	return weapon_buff(windex)
 
 
@@ -440,6 +441,12 @@ func net_spawn_node(node: Node, node_name := "") -> Node:
 			var v = node.get(p.name)
 			if _net_serializable(v):
 				props[p.name] = v
+	if node is Node2D:
+		props["position"] = node.position
+		props["rotation"] = node.rotation
+		props["scale"] = node.scale
+		props["modulate"] = node.modulate
+		props["visible"] = node.visible
 	for m in node.get_meta_list():
 		var mv = node.get_meta(m)
 		if _net_serializable(mv) or mv is PackedVector2Array:

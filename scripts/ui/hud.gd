@@ -632,7 +632,7 @@ func _draw_weapon_select() -> void:
 	_center("Выберите персональный баф (клавиши 1-5):", H / 2.0 - 84.0, 13, Color("c7b48a"))
 	var opts := ["Без бафа"]
 	for k in Game.WBUFF_KINDS:
-		var info: Dictionary = Game.WBUFF_INFO[Game.WBUFF_KINDS[k]]
+		var info: Dictionary = Game.WBUFF_INFO[k]
 		opts.append("%s — %s" % [info.name, info.desc])
 	for i in opts.size():
 		var chosen := false
