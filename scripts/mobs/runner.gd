@@ -19,7 +19,7 @@ var dash_t := 0.0
 var dash_side := 1.0
 
 
-func _extra_ai(delta: float, player, d: float, dir: Vector2, slow: float) -> void:
+func _extra_ai(delta: float, _player, d: float, dir: Vector2, slow: float) -> void:
 	dash_cd = maxf(0.0, dash_cd - delta)
 	if dash_t > 0.0:
 		dash_t -= delta

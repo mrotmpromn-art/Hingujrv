@@ -302,9 +302,9 @@ func _physics_process(delta: float) -> void:
 		if Game.state == Game.State.PLAY or Game.state == Game.State.DEATH:
 			players = Game.physics_group("player")
 		if players.size() > 0:
-			if Game.net_active:
-				var own = Game.player
-				target = own.position if is_instance_valid(own) else players[0].position
+			var own = Game.player
+			if is_instance_valid(own):
+				target = own.position
 			else:
 				var acc := Vector2.ZERO
 				for pl in players:
@@ -713,7 +713,7 @@ func rpc_weapon_choice(choice: int) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func rpc_open_weapon_select(widx: int) -> void:
+func rpc_open_weapon_select(_widx: int) -> void:
 	if multiplayer.is_server():
 		return
 	Game.weapon_select_open = true

@@ -245,11 +245,11 @@ func _pat_cross(delta: float) -> void:
 
 func _draw() -> void:
 	super._draw()
-	var wob := sin(Time.get_ticks_msec() / 1000.0 * 4.0) * 2.0
+	var wob_l := sin(Time.get_ticks_msec() / 1000.0 * 4.0) * 2.0
 	if not has_meta("has_custom_img"):
 		draw_circle(Vector2(0.0, 4.0), 36.0, Color("3a4a1e"))
-		draw_circle(Vector2(-14.0, -6.0 + wob), 16.0, Color("4a5c26"))
-		draw_circle(Vector2(13.0, -2.0 - wob), 18.0, Color("44541f"))
+		draw_circle(Vector2(-14.0, -6.0 + wob_l), 16.0, Color("4a5c26"))
+		draw_circle(Vector2(13.0, -2.0 - wob_l), 18.0, Color("44541f"))
 		draw_circle(Vector2(0.0, 10.0), 15.0, Color("50602c"))
 		for e in [Vector2(-20.0, -12.0 + wob), Vector2(16.0, -8.0 - wob), Vector2(2.0, -20.0)]:
 			draw_circle(e, 3.0, Color("ffd040"))

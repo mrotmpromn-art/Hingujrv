@@ -204,6 +204,14 @@ func set_state(new_state: int) -> void:
 	state_changed.emit(new_state)
 
 
+func request_damage_number(pos: Vector2, amount: float, color: Color) -> void:
+	damage_number_requested.emit(pos, amount, color)
+
+
+func request_ring(pos: Vector2, color: Color, radius: float) -> void:
+	ring_requested.emit(pos, color, radius)
+
+
 func request_blood(pos: Vector2, color: Color, count: int) -> void:
 	blood_requested.emit(pos, color, count)
 

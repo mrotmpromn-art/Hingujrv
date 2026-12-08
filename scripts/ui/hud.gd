@@ -213,11 +213,11 @@ func _custom_weapon_icon(idx: int, center: Vector2, target_h: float) -> bool:
 	return true
 
 
-func _weapon_icon(idx: int, center: Vector2, scale: float) -> void:
+func _weapon_icon(idx: int, center: Vector2, scl: float) -> void:
 	for part in _gun_parts(idx):
 		var pts := PackedVector2Array()
 		for v in part.p:
-			pts.append(center + (Vector2(v.x, v.y) - Vector2(24.0, 1.5)) * scale)
+			pts.append(center + (Vector2(v.x, v.y) - Vector2(24.0, 1.5)) * scl)
 		draw_colored_polygon(pts, part.c)
 
 

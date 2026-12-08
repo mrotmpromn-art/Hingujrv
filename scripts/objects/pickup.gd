@@ -39,7 +39,7 @@ func _ready() -> void:
 		custom_spr = Game.apply_custom_sprite(self, _custom_slug(), 24.0, Vector2(0.0, -2.0))
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	if custom_spr != null:
 		custom_spr.position.y = -2.0 + sin(Time.get_ticks_msec() / 1000.0 * 3.0) * 0.6
 	if Game.state == Game.State.PLAY and not Game.paused and kind != "rifle" and kind != "pistol":

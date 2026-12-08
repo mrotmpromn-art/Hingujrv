@@ -92,10 +92,10 @@ func _draw() -> void:
 	if has_meta("has_custom_img"):
 		return
 	var t := Time.get_ticks_msec() / 1000.0
-	var wob := sin(t * 3.0) * 2.0
+	var wob_l := sin(t * 3.0) * 2.0
 	draw_circle(Vector2(0.0, 6.0), 36.0, Color("1a1030"))
-	draw_circle(Vector2(-13.0, -6.0 + wob), 15.0, Color("241845"))
-	draw_circle(Vector2(13.0, -4.0 - wob), 17.0, Color("2a1c50"))
+	draw_circle(Vector2(-13.0, -6.0 + wob_l), 15.0, Color("241845"))
+	draw_circle(Vector2(13.0, -4.0 - wob_l), 17.0, Color("2a1c50"))
 	draw_circle(Vector2.ZERO, 12.0 + 2.0 * sin(t * 5.0), Color(0.55, 0.35, 0.95, 0.8))
 	draw_circle(Vector2.ZERO, 6.0, Color(0.1, 0.0, 0.2))
 	for e in [Vector2(-18.0, -14.0 + wob), Vector2(18.0, -12.0 - wob)]:

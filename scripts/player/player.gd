@@ -194,7 +194,6 @@ func _apply_custom_skin(body_s: Sprite2D, head_s: Sprite2D, legs_col: Color) -> 
 	if body_s == null:
 		return
 	var tex := Game.custom_skin
-	var tw := maxf(1.0, float(tex.get_width()))
 	var th := maxf(1.0, float(tex.get_height()))
 	var k := 34.0 / th
 	body_s.texture = tex
@@ -379,7 +378,6 @@ func _tick(delta: float) -> void:
 					Sfx.play("reload")
 					Sfx.play_reload(i)
 	reloading = cur_reload()
-	var rl = weapon().get("reload")
 	reload_total = _reload_time(weapon())
 	var firing := false
 	if _local_input():

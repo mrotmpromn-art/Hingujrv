@@ -32,24 +32,24 @@ func spawn_zone(pos: Vector2, r: float, dur: float, d: float, col: Color, slowp 
 	Game.net_spawn_node(zn)
 
 
-func spawn_marker(pos: Vector2, warn: float, brad: float, dmg: float, trk := 0.6, cause := "ракетный удар") -> void:
+func spawn_marker(pos: Vector2, warn: float, brad: float, dmg_amt: float, trk := 0.6, cause := "ракетный удар") -> void:
 	var m = MarkerScene.instantiate()
 	m.position = pos
 	m.warn = warn * Game.dbg_telegraph
 	m.blast_radius = brad
-	m.damage = dmg
+	m.damage = dmg_amt
 	m.track = trk
 	m.cause = cause
 	Sfx.play("warn", 0.5)
 	Game.net_spawn_node(m)
 
 
-func orb(angle: float, spd: float, dmg: float, mode := "frost", size := 1.0) -> void:
+func orb(angle: float, spd: float, dmg_amt: float, mode := "frost", size := 1.0) -> void:
 	var s = OrbScene.instantiate()
 	s.mode = mode
 	s.position = position + Vector2(cos(angle), sin(angle)) * (radius + 8.0)
 	s.velocity = Vector2(cos(angle), sin(angle)) * spd * Game.dbg_proj_speed
-	s.damage = dmg
+	s.damage = dmg_amt
 	s.size = size
 	if mode == "frost":
 		s.slow_time = 2.5
@@ -58,14 +58,14 @@ func orb(angle: float, spd: float, dmg: float, mode := "frost", size := 1.0) -> 
 	Game.net_spawn_node(s)
 
 
-func fan(count: int, spread: float, spd: float, dmg: float, mode := "frost", size := 1.0, base := 9999.0) -> void:
+func fan(count: int, spread: float, spd: float, dmg_amt: float, mode := "frost", size := 1.0, base := 9999.0) -> void:
 	var aim := base
 	if base > 1000.0:
 		var pl = _nearest_player()
 		aim = (pl.position - position).angle() if pl != null else 0.0
 	for k in count:
 		var a := aim - spread / 2.0 + spread * float(k) / float(maxi(1, count - 1))
-		orb(a, spd, dmg, mode, size)
+		orb(a, spd, dmg_amt, mode, size)
 
 
 func nearest_zombies(count: int) -> Array:
