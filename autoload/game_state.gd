@@ -479,7 +479,12 @@ func physics_group(group: String) -> Array:
 		_pg_cache.clear()
 	if not _pg_cache.has(group):
 		_pg_cache[group] = get_tree().get_nodes_in_group(group)
-	return _pg_cache[group]
+	var arr: Array = _pg_cache[group]
+	for n in arr:
+		if not is_instance_valid(n):
+			_pg_cache[group] = arr.filter(func(v): return is_instance_valid(v))
+			return _pg_cache[group]
+	return arr
 
 
 func process_group(group: String) -> Array:
@@ -489,7 +494,12 @@ func process_group(group: String) -> Array:
 		_pr_cache.clear()
 	if not _pr_cache.has(group):
 		_pr_cache[group] = get_tree().get_nodes_in_group(group)
-	return _pr_cache[group]
+	var arr: Array = _pr_cache[group]
+	for n in arr:
+		if not is_instance_valid(n):
+			_pr_cache[group] = arr.filter(func(v): return is_instance_valid(v))
+			return _pr_cache[group]
+	return arr
 
 
 func push_msg(text: String, color: Color = Color("f2e4c0")) -> void:

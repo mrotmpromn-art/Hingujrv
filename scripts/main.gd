@@ -147,6 +147,7 @@ func _clear_entities() -> void:
 		if child != hud and child != hud_layer and child != dbg_panel and child != cam \
 				and child != Game.net_container and child != Game.net_spawner:
 			child.queue_free()
+	Game.player = null
 	if Game.net_container != null and is_instance_valid(Game.net_container):
 		if not Game.net_active or multiplayer.is_server():
 			for c in Game.net_container.get_children():

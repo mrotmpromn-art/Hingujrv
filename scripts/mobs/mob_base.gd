@@ -75,7 +75,7 @@ func _nearest_player():
 	var best = null
 	var bd := 1000000000.0
 	for p in Game.physics_group("player"):
-		if p.get("dead"):
+		if not is_instance_valid(p) or p.get("dead"):
 			continue
 		var d = position.distance_squared_to(p.position)
 		if d < bd:
