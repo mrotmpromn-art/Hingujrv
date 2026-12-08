@@ -151,6 +151,8 @@ func _ready() -> void:
 		hurt.connect(mn._on_player_hurt)
 	if Game.net_active and is_multiplayer_authority():
 		Game.player = self
+	elif not Game.net_active and (Game.player == null or not is_instance_valid(Game.player)):
+		Game.player = self
 
 
 func _net_peer_id() -> int:
