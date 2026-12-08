@@ -54,6 +54,8 @@ func _draw() -> void:
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * rate)
 	if fast:
 		draw_circle(Vector2.ZERO, radius + 6.0, Color(1.0, 0.15, 0.1, 0.25 + pulse * 0.35))
+	if has_meta("has_custom_img"):
+		return
 	draw_circle(Vector2(0.0, 2.0), 12.0, Color("7a6a4a"))
 	draw_circle(Vector2(0.0, 2.0), 7.0, Color(1.0, 0.45, 0.2, 0.5 + pulse * 0.4))
 	for dy in [-9.0, -5.0, -1.0]:

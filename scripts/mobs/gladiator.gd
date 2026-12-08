@@ -86,13 +86,14 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	super._draw()
 	var t := Time.get_ticks_msec() / 1000.0
-	draw_circle(Vector2(0.0, 8.0), 32.0, Color("3a2a10"))
-	draw_circle(Vector2(0.0, -2.0), 26.0, Color("5a6a2a"))
-	draw_circle(Vector2(-9.0, -6.0), 6.0, Color("c8d090"))
-	draw_circle(Vector2(9.0, -6.0), 6.0, Color("c8d090"))
-	draw_circle(Vector2(-9.0, -6.0), 2.6, Color("ff5040"))
-	draw_circle(Vector2(9.0, -6.0), 2.6, Color("ff5040"))
-	draw_line(Vector2(-12.0, 6.0), Vector2(12.0, 6.0), Color("2a1c08"), 5.0)
+	if not has_meta("has_custom_img"):
+		draw_circle(Vector2(0.0, 8.0), 32.0, Color("3a2a10"))
+		draw_circle(Vector2(0.0, -2.0), 26.0, Color("5a6a2a"))
+		draw_circle(Vector2(-9.0, -6.0), 6.0, Color("c8d090"))
+		draw_circle(Vector2(9.0, -6.0), 6.0, Color("c8d090"))
+		draw_circle(Vector2(-9.0, -6.0), 2.6, Color("ff5040"))
+		draw_circle(Vector2(9.0, -6.0), 2.6, Color("ff5040"))
+		draw_line(Vector2(-12.0, 6.0), Vector2(12.0, 6.0), Color("2a1c08"), 5.0)
 	if shield_t > 0.0:
 		var a := shield_dir.angle()
 		var pulse := 0.5 + 0.3 * absf(sin(t * 10.0))

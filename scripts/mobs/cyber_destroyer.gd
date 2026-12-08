@@ -103,14 +103,15 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	super._draw()
 	var t := Time.get_ticks_msec() / 1000.0
-	draw_circle(Vector2(0.0, 6.0), 30.0, Color("20242a"))
-	draw_circle(Vector2(0.0, -2.0), 25.0, Color("3a4250"))
-	draw_rect(Rect2(-18.0, -10.0, 36.0, 10.0), Color("505a6a"))
-	draw_circle(Vector2(-8.0, -5.0), 3.0, Color("ff5040", 0.5 + 0.5 * sin(t * 8.0)))
-	draw_circle(Vector2(0.0, -5.0), 3.0, Color("ff5040", 0.5 + 0.5 * sin(t * 8.0 + 1.0)))
-	draw_circle(Vector2(8.0, -5.0), 3.0, Color("ff5040", 0.5 + 0.5 * sin(t * 8.0 + 2.0)))
-	for k in 3:
-		draw_line(Vector2(-14.0 + k * 14.0, 8.0), Vector2(-14.0 + k * 14.0, 18.0), Color("606878"), 4.0)
+	if not has_meta("has_custom_img"):
+		draw_circle(Vector2(0.0, 6.0), 30.0, Color("20242a"))
+		draw_circle(Vector2(0.0, -2.0), 25.0, Color("3a4250"))
+		draw_rect(Rect2(-18.0, -10.0, 36.0, 10.0), Color("505a6a"))
+		draw_circle(Vector2(-8.0, -5.0), 3.0, Color("ff5040", 0.5 + 0.5 * sin(t * 8.0)))
+		draw_circle(Vector2(0.0, -5.0), 3.0, Color("ff5040", 0.5 + 0.5 * sin(t * 8.0 + 1.0)))
+		draw_circle(Vector2(8.0, -5.0), 3.0, Color("ff5040", 0.5 + 0.5 * sin(t * 8.0 + 2.0)))
+		for k in 3:
+			draw_line(Vector2(-14.0 + k * 14.0, 8.0), Vector2(-14.0 + k * 14.0, 18.0), Color("606878"), 4.0)
 	if laser_state == 1:
 		var dirv := Vector2(cos(laser_angle), sin(laser_angle))
 		draw_line(Vector2.ZERO, dirv * 2000.0, Color(1.0, 0.2, 0.15, 0.3 + 0.2 * sin(t * 14.0)), 2.0)

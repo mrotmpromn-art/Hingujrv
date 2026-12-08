@@ -40,6 +40,8 @@ func _draw() -> void:
 	draw_circle(Vector2(-2.5, -15.0), 1.3, Color("2a2010"))
 	draw_circle(Vector2(2.5, -15.0), 1.3, Color("2a2010"))
 	draw_rect(Rect2(-3.0, -19.0, 6.0, 3.0), Color("4a3a20"))
+	if has_meta("has_custom_img"):
+		return
 	var dirv := Vector2.RIGHT
 	var player = _nearest_player()
 	if player != null:

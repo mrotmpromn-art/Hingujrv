@@ -30,6 +30,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if has_meta("has_custom_img"):
+		return
 	draw_circle(Vector2.ZERO, 7.0, Color(0.75, 1.0, 0.55, 0.5))
 	draw_circle(Vector2.ZERO, 4.0, Color(0.85, 1.0, 0.65, 0.9))
 	for a in [0.4, 1.9, 3.3, 4.8]:

@@ -53,6 +53,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if has_meta("has_custom_img"):
+		return
 	if state == 1 and owner_boss != null and is_instance_valid(owner_boss):
 		var off: Vector2 = owner_boss.position - position
 		for k in 6:

@@ -26,6 +26,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if has_meta("has_custom_img"):
+		return
 	var fade := clampf(duration / 1.0, 0.0, 1.0)
 	draw_circle(Vector2.ZERO, pool_radius, Color(0.5, 0.75, 0.15, 0.30 * fade))
 	draw_circle(Vector2.ZERO, pool_radius * 0.7, Color(0.62, 0.85, 0.22, 0.35 * fade))

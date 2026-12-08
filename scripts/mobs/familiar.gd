@@ -140,6 +140,8 @@ func _haste_pulse() -> void:
 
 func _draw() -> void:
 	super._draw()
+	if has_meta("has_custom_img"):
+		return
 	var t := Time.get_ticks_msec() / 1000.0
 	var hover := sin(t * 5.0) * 2.0
 	var body_col := Color("c8c0a8") if hit_t <= 0.0 else Color(2.0, 1.6, 1.6)

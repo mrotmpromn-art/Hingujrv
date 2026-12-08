@@ -52,6 +52,8 @@ func _bounce() -> void:
 
 
 func _draw() -> void:
+	if has_meta("has_custom_img"):
+		return
 	var dirv := velocity.normalized()
 	var pts := PackedVector2Array([dirv * 10.0, dirv.rotated(2.5) * 5.0, -dirv * 7.0, dirv.rotated(-2.5) * 5.0])
 	draw_colored_polygon(pts, Color(0.7, 0.88, 1.0, 0.95))

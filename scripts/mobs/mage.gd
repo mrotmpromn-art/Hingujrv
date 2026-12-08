@@ -64,16 +64,17 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	super._draw()
-	draw_polygon(PackedVector2Array([Vector2(-10.0, 12.0), Vector2(-7.0, -8.0), Vector2(0.0, -12.0), Vector2(7.0, -8.0), Vector2(10.0, 12.0)]), PackedColorArray([Color("4a3468"), Color("5c4480"), Color("5c4480"), Color("5c4480"), Color("4a3468")]))
-	draw_circle(Vector2(0.0, -14.0), 6.0, Color("6a8a4a"))
-	draw_line(Vector2(-6.0, -4.0), Vector2(-13.0, 4.0), Color("5a7a3a"), 4.0)
-	draw_line(Vector2(6.0, -4.0), Vector2(13.0, 4.0), Color("5a7a3a"), 4.0)
-	draw_circle(Vector2(-13.0, 4.0), 2.5, Color("6a8a4a"))
-	draw_circle(Vector2(13.0, 4.0), 2.5, Color("6a8a4a"))
-	draw_circle(Vector2(-2.0, -15.0), 1.2, Color("e0c0ff"))
-	draw_circle(Vector2(2.0, -15.0), 1.2, Color("e0c0ff"))
-	draw_line(Vector2(10.0, -6.0), Vector2(16.0, -18.0), Color("3a2a54"), 2.5)
-	draw_circle(Vector2(16.0, -19.0), 3.0, Color("c090ff"))
+	if not has_meta("has_custom_img"):
+		draw_polygon(PackedVector2Array([Vector2(-10.0, 12.0), Vector2(-7.0, -8.0), Vector2(0.0, -12.0), Vector2(7.0, -8.0), Vector2(10.0, 12.0)]), PackedColorArray([Color("4a3468"), Color("5c4480"), Color("5c4480"), Color("5c4480"), Color("4a3468")]))
+		draw_circle(Vector2(0.0, -14.0), 6.0, Color("6a8a4a"))
+		draw_line(Vector2(-6.0, -4.0), Vector2(-13.0, 4.0), Color("5a7a3a"), 4.0)
+		draw_line(Vector2(6.0, -4.0), Vector2(13.0, 4.0), Color("5a7a3a"), 4.0)
+		draw_circle(Vector2(-13.0, 4.0), 2.5, Color("6a8a4a"))
+		draw_circle(Vector2(13.0, 4.0), 2.5, Color("6a8a4a"))
+		draw_circle(Vector2(-2.0, -15.0), 1.2, Color("e0c0ff"))
+		draw_circle(Vector2(2.0, -15.0), 1.2, Color("e0c0ff"))
+		draw_line(Vector2(10.0, -6.0), Vector2(16.0, -18.0), Color("3a2a54"), 2.5)
+		draw_circle(Vector2(16.0, -19.0), 3.0, Color("c090ff"))
 	if cast_flash > 0.0:
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 10.0)
 		draw_circle(Vector2.ZERO, 22.0 + pulse * 7.0, Color(0.7, 0.4, 1.0, 0.22))

@@ -90,14 +90,15 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	super._draw()
 	var t := Time.get_ticks_msec() / 1000.0
-	draw_circle(Vector2(0.0, 6.0), 26.0, Color("1e3040"))
-	draw_circle(Vector2(0.0, -2.0), 21.0, Color("2a4a60"))
-	draw_circle(Vector2(-7.0, -8.0), 3.0, Color("cfeaff"))
-	draw_circle(Vector2(7.0, -8.0), 3.0, Color("cfeaff"))
-	draw_circle(Vector2(0.0, 0.0), 5.0, Color(0.5, 0.78, 1.0, 0.6 + 0.3 * sin(t * 4.0)))
-	for k in 5:
-		var a := TAU * float(k) / 5.0 + t * 0.6
-		draw_line(Vector2(cos(a), sin(a)) * 20.0, Vector2(cos(a), sin(a)) * 30.0, Color(0.75, 0.9, 1.0, 0.8), 2.0)
+	if not has_meta("has_custom_img"):
+		draw_circle(Vector2(0.0, 6.0), 26.0, Color("1e3040"))
+		draw_circle(Vector2(0.0, -2.0), 21.0, Color("2a4a60"))
+		draw_circle(Vector2(-7.0, -8.0), 3.0, Color("cfeaff"))
+		draw_circle(Vector2(7.0, -8.0), 3.0, Color("cfeaff"))
+		draw_circle(Vector2(0.0, 0.0), 5.0, Color(0.5, 0.78, 1.0, 0.6 + 0.3 * sin(t * 4.0)))
+		for k in 5:
+			var a := TAU * float(k) / 5.0 + t * 0.6
+			draw_line(Vector2(cos(a), sin(a)) * 20.0, Vector2(cos(a), sin(a)) * 30.0, Color(0.75, 0.9, 1.0, 0.8), 2.0)
 	if prison_state == 1:
 		var pulse := 0.5 + 0.35 * absf(sin(t * 8.0))
 		draw_arc(prison_center - position, prison_r, prison_gap + 0.38, prison_gap + TAU - 0.38, 48, Color(0.6, 0.85, 1.0, pulse), 8.0)

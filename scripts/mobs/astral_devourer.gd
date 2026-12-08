@@ -81,6 +81,8 @@ func _fire_burst(angle: float) -> void:
 
 func _draw() -> void:
 	super._draw()
+	if has_meta("has_custom_img"):
+		return
 	var t := Time.get_ticks_msec() / 1000.0
 	var wob := sin(t * 3.0) * 2.0
 	draw_circle(Vector2(0.0, 6.0), 36.0, Color("1a1030"))

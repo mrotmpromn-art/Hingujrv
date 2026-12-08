@@ -28,6 +28,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if has_meta("has_custom_img"):
+		return
 	var dirv := velocity.normalized()
 	var pulse := 0.5 + 0.5 * sin(t * 10.0)
 	draw_line(-dirv * 16.0, Vector2.ZERO, Color(1.0, 0.55, 0.3, 0.55), 3.5)

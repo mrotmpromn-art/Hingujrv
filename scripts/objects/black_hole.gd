@@ -35,6 +35,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if has_meta("has_custom_img"):
+		return
 	var tsec := Time.get_ticks_msec() / 1000.0
 	var pulse := 0.7 + 0.3 * sin(tsec * 10.0)
 	draw_circle(Vector2.ZERO, 34.0, Color(0.05, 0.0, 0.1, 0.85))

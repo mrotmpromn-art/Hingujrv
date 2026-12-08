@@ -31,6 +31,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if has_meta("has_custom_img"):
+		return
 	draw_line(Vector2(-7.0, -4.0), Vector2(7.0, -4.0), Color("2c2434"), 3.0)
 	draw_line(Vector2(7.0, -4.0), Vector2(-7.0, 4.0), Color("403455"), 3.0)
 	draw_line(Vector2(-7.0, 4.0), Vector2(7.0, 4.0), Color("2c2434"), 3.0)

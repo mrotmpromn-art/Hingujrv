@@ -110,6 +110,8 @@ func _chain_lightning(from: Node2D) -> void:
 
 
 func _draw() -> void:
+	if has_meta("has_custom_img"):
+		return
 	var dirv := velocity.normalized()
 	draw_line(-dirv * 9.0, Vector2.ZERO, Color(1.0, 0.85, 0.4, 0.4), 2.0)
 	if splash > 0.0:

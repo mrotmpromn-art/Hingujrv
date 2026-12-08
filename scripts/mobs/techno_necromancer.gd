@@ -107,15 +107,16 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	super._draw()
 	var t := Time.get_ticks_msec() / 1000.0
-	draw_circle(Vector2(0.0, 6.0), 26.0, Color("20242e"))
-	draw_circle(Vector2(0.0, -2.0), 21.0, Color("2a3040"))
-	draw_rect(Rect2(-14.0, -12.0, 28.0, 12.0), Color("3a4a6a"))
-	draw_line(Vector2(-14.0, -6.0), Vector2(14.0, -6.0), Color(0.44, 0.78, 1.0, 0.6 + 0.4 * sin(t * 6.0)), 2.0)
-	draw_circle(Vector2(-7.0, -2.0), 3.0, Color("70c8ff"))
-	draw_circle(Vector2(7.0, -2.0), 3.0, Color("70c8ff"))
-	for k in 4:
-		var a := TAU * float(k) / 4.0 + t * 1.2
-		draw_line(Vector2(cos(a), sin(a)) * 24.0, Vector2(cos(a), sin(a)) * 34.0, Color(0.63, 0.56, 1.0, 0.7), 2.0)
+	if not has_meta("has_custom_img"):
+		draw_circle(Vector2(0.0, 6.0), 26.0, Color("20242e"))
+		draw_circle(Vector2(0.0, -2.0), 21.0, Color("2a3040"))
+		draw_rect(Rect2(-14.0, -12.0, 28.0, 12.0), Color("3a4a6a"))
+		draw_line(Vector2(-14.0, -6.0), Vector2(14.0, -6.0), Color(0.44, 0.78, 1.0, 0.6 + 0.4 * sin(t * 6.0)), 2.0)
+		draw_circle(Vector2(-7.0, -2.0), 3.0, Color("70c8ff"))
+		draw_circle(Vector2(7.0, -2.0), 3.0, Color("70c8ff"))
+		for k in 4:
+			var a := TAU * float(k) / 4.0 + t * 1.2
+			draw_line(Vector2(cos(a), sin(a)) * 24.0, Vector2(cos(a), sin(a)) * 34.0, Color(0.63, 0.56, 1.0, 0.7), 2.0)
 	if _dome_active():
 		draw_arc(Vector2.ZERO, radius + 16.0 + 3.0 * sin(t * 5.0), 0.0, TAU, 32, Color(0.55, 0.8, 1.0, 0.4), 3.0)
 	if teleport_flash > 0.0:

@@ -79,14 +79,15 @@ func _draw() -> void:
 	super._draw()
 	var t := Time.get_ticks_msec() / 1000.0
 	var pulse := 0.35 + 0.4 * absf(sin(t * 9.0))
-	draw_circle(Vector2(0.0, 6.0), 30.0, Color("5a1e1e"))
-	draw_circle(Vector2(0.0, -4.0), 24.0, Color("6e2626"))
-	draw_rect(Rect2(-20.0, -16.0, 40.0, 22.0), Color("3a1414"))
-	draw_line(Vector2(-14.0, -8.0), Vector2(-4.0, -8.0), Color("d0d0d0"), 3.0)
-	draw_line(Vector2(4.0, -8.0), Vector2(14.0, -8.0), Color("d0d0d0"), 3.0)
-	draw_circle(Vector2(-8.0, 2.0), 3.0, Color("ffd040"))
-	draw_circle(Vector2(8.0, 2.0), 3.0, Color("ffd040"))
-	draw_line(Vector2(-10.0, 12.0), Vector2(10.0, 12.0), Color("802020"), 4.0)
+	if not has_meta("has_custom_img"):
+		draw_circle(Vector2(0.0, 6.0), 30.0, Color("5a1e1e"))
+		draw_circle(Vector2(0.0, -4.0), 24.0, Color("6e2626"))
+		draw_rect(Rect2(-20.0, -16.0, 40.0, 22.0), Color("3a1414"))
+		draw_line(Vector2(-14.0, -8.0), Vector2(-4.0, -8.0), Color("d0d0d0"), 3.0)
+		draw_line(Vector2(4.0, -8.0), Vector2(14.0, -8.0), Color("d0d0d0"), 3.0)
+		draw_circle(Vector2(-8.0, 2.0), 3.0, Color("ffd040"))
+		draw_circle(Vector2(8.0, 2.0), 3.0, Color("ffd040"))
+		draw_line(Vector2(-10.0, 12.0), Vector2(10.0, 12.0), Color("802020"), 4.0)
 	if dash_phase == 1:
 		var half := dash_dir * 560.0
 		draw_line(Vector2.ZERO, half, Color(1.0, 0.2, 0.1, pulse), 40.0)

@@ -140,13 +140,14 @@ func _draw() -> void:
 	var pulse := 0.5 + 0.3 * absf(sin(t * 6.0))
 	if raged:
 		draw_circle(Vector2.ZERO, radius + 14.0 + 4.0 * sin(t * 9.0), Color(1.0, 0.25, 0.15, 0.18))
-	draw_circle(Vector2(0.0, 10.0), 42.0, Color("16121e"))
-	draw_circle(Vector2(0.0, -4.0), 36.0, Color("221a30"))
-	for k in 6:
-		var a := TAU * float(k) / 6.0 + t * 0.5
-		draw_line(Vector2(cos(a), sin(a)) * 30.0, Vector2(cos(a), sin(a)) * 44.0, Color(0.44, 0.78, 1.0, 0.6), 2.5)
-	draw_circle(Vector2.ZERO, 14.0 + 2.0 * sin(t * 5.0), Color(0.45, 0.75, 1.0, 0.7 * pulse))
-	draw_circle(Vector2.ZERO, 6.0, Color(0.9, 0.97, 1.0, 0.8))
+	if not has_meta("has_custom_img"):
+		draw_circle(Vector2(0.0, 10.0), 42.0, Color("16121e"))
+		draw_circle(Vector2(0.0, -4.0), 36.0, Color("221a30"))
+		for k in 6:
+			var a := TAU * float(k) / 6.0 + t * 0.5
+			draw_line(Vector2(cos(a), sin(a)) * 30.0, Vector2(cos(a), sin(a)) * 44.0, Color(0.44, 0.78, 1.0, 0.6), 2.5)
+		draw_circle(Vector2.ZERO, 14.0 + 2.0 * sin(t * 5.0), Color(0.45, 0.75, 1.0, 0.7 * pulse))
+		draw_circle(Vector2.ZERO, 6.0, Color(0.9, 0.97, 1.0, 0.8))
 	if laser_on:
 		for k in beam_count:
 			var dirv := Vector2(cos(beam_angle + TAU * float(k) / float(beam_count)), sin(beam_angle + TAU * float(k) / float(beam_count)))

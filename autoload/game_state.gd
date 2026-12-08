@@ -271,6 +271,8 @@ func weapon_slug(i: int) -> String:
 ## Дочерний узел Sprite2D со своей картинкой (custom/<имя>.png) поверх объекта.
 ## target_h — высота картинки в пикселях мира, offset — смещение от центра.
 ## Если файла нет, ничего не добавляет и возвращает null.
+## Готовая картинка заменяет кодовую графику: узел помечается метой has_custom_img
+## (скрипты пропускают свою отрисовку), дочерний "Visual" скрывается.
 func apply_custom_sprite(node: Node2D, slug: String, target_h: float, offset := Vector2.ZERO) -> Sprite2D:
 	var tex := custom_tex(slug)
 	if tex == null:
@@ -282,6 +284,10 @@ func apply_custom_sprite(node: Node2D, slug: String, target_h: float, offset := 
 	s.scale = Vector2(k, k)
 	s.position = offset
 	node.add_child(s)
+	node.set_meta("has_custom_img", true)
+	var vis: Node = node.get_node_or_null("Visual")
+	if vis is Node2D:
+		(vis as Node2D).visible = false
 	return s
 
 

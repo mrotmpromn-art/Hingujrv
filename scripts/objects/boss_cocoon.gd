@@ -56,9 +56,10 @@ func _hatch() -> void:
 
 func _draw() -> void:
 	var pulse := 1.0 + 0.08 * sin(Time.get_ticks_msec() / 1000.0 * 8.0)
-	draw_circle(Vector2.ZERO, radius * pulse, Color(1.5, 1.2, 1.4) if hit_t > 0.0 else Color(0.55, 0.3, 0.45))
-	draw_circle(Vector2.ZERO, radius * 0.55, Color(0.75, 0.45, 0.6))
-	draw_arc(Vector2.ZERO, radius + 3.0, 0.0, TAU, 20, Color(0.9, 0.6, 0.75, 0.6), 1.5)
+	if not has_meta("has_custom_img"):
+		draw_circle(Vector2.ZERO, radius * pulse, Color(1.5, 1.2, 1.4) if hit_t > 0.0 else Color(0.55, 0.3, 0.45))
+		draw_circle(Vector2.ZERO, radius * 0.55, Color(0.75, 0.45, 0.6))
+		draw_arc(Vector2.ZERO, radius + 3.0, 0.0, TAU, 20, Color(0.9, 0.6, 0.75, 0.6), 1.5)
 	var frac := clampf(1.0 - t / hatch_time, 0.0, 1.0)
 	draw_arc(Vector2.ZERO, radius + 7.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 20, Color("ff70a0"), 2.5)
 

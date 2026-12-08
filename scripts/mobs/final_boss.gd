@@ -305,18 +305,19 @@ func _die() -> void:
 
 
 func _draw() -> void:
-	_draw_arm(true)
-	_draw_arm(false)
-	var head_col := Color("5a7a3a") if hit_t <= 0.0 else Color("c0e0a0")
-	draw_circle(Vector2.ZERO, HEAD_R + 6.0, Color("42591f"))
-	draw_circle(Vector2.ZERO, HEAD_R, head_col)
-	draw_circle(Vector2(-18.0, 10.0), 7.0, Color("ff5040"))
-	draw_circle(Vector2(18.0, 10.0), 7.0, Color("ff5040"))
-	draw_circle(Vector2(-18.0, 10.0), 3.0, Color("201008"))
-	draw_circle(Vector2(18.0, 10.0), 3.0, Color("201008"))
-	draw_rect(Rect2(-20.0, 30.0, 40.0, 14.0), Color("201408"))
-	for k in 4:
-		draw_polygon(PackedVector2Array([Vector2(-18.0 + k * 10.0, 30.0), Vector2(-14.0 + k * 10.0, 30.0), Vector2(-16.0 + k * 10.0, 40.0), Vector2(-20.0 + k * 10.0, 40.0)]), PackedColorArray([Color("d8d0b0"), Color("d8d0b0"), Color("d8d0b0"), Color("d8d0b0")]))
+	if not has_meta("has_custom_img"):
+		_draw_arm(true)
+		_draw_arm(false)
+		var head_col := Color("5a7a3a") if hit_t <= 0.0 else Color("c0e0a0")
+		draw_circle(Vector2.ZERO, HEAD_R + 6.0, Color("42591f"))
+		draw_circle(Vector2.ZERO, HEAD_R, head_col)
+		draw_circle(Vector2(-18.0, 10.0), 7.0, Color("ff5040"))
+		draw_circle(Vector2(18.0, 10.0), 7.0, Color("ff5040"))
+		draw_circle(Vector2(-18.0, 10.0), 3.0, Color("201008"))
+		draw_circle(Vector2(18.0, 10.0), 3.0, Color("201008"))
+		draw_rect(Rect2(-20.0, 30.0, 40.0, 14.0), Color("201408"))
+		for k in 4:
+			draw_polygon(PackedVector2Array([Vector2(-18.0 + k * 10.0, 30.0), Vector2(-14.0 + k * 10.0, 30.0), Vector2(-16.0 + k * 10.0, 40.0), Vector2(-20.0 + k * 10.0, 40.0)]), PackedColorArray([Color("d8d0b0"), Color("d8d0b0"), Color("d8d0b0"), Color("d8d0b0")]))
 	if Game.state != Game.State.PLAY or pausing or not hell_enabled:
 		return
 	var t := Time.get_ticks_msec() / 1000.0

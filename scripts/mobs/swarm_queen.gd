@@ -71,6 +71,8 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	super._draw()
+	if has_meta("has_custom_img"):
+		return
 	var t := Time.get_ticks_msec() / 1000.0
 	var wob := sin(t * 2.5) * 2.0
 	draw_circle(Vector2(0.0, 10.0), 30.0, Color("4a2040"))

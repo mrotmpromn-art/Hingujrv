@@ -29,6 +29,8 @@ func take_damage_from(amount: float, _from_pos: Vector2) -> void:
 
 func _draw() -> void:
 	super._draw()
+	if has_meta("has_custom_img"):
+		return
 	draw_circle(Vector2(0.0, 3.0), 13.0, Color("5a6258"))
 	draw_rect(Rect2(-9.0, -6.0, 18.0, 14.0), Color("3a4636"))
 	draw_polygon(PackedVector2Array([Vector2(-9.0, -6.0), Vector2(9.0, -6.0), Vector2(7.0, 8.0), Vector2(-7.0, 8.0)]), PackedColorArray([Color("2c352a"), Color("33402f"), Color("33402f"), Color("2c352a")]))

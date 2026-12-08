@@ -99,14 +99,15 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	super._draw()
 	var t := Time.get_ticks_msec() / 1000.0
-	draw_circle(Vector2(0.0, 6.0), 26.0, Color("2a3a18"))
-	draw_circle(Vector2(0.0, -2.0), 21.0, Color("4a5c20"))
-	draw_circle(Vector2(0.0, -8.0), 9.0, Color("c8b090"))
-	draw_circle(Vector2(-6.0, -10.0), 2.4, Color("402818"))
-	draw_circle(Vector2(6.0, -10.0), 2.4, Color("402818"))
-	draw_circle(Vector2(0.0, -2.0), 3.0, Color(0.48, 0.87, 0.42, 0.5 + 0.4 * sin(t * 7.0)))
-	draw_rect(Rect2(-22.0, -6.0, 8.0, 18.0), Color("607030"))
-	draw_rect(Rect2(14.0, -6.0, 8.0, 18.0), Color("607030"))
+	if not has_meta("has_custom_img"):
+		draw_circle(Vector2(0.0, 6.0), 26.0, Color("2a3a18"))
+		draw_circle(Vector2(0.0, -2.0), 21.0, Color("4a5c20"))
+		draw_circle(Vector2(0.0, -8.0), 9.0, Color("c8b090"))
+		draw_circle(Vector2(-6.0, -10.0), 2.4, Color("402818"))
+		draw_circle(Vector2(6.0, -10.0), 2.4, Color("402818"))
+		draw_circle(Vector2(0.0, -2.0), 3.0, Color(0.48, 0.87, 0.42, 0.5 + 0.4 * sin(t * 7.0)))
+		draw_rect(Rect2(-22.0, -6.0, 8.0, 18.0), Color("607030"))
+		draw_rect(Rect2(14.0, -6.0, 8.0, 18.0), Color("607030"))
 	if jet_t > 0.0:
 		for k in 3:
 			draw_circle(Vector2(randf_range(-8.0, 8.0), 26.0 + randf_range(0.0, 12.0)), 5.0, Color(1.0, 0.6, 0.1, 0.5))
