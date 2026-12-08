@@ -279,6 +279,7 @@ func _net_puppet_tick(delta: float) -> void:
 func _tick(delta: float) -> void:
 	tick_frame += 1
 	net_pos = position
+	position = position.clamp(Vector2(10.0, 10.0), Vector2(Game.world_w - 10.0, Game.world_h - 10.0))
 	if downed:
 		downed_t -= delta
 		if downed_t <= 0.0:

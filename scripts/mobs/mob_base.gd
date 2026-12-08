@@ -207,6 +207,8 @@ func _dark_hidden() -> bool:
 func _separate_from_zombies() -> void:
 	if is_boss or not Game.dbg_zombie_collision:
 		return
+	if Engine.get_physics_frames() % 2 != int(get_instance_id() % 2):
+		return
 	var my_pos := position
 	for z in Game.physics_group("zombies"):
 		if z == self or not is_instance_valid(z) or z.hp <= 0.0 or z.is_boss:
