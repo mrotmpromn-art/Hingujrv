@@ -15,6 +15,12 @@ var hit_t := 0.0
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		if hp <= 0.0:
+			queue_free()
+			return
+		queue_redraw()
+		return
 	if Game.paused:
 		return
 	if Game.state != Game.State.PLAY:
@@ -46,7 +52,7 @@ func _hatch() -> void:
 		f.max_hp = maxf(20.0, f.max_hp * Game.weaken)
 		f.hp = f.max_hp
 		f.speed = 150.0
-		get_parent().add_child(f)
+		Game.net_spawn_node(f)
 		if get_parent().has_method("_on_mob_died"):
 			f.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
 	Sfx.play("squish")

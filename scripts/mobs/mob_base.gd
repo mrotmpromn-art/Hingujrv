@@ -75,6 +75,8 @@ func _nearest_player():
 	var best = null
 	var bd := 1000000000.0
 	for p in Game.physics_group("player"):
+		if p.get("dead"):
+			continue
 		var d = position.distance_squared_to(p.position)
 		if d < bd:
 			bd = d
@@ -211,6 +213,15 @@ func _separate_from_zombies() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		visible = not _dark_hidden()
+		_animate()
+		queue_redraw()
+		return
 	if Game.paused:
 		queue_redraw()
 		return
@@ -313,7 +324,7 @@ func _spit(dir: Vector2) -> void:
 	a.position = position + dir * (radius + 6.0)
 	a.velocity = dir * spit_speed * Game.dbg_proj_speed
 	a.damage = maxf(1.0, dmg)
-	get_parent().add_child(a)
+	Game.net_spawn_node(a)
 	Sfx.play("spit")
 
 

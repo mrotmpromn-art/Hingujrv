@@ -16,6 +16,9 @@ var age := 0.0
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		queue_redraw()
+		return
 	if Game.paused:
 		return
 	if Game.state != Game.State.PLAY:
@@ -32,7 +35,7 @@ func _physics_process(delta: float) -> void:
 					p._start_slow(0.4, slow_mult)
 				if blur:
 					Game.blur_amount = minf(1.0, Game.blur_amount + 2.5 * delta)
-				p.hp -= dps * delta
+				p.drain_hp(dps * delta)
 				if p.hp <= 0.0:
 					p._die(cause)
 	queue_redraw()

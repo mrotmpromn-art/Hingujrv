@@ -12,6 +12,9 @@ var t := 0.0
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		queue_redraw()
+		return
 	if Game.paused:
 		return
 	if Game.state != Game.State.PLAY:

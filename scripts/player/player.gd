@@ -94,6 +94,17 @@ var heart_t := 0.0
 var vel := Vector2.ZERO
 var prev_pos := Vector2.ZERO
 
+## Сеть (кооп): состояние нокдауна/воскрешения и интерполяция удалённого игрока.
+const DOWNED_TIME := 15.0
+const REVIVE_TIME := 3.0
+var net_pos := Vector2.ZERO
+var coop_tint := Color.WHITE
+var _puppet_gun_idx := -1
+var downed := false
+var downed_t := 0.0
+var revive_progress := 0.0
+var reviving := false
+
 var visual: Node2D = null
 
 
@@ -102,6 +113,11 @@ func _set_body_size(v: float) -> void:
 var gun: Node2D = null
 var leg_l: Polygon2D = null
 var leg_r: Polygon2D = null
+
+
+func _enter_tree() -> void:
+	if Game.net_active and str(name).is_valid_int():
+		set_multiplayer_authority(str(name).to_int())
 
 
 func _ready() -> void:
@@ -126,6 +142,24 @@ func _ready() -> void:
 	speed *= float(Game.loc().pspeed)
 	hp = max_hp
 	prev_pos = position
+	if Game.net_active:
+		coop_tint = Color(1.25, 0.9, 0.55) if str(name) != "1" else Color.WHITE
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn != null:
+		died.connect(mn._on_player_died.bind(player_index))
+		shot_fired.connect(mn._on_player_shot)
+		hurt.connect(mn._on_player_hurt)
+	if Game.net_active and is_multiplayer_authority():
+		Game.player = self
+
+
+func _net_peer_id() -> int:
+	return str(name).to_int() if str(name).is_valid_int() else 1
+
+
+## Этот игрок управляется с этой машины? (локальный игрок или одиночная игра)
+func _local_input() -> bool:
+	return player_index == 0 or Game.game_mode == 1 or (Game.net_active and is_multiplayer_authority())
 
 
 var body_default_tex: Texture2D = null
@@ -219,13 +253,36 @@ func select_weapon(i: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		_net_puppet_tick(delta)
+		queue_redraw()
+		return
+	if Game.net_active and dead:
+		queue_redraw()
+		return
 	if Game.state == Game.State.PLAY and not Game.paused:
 		_tick(delta)
 	queue_redraw()
 
 
+## Удалённый игрок: плавная интерполяция к сетевой позиции (MultiplayerSynchronizer пишет net_pos).
+func _net_puppet_tick(delta: float) -> void:
+	position = position.lerp(net_pos, minf(1.0, delta * 14.0))
+	if gun != null and weapon_index != _puppet_gun_idx:
+		_puppet_gun_idx = weapon_index
+		_build_gun()
+	_animate()
+
+
 func _tick(delta: float) -> void:
 	tick_frame += 1
+	net_pos = position
+	if downed:
+		downed_t -= delta
+		if downed_t <= 0.0:
+			_die("напарник не успел на помощь")
+			return
+		_tick_revive(delta)
 	if god_mode and hp > 0.0:
 		hp = max_hp
 	stun_time = maxf(0.0, stun_time - delta)
@@ -239,7 +296,7 @@ func _tick(delta: float) -> void:
 		dashing -= delta
 		position += dash_dir * speed * dash_speed_mult * Game.dbg_player_speed * delta
 		position = position.clamp(Vector2(10.0, 10.0), Vector2(Game.world_w - 10.0, Game.world_h - 10.0))
-	if player_index == 0:
+	if _local_input():
 		if Input.is_physical_key_pressed(KEY_W):
 			dir.y -= 1.0
 		if Input.is_physical_key_pressed(KEY_S):
@@ -269,10 +326,10 @@ func _tick(delta: float) -> void:
 	muzzle_t = maxf(0.0, muzzle_t - delta)
 	var slow := slow_mult if slow_time > 0.0 else 1.0
 	if dir != Vector2.ZERO and dashing <= 0.0:
-		position += dir.normalized() * speed * Game.anomaly_pspeed_mult * slow * Game.dbg_player_speed * delta
+		position += dir.normalized() * speed * (0.3 if downed else 1.0) * Game.anomaly_pspeed_mult * slow * Game.dbg_player_speed * delta
 		position = position.clamp(Vector2(10.0, 10.0), Vector2(Game.world_w - 10.0, Game.world_h - 10.0))
 		walk_t += 0.3
-	if player_index == 0:
+	if _local_input() and (player_index == 0 or Game.net_active):
 		aim = (get_global_mouse_position() - position).angle()
 	elif dir != Vector2.ZERO:
 		aim = dir.angle()
@@ -322,11 +379,11 @@ func _tick(delta: float) -> void:
 	var rl = weapon().get("reload")
 	reload_total = _reload_time(weapon())
 	var firing := false
-	if player_index == 0:
+	if _local_input():
 		firing = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	else:
 		firing = Input.is_physical_key_pressed(KEY_SLASH)
-	if firing and has_rifle and fire_cd <= 0.0 and reloading <= 0.0:
+	if firing and has_rifle and fire_cd <= 0.0 and reloading <= 0.0 and not downed and not Game.weapon_select_open:
 		if player_index == 1 or not HOTBAR.has_point(get_global_mouse_position()):
 			if cur_mag() > 0 or Game.dbg_infinite_ammo:
 				if not Game.dbg_infinite_ammo:
@@ -346,6 +403,8 @@ func _tick(delta: float) -> void:
 			Game.request_blood(position + Vector2(randf_range(-8.0, 8.0), -14.0), Color("7dff6a"), 1)
 		if hp <= 0.0:
 			_die(poison_cause)
+	if Game.net_active:
+		reviving = _local_input() and not downed and not dead and Input.is_physical_key_pressed(KEY_E) and _near_downed_partner()
 	if delta > 0.0:
 		vel = (position - prev_pos) / delta
 		prev_pos = position
@@ -363,23 +422,31 @@ func _animate() -> void:
 	visual.scale.x = -1.0 if cos(aim) < 0.0 else 1.0
 	if gun != null:
 		gun.rotation = aim if visual.scale.x > 0.0 else PI - aim
+	var mcol := Color.WHITE
 	if poison_time > 0.0:
-		visual.modulate = Color(0.72, 1.15, 0.62)
+		mcol = Color(0.72, 1.15, 0.62)
 	elif burn_time > 0.0:
-		visual.modulate = Color(1.4, 0.85, 0.55)
+		mcol = Color(1.4, 0.85, 0.55)
 	elif slow_time > 0.0:
-		visual.modulate = Color(0.65, 0.8, 1.3)
+		mcol = Color(0.65, 0.8, 1.3)
 	elif invuln > 0.0 and tick_frame % 8 < 4:
-		visual.modulate = Color(1.7, 1.2, 1.2)
-	else:
-		visual.modulate = Color.WHITE
+		mcol = Color(1.7, 1.2, 1.2)
+	elif downed:
+		mcol = Color(1.4, 0.6, 0.6)
+	visual.modulate = mcol * coop_tint
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if Game.state != Game.State.PLAY:
 		return
+	if Game.weapon_select_open:
+		if _local_input() and event is InputEventKey and event.pressed and not event.echo:
+			if event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_5:
+				_submit_weapon_choice(int(event.physical_keycode) - int(KEY_1))
+				get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if player_index == 1:
+		if not _local_input() and Game.game_mode == 1:
 			match event.physical_keycode:
 				KEY_PERIOD:
 					_reload()
@@ -421,7 +488,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Рывок: быстрый бросок в направлении движения (или прицела) с i-frames.
 func dash() -> void:
-	if dashing > 0.0 or dash_cd > 0.0:
+	if dashing > 0.0 or dash_cd > 0.0 or downed or Game.weapon_select_open:
 		return
 	var mv := Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_W):
@@ -454,9 +521,14 @@ func _shoot() -> void:
 		b.splash = float(w.splash)
 		b.splash_radius = float(w.radius)
 		b.pierce = int(w.pierce)
-		b.buff_kind = Game.weapon_buff(weapon_index)
+		b.buff_kind = Game.weapon_buff_for(weapon_index, self)
 		b.shooter = self
-		get_parent().add_child(b)
+		if Game.net_active and not multiplayer.is_server():
+			var mn = get_tree().get_first_node_in_group("main")
+			if mn != null:
+				mn.rpc_id(1, "rpc_request_shot", b.position, b.velocity, b.damage, b.splash, b.splash_radius, b.pierce, b.buff_kind)
+		else:
+			Game.net_spawn_node(b)
 	shot_fired.emit()
 	Sfx.play_shot(weapon_index)
 
@@ -536,15 +608,20 @@ func use_super() -> void:
 	super_cd_max = super_cooldown
 	super_cd = super_cd_max
 	super_ring_t = 0.0
-	for z in Game.physics_group("zombies"):
-		if z.is_boss:
-			continue
-		var zrad: float = super_ring_radius + float(z.radius)
-		if position.distance_squared_to(z.position) < zrad * zrad:
-			z.take_damage(dmg)
-			if z.hp > 0.0 and not z.no_knockback:
-				var push = (z.position - position).normalized()
-				z.position += push * 60.0
+	if Game.net_active and not multiplayer.is_server():
+		var mn = get_tree().get_first_node_in_group("main")
+		if mn != null:
+			mn.rpc_id(1, "rpc_request_super", position, super_ring_radius, dmg)
+	else:
+		for z in Game.physics_group("zombies"):
+			if z.is_boss:
+				continue
+			var zrad: float = super_ring_radius + float(z.radius)
+			if position.distance_squared_to(z.position) < zrad * zrad:
+				z.take_damage(dmg)
+				if z.hp > 0.0 and not z.no_knockback:
+					var push = (z.position - position).normalized()
+					z.position += push * 60.0
 	Game.request_blood(position, Color("ffd0a0"), 24)
 	Sfx.play("shock")
 	Sfx.play("boom")
@@ -585,23 +662,52 @@ func _p2_aim() -> float:
 
 
 func _start_poison(cause: String, time := POISON_TIME, dps := POISON_DPS) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		rpc_id(get_multiplayer_authority(), "net_status", "poison", time, dps, cause)
+		return
 	poison_time = time
 	poison_dps = dps
 	poison_cause = cause
 
 
 func _start_burn(cause: String, time := 3.0, dps := 6.0) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		rpc_id(get_multiplayer_authority(), "net_status", "burn", time, dps, cause)
+		return
 	burn_time = maxf(burn_time, time)
 	burn_dps = maxf(burn_dps, dps)
 	burn_cause = cause
 
 
 func _start_slow(time := 2.5, mult := 0.55) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		rpc_id(get_multiplayer_authority(), "net_status", "slow", time, mult, "")
+		return
 	if slow_time > 0.0:
 		slow_mult = minf(slow_mult, mult)
 	else:
 		slow_mult = mult
 	slow_time = maxf(slow_time, time)
+
+
+## Плавное снятие HP (лазеры, лучи, зоны) — маршрутизируется владельцу игрока.
+func drain_hp(amount: float, cause := "мир пустоши") -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		rpc_id(get_multiplayer_authority(), "net_drain", amount, cause)
+		return
+	if dead or downed:
+		return
+	hp -= amount
+	hurt.emit()
+	if hp <= 0.0:
+		_down_or_die(cause)
+
+
+func apply_stun(t: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		rpc_id(get_multiplayer_authority(), "net_stun", t)
+		return
+	stun_time = maxf(stun_time, t)
 
 
 func _food_poison(cause: String) -> void:
@@ -616,14 +722,36 @@ func _food_poison(cause: String) -> void:
 
 
 func interact() -> void:
+	if Game.net_active and not multiplayer.is_server():
+		var mn = get_tree().get_first_node_in_group("main")
+		if mn != null:
+			mn.rpc_id(1, "rpc_request_interact")
+		for p in Game.physics_group("pickup"):
+			if (p.kind == "rifle" or p.kind == "pistol") and position.distance_to(p.position) < 60.0:
+				give_rifle()
+				return
+		for z in Game.physics_group("zombies"):
+			if z.dormant and position.distance_squared_to(z.position) < 3600.0:
+				give_rifle()
+				return
+		return
+	do_interact()
+
+
+## Логика взаимодействия (подбор оружия у мёртвого). На хосте вызывается и за клиентов.
+func do_interact() -> void:
 	for p in Game.physics_group("pickup"):
 		if (p.kind == "rifle" or p.kind == "pistol") and position.distance_to(p.position) < 60.0:
+			if Game.net_active and not multiplayer.is_server():
+				return
 			p.queue_free()
 			give_rifle()
 			Game.push_msg("Пистолет в руках. Пора.", Color("ffe9a0"))
 			return
 	for z in Game.physics_group("zombies"):
 		if z.dormant and position.distance_squared_to(z.position) < 3600.0:
+			if Game.net_active and not multiplayer.is_server():
+				return
 			z.wake_up()
 			give_rifle()
 			Game.push_msg("Ты забрал ружьё у бывшего человека.", Color("ffe9a0"))
@@ -660,14 +788,152 @@ func unlock_weapon(idx: int) -> void:
 
 
 func take_damage(dmg: float, cause: String) -> void:
-	if dead or invuln > 0.0:
+	if Game.net_active and not is_multiplayer_authority():
+		rpc_id(get_multiplayer_authority(), "net_damage", dmg, cause)
+		return
+	if dead or downed or invuln > 0.0:
 		return
 	hp -= dmg
 	invuln = 0.5
 	Sfx.play("hurt")
 	hurt.emit()
 	if hp <= 0.0:
-		_die(cause)
+		_down_or_die(cause)
+
+
+## В коопе падение HP до нуля — нокдаун на 15 секунд; финальная смерть только после него.
+func _down_or_die(cause: String) -> void:
+	if Game.net_active and not downed and not dead:
+		downed = true
+		hp = 0.0
+		downed_t = DOWNED_TIME
+		revive_progress = 0.0
+		invuln = 0.0
+		Sfx.play("death")
+		Game.push_msg("Напарник в нокдауне! Подойди и держи E (3 сек) — или он погибнет.", Color("ff8080"))
+		return
+	_die(cause)
+
+
+func _revive_me() -> void:
+	downed = false
+	revive_progress = 0.0
+	hp = max_hp * 0.5
+	invuln = 1.5
+	Game.push_msg("Напарник поднят! +50% HP.", Color("9adf8a"))
+	Sfx.play("heal")
+
+
+func _near_downed_partner() -> bool:
+	for p in Game.physics_group("player"):
+		if p != self and is_instance_valid(p) and p.get("downed") and not p.get("dead"):
+			if position.distance_squared_to(p.position) < 3600.0:
+				return true
+	return false
+
+
+## Шкала воскрешения: наполняется, пока живой напарник держит E рядом (3 секунды).
+func _tick_revive(delta: float) -> void:
+	var helper := false
+	for p in Game.physics_group("player"):
+		if p != self and is_instance_valid(p) and p.get("reviving") and not p.get("dead") and not p.get("downed"):
+			if position.distance_squared_to(p.position) < 3600.0:
+				helper = true
+				break
+	if helper:
+		revive_progress = minf(1.0, revive_progress + delta / REVIVE_TIME)
+		if revive_progress >= 1.0:
+			_revive_me()
+	else:
+		revive_progress = maxf(0.0, revive_progress - delta * 0.5)
+
+
+func _submit_weapon_choice(choice: int) -> void:
+	if not Game.weapon_select_open:
+		return
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn == null:
+		return
+	if Game.net_active and not multiplayer.is_server():
+		mn.rpc_id(1, "rpc_weapon_choice", choice)
+		Game.weapon_choices[multiplayer.get_unique_id()] = choice
+	else:
+		mn.submit_weapon_choice(_net_peer_id(), choice)
+
+
+## Эффект предмета, применённый хостом (лут подбирает первый коснувшийся).
+func apply_pickup(kind: String, windex: int) -> void:
+	match kind:
+		"ammo":
+			reserve += Game.ammo_per_pickup
+			Game.push_msg("+%d патронов (общий запас)" % Game.ammo_per_pickup, Color("ffe9a0"))
+		"medkit":
+			inv_medkit += 1
+			Game.push_msg("Подобрана аптечка (3 — использовать)", Color("c0ffd0"))
+		"canned":
+			inv_canned += 1
+			Game.push_msg("Подобраны консервы (1 — съесть)")
+		"fish":
+			inv_fish += 1
+			Game.push_msg("Подобрана рыба. Есть риск… (2 — съесть)")
+		"boots":
+			apply_boots()
+		"weapon":
+			unlock_weapon(windex)
+		"wbuff":
+			var bk: String = Game.apply_weapon_buff(weapon_index)
+			if bk != "":
+				Game.push_msg("БАФ ОРУЖИЯ: %s — %s" % [Game.WBUFF_INFO[bk].name, Game.WBUFF_INFO[bk].desc], Color("ffd060"))
+			else:
+				Game.push_msg("Бафов больше нет — все уже использованы.", Color("c7b48a"))
+	Sfx.play("pick")
+
+
+func _from_server() -> bool:
+	return multiplayer.get_remote_sender_id() == 1
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func net_damage(dmg: float, cause: String) -> void:
+	if _from_server():
+		take_damage(dmg, cause)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func net_drain(amount: float, cause: String) -> void:
+	if _from_server():
+		drain_hp(amount, cause)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func net_stun(t: float) -> void:
+	if _from_server():
+		apply_stun(t)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func net_status(kind: String, time: float, power: float, cause: String) -> void:
+	if not _from_server():
+		return
+	match kind:
+		"slow":
+			_start_slow(time, power)
+		"burn":
+			_start_burn(cause, time, power)
+		"poison":
+			_start_poison(cause, time, power)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func net_unlock_weapon(idx: int) -> void:
+	if _from_server():
+		unlock_weapon(idx)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func net_pickup(kind: String, windex: int) -> void:
+	if _from_server():
+		apply_pickup(kind, windex)
 
 
 func apply_level_up() -> void:
@@ -689,7 +955,10 @@ func _die(cause: String) -> void:
 	if dead:
 		return
 	dead = true
+	downed = false
 	hp = 0.0
+	if Game.net_active:
+		visible = false
 	died.emit(cause)
 
 
@@ -777,10 +1046,17 @@ func _draw() -> void:
 		var mp := md * 34.0
 		draw_colored_polygon(PackedVector2Array([mp + md * 14.0, mp + md.rotated(2.4) * 7.0, mp + md.rotated(-2.4) * 7.0]), Color(1.0, 0.9, 0.4, 0.85))
 		draw_circle(mp + md * 6.0, 6.0, Color(1.0, 0.75, 0.25, 0.7))
-	if Game.game_mode != 0:
-		draw_string(ThemeDB.fallback_font, Vector2(-30.0, -50.0), "ИГРОК %d" % (player_index + 1), HORIZONTAL_ALIGNMENT_CENTER, 60.0, 10, Color("ffe9a0") if player_index == 0 else Color("8ac0ff"))
+	if Game.game_mode == 1 or Game.net_active:
+		var pid := _net_peer_id()
+		var pcol := Color("ffe9a0") if pid == 1 else Color("ffa040")
+		draw_string(ThemeDB.fallback_font, Vector2(-30.0, -50.0), "P1" if pid == 1 else "P2", HORIZONTAL_ALIGNMENT_CENTER, 60.0, 10, pcol)
 		draw_rect(Rect2(-16.0, -46.0, 32.0, 4.0), Color(0.0, 0.0, 0.0, 0.55))
 		draw_rect(Rect2(-16.0, -46.0, 32.0 * clampf(hp / max_hp, 0.0, 1.0), 4.0), Color("ff5040") if hp <= 30.0 else Color("6adf4a"))
+	if downed:
+		draw_rect(Rect2(-8.0, -42.0, 16.0, 4.0), Color("ff3030"))
+		draw_rect(Rect2(-2.0, -48.0, 4.0, 16.0), Color("ff3030"))
+		draw_arc(Vector2.ZERO, 21.0, -PI / 2.0, -PI / 2.0 + TAU * revive_progress, 24, Color("7adf6a"), 3.0)
+		draw_string(ThemeDB.fallback_font, Vector2(-20.0, -34.0), "%d" % int(ceil(maxf(0.0, downed_t))), HORIZONTAL_ALIGNMENT_CENTER, 40.0, 11, Color("ff8080"))
 	draw_string(ThemeDB.fallback_font, Vector2(-20.0, -28.0), "УР. %d" % Game.player_level, HORIZONTAL_ALIGNMENT_CENTER, 40.0, 10, Color(1.0, 1.0, 1.0, 0.8))
 	if boots_count > 0:
 		draw_rect(Rect2(-8.0, 20.0, 7.0, 5.0), Color("5c3d1c"))

@@ -41,6 +41,14 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	wob += 9.0 * delta
 	hit_t = maxf(0.0, hit_t - delta)
 	cast_flash = maxf(0.0, cast_flash - delta)
@@ -104,7 +112,7 @@ func _spawn_shot(player, mode: String, spd: float, dmg: float, ang_off := 0.0) -
 	s.burn_dps = fire_burn_dps
 	s.slow_time = frost_slow_time
 	s.slow_mult = frost_slow_mult
-	get_parent().add_child(s)
+	Game.net_spawn_node(s)
 	Sfx.play("spit")
 
 
@@ -121,7 +129,7 @@ func _spawn_fan(player, count: int, mode: String, spd: float, dmg: float, spread
 		s.burn_dps = fire_burn_dps
 		s.slow_time = frost_slow_time
 		s.slow_mult = frost_slow_mult
-		get_parent().add_child(s)
+		Game.net_spawn_node(s)
 	Sfx.play("spit")
 
 

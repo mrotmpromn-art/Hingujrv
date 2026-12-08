@@ -28,7 +28,7 @@ func _spit(dir: Vector2) -> void:
 	b.position = position + dir * (radius + 10.0)
 	b.velocity = dir * maxf(bullet_speed_min, float(w.speed) * bullet_speed_frac)
 	b.damage = maxf(1.0, float(w.dmg) * dmg_cut)
-	get_parent().add_child(b)
+	Game.net_spawn_node(b)
 	Sfx.play("shot")
 
 

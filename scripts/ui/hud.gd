@@ -33,13 +33,29 @@ func _gear_rect() -> Rect2:
 	return Rect2(W - 108.0, 12.0, 44.0, 36.0)
 
 
+func _net_leave_rect() -> Rect2:
+	return Rect2(W / 2.0 - 140.0, H / 2.0 + 58.0, 280.0, 34.0)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if Game.state != Game.State.PLAY:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var mpos := to_local(get_global_mouse_position())
 		if _pause_rect().has_point(mpos):
-			Game.paused = not Game.paused
+			if Game.net_active:
+				var mn = get_tree().get_first_node_in_group("main")
+				if mn != null:
+					mn.request_pause_toggle()
+			else:
+				Game.paused = not Game.paused
+			Sfx.play("ui")
+			get_viewport().set_input_as_handled()
+			return
+		if Game.net_active and Game.paused and _net_leave_rect().has_point(mpos):
+			var mn2 = get_tree().get_first_node_in_group("main")
+			if mn2 != null:
+				mn2.request_leave_session()
 			Sfx.play("ui")
 			get_viewport().set_input_as_handled()
 			return
@@ -103,6 +119,8 @@ func _draw() -> void:
 	match Game.state:
 		Game.State.MENU:
 			_draw_menu()
+		Game.State.LOBBY:
+			_draw_lobby()
 		Game.State.STORY:
 			_draw_story()
 		Game.State.PLAY:
@@ -246,6 +264,60 @@ func _draw_menu() -> void:
 		_center("[ ENTER — начать ]", H - 50.0, 20, Color("e8d5a8"))
 
 
+## Лобби кооператива: выбор роли, панель хоста, панель клиента.
+func _draw_lobby() -> void:
+	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.04, 0.03, 0.015, 0.9))
+	_center("КООПЕРАТИВ (2 ИГРОКА)", 90.0, 34, Color("c8a03a"))
+	var pan := Rect2(W / 2.0 - 250.0, 130.0, 500.0, 380.0)
+	_panel(pan)
+	_rrect_line(pan, 12.0, Color("6b5a3e"), 2.0)
+	if Net.active:
+		if Net.is_host():
+			_center("ПАНЕЛЬ ХОСТА", 170.0, 20, Color("ffe9a0"))
+			_center("Ваш адрес (продиктуйте напарнику):", 215.0, 14, Color("c7b48a"))
+			_center(Net.host_address_line(), 250.0, 24, Color("9adf8a"))
+			var extra := ""
+			for a in Net.local_addresses():
+				if a != Net.host_address_line().split(":")[0]:
+					extra += "  " + a
+			if extra != "":
+				_center("Также: " + extra.strip_edges(), 280.0, 12, Color("8a6f3c"))
+			_center("Порт: %d (UDP, пробросьте или используйте VPN)" % Net.lobby_port, 306.0, 13, Color("8a6f3c"))
+			_center(Net.lobby_status, 350.0, 15, Color("ffe9a0") if _blink() else Color("c7b48a"))
+			if Net.client_id() > 0:
+				_center("[ ENTER — начать матч ]", 400.0, 18, Color("9adf8a") if _blink() else Color("6adf4a"))
+			_center("ESC — отмена", 430.0, 12, Color("6b5a3e"))
+		else:
+			_center("ПАНЕЛЬ КЛИЕНТА", 170.0, 20, Color("ffe9a0"))
+			_center("Подключено к хосту. Ожидание старта матча…", 230.0, 15, Color("ffe9a0") if _blink() else Color("c7b48a"))
+			_center("ESC — отключиться", 430.0, 12, Color("6b5a3e"))
+		_center(Net.lobby_error, H - 60.0, 14, Color("ff8060"))
+		return
+	if Net.lobby_role == 0:
+		_center("Выберите роль (W/S), затем ENTER:", 200.0, 16, Color("c7b48a"))
+		var roles := ["ХОСТ — создать игру", "КЛИЕНТ — подключиться к хосту"]
+		for i in roles.size():
+			_center(roles[i], 260.0 + i * 44.0, 19, Color("ffe9a0") if _blink() else Color("c7b48a"))
+		_center("ESC — назад в меню", 430.0, 12, Color("6b5a3e"))
+	elif Net.lobby_role == 1:
+		_center("ПАНЕЛЬ ХОСТА", 200.0, 20, Color("ffe9a0"))
+		_center("[ ENTER — создать игру на порту %d ]" % Net.lobby_port, 280.0, 17, Color("9adf8a") if _blink() else Color("6adf4a"))
+		_center("ESC — назад", 430.0, 12, Color("6b5a3e"))
+	else:
+		_center("ПАНЕЛЬ КЛИЕНТА", 200.0, 20, Color("ffe9a0"))
+		_center("IP хоста (введите цифры и точки):", 250.0, 14, Color("c7b48a"))
+		var ipd := Rect2(W / 2.0 - 180.0, 268.0, 360.0, 40.0)
+		_rrect(ipd, 8.0, Color(0.02, 0.02, 0.02, 0.85))
+		_rrect_line(ipd, 8.0, Color("ffe9a0"), 1.5)
+		var cur := Net.lobby_ip + ("_" if _blink() else "")
+		_center(cur, 294.0, 20, Color("9adf8a"))
+		_center("Порт: %d · [ ENTER — подключиться ]" % Net.lobby_port, 350.0, 15, Color("ffe9a0") if _blink() else Color("c7b48a"))
+		_center("Для двух окон на одном ПК введите 127.0.0.1", 380.0, 12, Color("8a6f3c"))
+		_center("ESC — назад", 430.0, 12, Color("6b5a3e"))
+	if Net.lobby_error != "":
+		_center(Net.lobby_error, H - 40.0, 14, Color("ff8060"))
+
+
 func _draw_story() -> void:
 	draw_rect(Rect2(0.0, 0.0, W, H), Color("0d0b08"))
 	_center("ПУСТОШЬ ПОМНИТ", 110.0, 26, Color("8a6f3c"))
@@ -342,10 +414,21 @@ func _draw_play_hud() -> void:
 		draw_rect(Rect2(0.0, band, band, H - band * 2.0), vc)
 		draw_rect(Rect2(W - band, band, band, H - band * 2.0), vc)
 		_center("ЗДОРОВЬЕ НА ИСХОДЕ!", H - 150.0, 15, Color("ff6a5a", 0.6 + 0.3 * sin(t * 9.0)))
+	if Game.net_active:
+		_draw_partner_ui(p)
+	if Game.weapon_select_open:
+		_draw_weapon_select()
 	if Game.paused:
 		draw_rect(Rect2(0.0, 0.0, W, H), Color(0.0, 0.0, 0.0, 0.55))
 		_center("ПАУЗА", H / 2.0 - 10.0, 46, Color("ffe9a0"))
 		_center("ESC или кнопка — продолжить", H / 2.0 + 34.0, 16, Color("c7b48a"))
+		if Game.net_active:
+			var lr := _net_leave_rect()
+			var hov: bool = lr.has_point(to_local(get_global_mouse_position()))
+			_rrect(lr, 10.0, Color(0.3, 0.08, 0.06, 0.9) if hov else Color(0.16, 0.05, 0.04, 0.9))
+			_rrect_line(lr, 10.0, Color("ff8060"), 1.5)
+			_center("Отключиться и выйти в меню", H / 2.0 + 81.0, 15, Color("ffd0c0"))
+			_center("O — отключиться (кооп)", H / 2.0 + 108.0, 12, Color("8a6f3c"))
 
 
 func _draw_pause_button() -> void:
@@ -399,7 +482,7 @@ func _draw_edge_buffs(p) -> void:
 		_buff_badge(Vector2(28.0, y), Color("7fc8ff"), "С")
 		y += 34.0
 	if p.has_rifle:
-		var bk := Game.weapon_buff(p.weapon_index)
+		var bk := Game.weapon_buff_for(p.weapon_index, p)
 		if bk != "" and Game.WBUFF_INFO.has(bk):
 			var glyph := "З"
 			if bk == "burn":
@@ -416,7 +499,7 @@ func _draw_hotbar(p) -> void:
 	_panel(hb)
 	draw_string(font, Vector2(hb.position.x + 6.0, hb.position.y + 14.0), "ОРУЖИЕ (Q/E, колесо или клик)", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("8a6f3c"))
 	var cur_name: String = p.weapon().name if p.has_rifle else "—"
-	var cbk: String = Game.weapon_buff(p.weapon_index) if p.has_rifle else ""
+	var cbk: String = Game.weapon_buff_for(p.weapon_index, p) if p.has_rifle else ""
 	var suffix: String = str(Game.WBUFF_INFO[cbk].name) if cbk != "" else ""
 	var nw: float = font.get_string_size(cur_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 	var sw: float = font.get_string_size(suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
@@ -443,12 +526,12 @@ func _draw_hotbar(p) -> void:
 		if i < p.reload_left.size() and p.reload_left[i] > 0.0:
 			var rl = Game.WEAPONS[i].get("reload")
 			var base: float = float(rl if rl != null else 15.0)
-			if Game.weapon_buff(i) == "reload":
+			if Game.weapon_buff_for(i, p) == "reload":
 				base = maxf(0.1, base - 5.0)
 			var prog := 1.0 - clampf(p.reload_left[i] / base, 0.0, 1.0)
 			_rrect(Rect2(slot.position.x + 2.0, slot.position.y + slot.size.y - 5.0, slot.size.x - 4.0, 3.0), 1.5, Color(0.0, 0.0, 0.0, 0.5))
 			_rrect(Rect2(slot.position.x + 2.0, slot.position.y + slot.size.y - 5.0, (slot.size.x - 4.0) * prog, 3.0), 1.5, Color("ffe9a0"))
-		var bk: String = Game.weapon_buff(i)
+		var bk: String = Game.weapon_buff_for(i, p)
 		if bk != "":
 			_draw_buff_shard(Vector2(slot.position.x + slot.size.x / 2.0, slot.position.y + slot.size.y + 4.0), Game.WBUFF_INFO[bk].color, selected)
 	_item_icon("canned", Vector2(hb.position.x + 28.0, hb.position.y + 66.0), p.inv_canned, "1")
@@ -495,6 +578,77 @@ func _item_icon(kind: String, pos: Vector2, count: int, key_label: String) -> vo
 			draw_rect(Rect2(pos.x + 1.0, pos.y + 2.0, 8.0, 3.0), Color(0.36, 0.24, 0.11, a))
 
 
+## Мини-виджет напарника и стрелка-маркер, если он за экраном.
+func _draw_partner_ui(p) -> void:
+	var partner = null
+	for pl in Game.process_group("player"):
+		if is_instance_valid(pl) and pl != p:
+			partner = pl
+	if not is_instance_valid(partner):
+		return
+	var wx := 274.0
+	var wy := H - 98.0
+	_panel(Rect2(wx, wy, 190.0, 62.0))
+	var pname: String = "P1" if partner.get_multiplayer_authority() == 1 else "P2"
+	var stat := "жив"
+	var scol := Color("6adf4a")
+	if partner.get("dead"):
+		stat = "мёртв"
+		scol = Color("ff4050")
+	elif partner.get("downed"):
+		stat = "нокдаун %d" % int(ceil(float(partner.downed_t)))
+		scol = Color("ffa040")
+	draw_string(font, Vector2(wx + 10.0, wy + 18.0), "%s — напарник (%s)" % [pname, stat], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, scol)
+	_rrect(Rect2(wx + 10.0, wy + 26.0, 170.0, 10.0), 5.0, Color("3a2c16"))
+	var hpf: float = clampf(float(partner.hp) / maxf(1.0, float(partner.max_hp)), 0.0, 1.0)
+	_rrect(Rect2(wx + 10.0, wy + 26.0, 170.0 * hpf, 10.0), 5.0, Color("c04a3a") if hpf < 0.3 else Color("6adf4a"))
+	if partner.get("downed"):
+		var rev: float = clampf(float(partner.revive_progress), 0.0, 1.0)
+		_rrect(Rect2(wx + 10.0, wy + 42.0, 170.0 * rev, 6.0), 3.0, Color("ffe9a0"))
+		draw_string(font, Vector2(wx + 10.0, wy + 58.0), "Держите E рядом, чтобы поднять", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("c7b48a"))
+	# маркер за экраном
+	var canvas_x: Vector2 = get_viewport().get_canvas_transform() * partner.global_position
+	var sc := Vector2(canvas_x.x / S, canvas_x.y / S)
+	var margin := 26.0
+	if sc.x < margin or sc.x > W - margin or sc.y < margin or sc.y > H - margin:
+		var cx: float = clampf(sc.x, margin, W - margin)
+		var cy: float = clampf(sc.y, margin, H - margin)
+		var dirv := Vector2(cx - W / 2.0, cy - H / 2.0).normalized()
+		var tip := Vector2(cx, cy)
+		draw_colored_polygon(PackedVector2Array([tip, tip - dirv.rotated(0.4) * 16.0, tip - dirv.rotated(-0.4) * 16.0]), Color("ffb040"))
+		var dist := int(p.position.distance_to(partner.position) / 10.0)
+		draw_string(font, tip - dirv * 30.0 + Vector2(-14.0, 4.0), "%dм" % dist, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("ffe9a0"))
+		draw_string(font, tip - dirv * 30.0 + Vector2(-14.0, 16.0), "%s" % pname, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffd080"))
+
+
+## Окно выбора бафа нового оружия (кооп): каждый игрок выбирает индивидуально.
+func _draw_weapon_select() -> void:
+	var widx := clampi(Game.last_weapon_unlocked, 0, Game.WEAPONS.size() - 1)
+	var wname: String = str(Game.WEAPONS[widx].name)
+	var pan := Rect2(W / 2.0 - 240.0, H / 2.0 - 150.0, 480.0, 300.0)
+	_panel(pan)
+	_rrect_line(pan, 12.0, Color("ffe9a0"), 2.0)
+	_center("НОВОЕ ОРУЖИЕ: %s" % wname, H / 2.0 - 112.0, 20, Color("ffe9a0"))
+	_center("Выберите персональный баф (клавиши 1-5):", H / 2.0 - 84.0, 13, Color("c7b48a"))
+	var opts := ["Без бафа"]
+	for k in Game.WBUFF_KINDS:
+		var info: Dictionary = Game.WBUFF_INFO[Game.WBUFF_KINDS[k]]
+		opts.append("%s — %s" % [info.name, info.desc])
+	for i in opts.size():
+		var chosen := false
+		for k in Game.weapon_choices:
+			if int(Game.weapon_choices[k]) == i:
+				chosen = true
+		var oc := Color("9adf8a") if chosen else Color("e8d5a8")
+		_center("%d. %s" % [i + 1, opts[i]], H / 2.0 - 50.0 + i * 40.0, 14, oc)
+	var mine := -1
+	var myid: int = multiplayer.get_unique_id()
+	if Game.weapon_choices.has(myid):
+		mine = int(Game.weapon_choices[myid])
+	if mine >= 0:
+		_center("Вы выбрали. Ожидание напарника…", H / 2.0 + 130.0, 14, Color("ffe9a0") if _blink() else Color("c7b48a"))
+
+
 func _draw_death() -> void:
 	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.16, 0.016, 0.016, 0.72))
 	_center("ТЫ ПОГИБ", 240.0, 44, Color("ff5a4a"))
@@ -536,7 +690,7 @@ func _draw_interlude() -> void:
 			_weapon_icon(widx, Vector2(W / 2.0, 275.0), 3.2)
 		_center(str(w.name), 340.0, 24, Color("f2e4c0"))
 		_center("Урон: %d" % int(float(w.dmg)), 368.0, 16, Color("ff9a6a"))
-		var bk := Game.weapon_buff(widx)
+		var bk := Game.weapon_buff_for(widx, p)
 		if bk != "" and Game.WBUFF_INFO.has(bk):
 			var info: Dictionary = Game.WBUFF_INFO[bk]
 			_center("БАФ: %s — %s" % [info.name, info.desc], 396.0, 13, info.color)

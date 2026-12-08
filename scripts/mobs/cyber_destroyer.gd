@@ -41,6 +41,14 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
@@ -89,7 +97,7 @@ func _physics_process(delta: float) -> void:
 			var along: float = clampf(off.dot(dirv), 0.0, 2000.0)
 			var closest := position + dirv * along
 			if p.position.distance_to(closest) < 14.0 + float(p.radius) * 0.5:
-				p.hp -= laser_dps * delta
+				p.drain_hp(laser_dps * delta)
 				Game.request_blood(p.position, Color("ff5040"), 1)
 				if p.hp <= 0.0:
 					p._die("орбитальный лазер")

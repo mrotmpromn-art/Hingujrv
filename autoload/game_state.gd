@@ -9,7 +9,7 @@ signal leveled_up(new_level: int)
 signal damage_number_requested(pos: Vector2, amount: float, color: Color)
 signal ring_requested(pos: Vector2, color: Color, radius: float)
 
-enum State { MENU, STORY, PLAY, DEATH, INTERLUDE, ENDING, GAMEOVER }
+enum State { MENU, STORY, PLAY, DEATH, INTERLUDE, ENDING, GAMEOVER, LOBBY }
 
 var BOSS_LIFE := 10
 var WAVES_PER_LIFE := 3
@@ -164,7 +164,22 @@ const LOCATIONS := [
 var world_w := 1920.0
 var world_h := 1080.0
 
-const MODES := ["Одиночный", "Арена"]
+const MODES := ["Одиночный", "Арена", "Кооператив (2 игрока)"]
+## Кооп-баланс (2 игрока): зомби +60% HP, боссы +80% HP, волны +40% (скорость не растёт).
+const COOP_ZOMBIE_HP := 1.6
+const COOP_BOSS_HP := 1.8
+const COOP_WAVE := 1.4
+
+## Сетевые ссылки (заполняются main.setup_net): контейнер сущностей и MultiplayerSpawner.
+var net_active := false
+var net_container: Node = null
+var net_spawner: MultiplayerSpawner = null
+var _net_entity_counter := 0
+## Окно выбора оружия в конце уровня (кооп): открыто, пока оба не выбрали баф.
+var weapon_select_open := false
+var weapon_choices := {}
+## Персональные бафы оружия в коопе: "индекс_оружия_peer" -> вид бафа.
+var coop_weapon_buffs := {}
 
 const MAPS := [
 	{"name": "Пустошь", "ground": Color("b09468"), "spot": Color("8f7c58"), "spot2": Color("a5906a"), "grass": Color("7a6a45"), "crack": Color(0.35, 0.29, 0.19, 0.5)},
@@ -277,6 +292,7 @@ func apply_custom_sprite(node: Node2D, slug: String, target_h: float, offset := 
 	var tex := custom_tex(slug)
 	if tex == null:
 		return null
+	node.set_meta("custom_img_params", [slug, target_h, offset])
 	var s := Sprite2D.new()
 	s.name = "CustomImg"
 	var k := target_h / maxf(1.0, float(tex.get_height()))
@@ -348,6 +364,16 @@ func push_msg(text: String, color: Color = Color("f2e4c0")) -> void:
 	messages.append({"text": text, "color": color, "t": 260})
 	if messages.size() > 5:
 		messages.pop_front()
+	if net_active and multiplayer.is_server():
+		rpc("rpc_push_msg", text, color)
+
+
+## Синхронизация игровых сообщений с хоста.
+@rpc("authority", "call_remote", "reliable")
+func rpc_push_msg(text: String, color: Color) -> void:
+	messages.append({"text": text, "color": color, "t": 260})
+	if messages.size() > 5:
+		messages.pop_front()
 
 
 func clear_messages() -> void:
@@ -375,11 +401,102 @@ func add_xp(amount: int) -> void:
 		player_xp -= xp_needed()
 		player_level += 1
 		leveled_up.emit(player_level)
+	if net_active and multiplayer.is_server():
+		rpc("rpc_xp", player_level, player_xp, total_kills)
+
+
+## Синхронизация прогресса (уровень/XP/убийства) с хоста на клиент.
+@rpc("authority", "call_remote", "reliable")
+func rpc_xp(level: int, xp: int, kills: int) -> void:
+	var old_level := player_level
+	player_level = level
+	player_xp = xp
+	total_kills = kills
+	if level > old_level and is_instance_valid(player):
+		player.apply_level_up()
+
+
+## Баф оружия с учётом персональных кооп-бафов.
+func weapon_buff_for(windex: int, pl: Node = null) -> String:
+	if net_active and pl != null:
+		return str(coop_weapon_buffs.get("%d_%d" % [windex, int(pl.name)]))
+	return weapon_buff(windex)
+
+
+## Можно ли упаковать значение в spawn-данные (простые типы без ссылок на узлы).
+func _net_serializable(v) -> bool:
+	return v is int or v is float or v is bool or v is String or v is Vector2 or v is Color
+
+
+## Спавн реплицируемой сущности вместо add_child: в одиночной игре — обычный спавн,
+## в коопе — через MultiplayerSpawner (вызов только у хоста), клиент получает узел сам.
+func net_spawn_node(node: Node, node_name := "") -> Node:
+	if not net_active:
+		net_container.add_child(node)
+		return node
+	var props := {}
+	for p in node.get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var v = node.get(p.name)
+			if _net_serializable(v):
+				props[p.name] = v
+	for m in node.get_meta_list():
+		var mv = node.get_meta(m)
+		if _net_serializable(mv) or mv is PackedVector2Array:
+			props["_meta_" + m] = mv
+	if node_name == "":
+		_net_entity_counter += 1
+		if _net_entity_counter > 999999:
+			_net_entity_counter = 1
+		node_name = "E%d" % _net_entity_counter
+	return net_spawner.spawn({"scene": node.scene_file_path, "props": props, "name": node_name})
+
+
+## Фабрика спавна MultiplayerSpawner: одинаково работает у хоста и клиента.
+func net_spawn_func(data: Variant) -> Node:
+	var d: Dictionary = data
+	var node: Node = (load(str(d.scene)) as PackedScene).instantiate()
+	node.name = str(d.get("name", ""))
+	var props: Dictionary = d.get("props", {})
+	for k in props:
+		if k.begins_with("_meta_"):
+			node.set_meta(k.substr(6), props[k])
+		else:
+			node.set(k, props[k])
+	if node.has_meta("custom_img_params"):
+		var ci: Array = node.get_meta("custom_img_params")
+		Game.apply_custom_sprite(node, str(ci[0]), float(ci[1]), ci[2] if ci.size() > 2 else Vector2.ZERO)
+	if "is_boss" in node and node.is_boss:
+		Game.boss = node
+	if net_active:
+		make_synchronizer(node)
+	return node
+
+
+## Синхронизатор состояния: позиция + все простые скриптовые переменные узла.
+func make_synchronizer(node: Node) -> MultiplayerSynchronizer:
+	var sync := MultiplayerSynchronizer.new()
+	sync.name = "NetSync"
+	var cfg := SceneReplicationConfig.new()
+	if not ("net_pos" in node):
+		cfg.add_property(NodePath(":position"))
+	for p in node.get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var v = node.get(p.name)
+			if _net_serializable(v):
+				cfg.add_property(NodePath(":" + p.name))
+	sync.replication_config = cfg
+	sync.replication_interval = 0.0
+	node.add_child(sync)
+	return sync
 
 
 func confirm() -> void:
 	match state:
 		State.MENU:
+			if game_mode == 2:
+				set_state(State.LOBBY)
+				return
 			start_new_game()
 		State.STORY:
 			if not story_done:
@@ -469,6 +586,13 @@ func go_next_life() -> void:
 
 
 func _begin_life(n: int) -> void:
+	set_story_for(n)
+	story_chars = 0.0
+	story_done = false
+	set_state(State.STORY)
+
+
+func set_story_for(n: int) -> void:
 	life = n
 	wave_index = 1
 	location_index = clampi(n - 1, 0, LOCATIONS.size() - 1)
@@ -482,9 +606,13 @@ func _begin_life(n: int) -> void:
 		story_lines = final_story()
 	else:
 		story_lines = next_story(n)
-	story_chars = 0.0
-	story_done = false
-	set_state(State.STORY)
+
+
+func net_player_effect(pl: Node, kind: String, windex: int) -> void:
+	if net_active and pl.get_multiplayer_authority() != multiplayer.get_unique_id():
+		pl.rpc_id(int(pl.name), "net_pickup", kind, windex)
+	else:
+		pl.apply_pickup(kind, windex)
 
 
 func player_died(cause: String) -> void:

@@ -46,43 +46,24 @@ func _physics_process(delta: float) -> void:
 		var player = null
 		var pd := 1000000000.0
 		for p in Game.physics_group("player"):
+			if p.get("dead") or p.get("downed"):
+				continue
 			var d = position.distance_to(p.position)
 			if d < pd:
 				pd = d
 				player = p
 		if player != null and pd < 24.0:
-			_collect(player)
+			if not Game.net_active or multiplayer.is_server():
+				_collect(player)
 			return
 	queue_redraw()
 
 
+## Подбор обрабатывает только сервер (первый коснувшийся), эффект уходит игроку по RPC.
 func _collect(player: Node2D) -> void:
-	match kind:
-		"ammo":
-			player.reserve += Game.ammo_per_pickup
-			Game.push_msg("+%d патронов (общий запас)" % Game.ammo_per_pickup, Color("ffe9a0"))
-		"medkit":
-			player.inv_medkit += 1
-			Game.push_msg("Подобрана аптечка (3 — использовать)", Color("c0ffd0"))
-		"canned":
-			player.inv_canned += 1
-			Game.push_msg("Подобраны консервы (1 — съесть)")
-		"fish":
-			player.inv_fish += 1
-			Game.push_msg("Подобрана рыба. Есть риск… (2 — съесть)")
-		"boots":
-			player.apply_boots()
-		"weapon":
-			player.unlock_weapon(windex)
-			get_tree().call_group("main", "_on_weapon_taken")
-		"wbuff":
-			var bk: String = Game.apply_weapon_buff(player.weapon_index)
-			if bk != "":
-				Game.push_msg("БАФ ОРУЖИЯ: %s — %s" % [Game.WBUFF_INFO[bk].name, Game.WBUFF_INFO[bk].desc], Color("ffd060"))
-			else:
-				Game.push_msg("Бафов больше нет — все уже использованы.", Color("c7b48a"))
-			Sfx.play("buff")
-	Sfx.play("pick")
+	Game.net_player_effect(player, kind, windex)
+	if kind == "weapon":
+		get_tree().call_group("main", "_on_weapon_taken")
 	queue_free()
 
 

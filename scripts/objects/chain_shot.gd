@@ -17,6 +17,9 @@ var lifetime := 1.4
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		queue_redraw()
+		return
 	if Game.state != Game.State.PLAY or Game.paused:
 		queue_redraw()
 		return
@@ -45,7 +48,7 @@ func _physics_process(delta: float) -> void:
 				pulled.position += off.normalized() * minf(pull_speed * delta, off.length() - 20.0)
 		if pull_t <= 0.0:
 			pulled.take_damage(damage, "цепной захват")
-			pulled.stun_time = maxf(pulled.stun_time, stun_time)
+			pulled.apply_stun(stun_time)
 			Game.request_blood(pulled.position, Color("ff9060"), 10)
 			queue_free()
 			return

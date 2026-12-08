@@ -62,6 +62,14 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
@@ -77,7 +85,7 @@ func _physics_process(delta: float) -> void:
 				z.hp = z.max_hp
 				z.dmg = maxf(1.0, z.dmg * Game.weaken)
 				z.speed = z.speed * 0.9 * (0.6 + 0.4 * Game.weaken)
-				get_parent().add_child(z)
+				Game.net_spawn_node(z)
 				z.mob_died.connect(Callable(main_node, "_on_mob_died"))
 			Game.push_msg("Масса выплёвывает зомби!", Color("ff8080"))
 			Sfx.play("spit")
@@ -141,7 +149,7 @@ func _fire_orb(angle: float, spd: float) -> void:
 	s.velocity = Vector2(cos(angle), sin(angle)) * spd
 	s.damage = hell_damage
 	s.slow_time = 2.5
-	get_parent().add_child(s)
+	Game.net_spawn_node(s)
 
 
 func _fire_burst(angle: float) -> void:
@@ -152,7 +160,7 @@ func _fire_burst(angle: float) -> void:
 	s.damage = hell_damage
 	s.slow_time = 2.5
 	s.size = burst_size
-	get_parent().add_child(s)
+	Game.net_spawn_node(s)
 	Sfx.play("spit")
 
 
@@ -202,7 +210,7 @@ func _pat_waves(delta: float) -> void:
 				s.position = Vector2(x, -12.0)
 				s.velocity = Vector2(0.0, wave_speed)
 				s.damage = hell_damage
-				get_parent().add_child(s)
+				Game.net_spawn_node(s)
 			wave_num += 1
 			Sfx.play("spit")
 			if wave_num >= 3:

@@ -10,6 +10,9 @@ var lifetime := 3.0
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		queue_redraw()
+		return
 	if Game.state != Game.State.PLAY or Game.paused:
 		queue_redraw()
 		return

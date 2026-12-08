@@ -41,6 +41,14 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
@@ -71,7 +79,7 @@ func _physics_process(delta: float) -> void:
 			prison_cd = prison_interval
 			var pl3 = _nearest_player()
 			if pl3 != null and pl3.position.distance_to(prison_center) < prison_end_r + 20.0:
-				pl3.stun_time = maxf(pl3.stun_time, freeze_time)
+				pl3.apply_stun(freeze_time)
 				Game.push_msg("ЗАМОРОЗКА! Ты вмерз в лёд!", Color("a0d0ff"))
 				Sfx.play("boss")
 			vuln_pause(2.5)

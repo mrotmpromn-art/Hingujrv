@@ -15,6 +15,12 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		if hp <= 0.0:
+			queue_free()
+			return
+		queue_redraw()
+		return
 	hit_t = maxf(0.0, hit_t - delta)
 	queue_redraw()
 

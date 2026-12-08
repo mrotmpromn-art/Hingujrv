@@ -51,6 +51,14 @@ func _quake_active() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
@@ -112,7 +120,7 @@ func _physics_process(delta: float) -> void:
 				f.max_hp = maxf(20.0, f.max_hp * (1.0 + (Game.life - 1) * 0.15) * Game.weaken)
 				f.hp = f.max_hp
 				f.speed = 150.0 * (0.6 + 0.4 * Game.weaken)
-				get_parent().add_child(f)
+				Game.net_spawn_node(f)
 				if get_parent().has_method("_on_mob_died"):
 					f.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
 			Game.push_msg("Волна летающих мозгов!", Color("ff90c0"))
@@ -127,7 +135,7 @@ func _physics_process(delta: float) -> void:
 				var along: float = clampf(off.dot(dirv), 0.0, beam_len)
 				var closest := position + dirv * along
 				if p.position.distance_to(closest) < 12.0 + float(p.radius) * 0.5:
-					p.hp -= beam_dps * delta
+					p.drain_hp(beam_dps * delta)
 					Game.request_blood(p.position, Color("ff5040"), 1)
 					if p.hp <= 0.0:
 						p._die("лазерная сетка Архитектора")

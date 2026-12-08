@@ -49,6 +49,14 @@ func take_damage_from(amount: float, from_pos: Vector2) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
@@ -76,7 +84,7 @@ func _physics_process(delta: float) -> void:
 			c.velocity = (pl2.position - position).normalized() * chain_speed
 			c.damage = chain_damage
 			c.owner_boss = self
-			get_parent().add_child(c)
+			Game.net_spawn_node(c)
 			Game.push_msg("ЦЕПНОЙ ЗАХВАТ!", Color("ffb060"))
 			Sfx.play("spit")
 			vuln_pause(2.25)

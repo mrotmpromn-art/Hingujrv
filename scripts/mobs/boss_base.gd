@@ -29,7 +29,7 @@ func spawn_zone(pos: Vector2, r: float, dur: float, d: float, col: Color, slowp 
 	zn.arm_time = arm * Game.dbg_telegraph
 	if arm > 0.0:
 		Sfx.play("warn", 0.5)
-	get_parent().add_child(zn)
+	Game.net_spawn_node(zn)
 
 
 func spawn_marker(pos: Vector2, warn: float, brad: float, dmg: float, trk := 0.6, cause := "ракетный удар") -> void:
@@ -41,7 +41,7 @@ func spawn_marker(pos: Vector2, warn: float, brad: float, dmg: float, trk := 0.6
 	m.track = trk
 	m.cause = cause
 	Sfx.play("warn", 0.5)
-	get_parent().add_child(m)
+	Game.net_spawn_node(m)
 
 
 func orb(angle: float, spd: float, dmg: float, mode := "frost", size := 1.0) -> void:
@@ -55,7 +55,7 @@ func orb(angle: float, spd: float, dmg: float, mode := "frost", size := 1.0) -> 
 		s.slow_time = 2.5
 	elif mode == "poison":
 		s.poison_time = 2.0
-	get_parent().add_child(s)
+	Game.net_spawn_node(s)
 
 
 func fan(count: int, spread: float, spd: float, dmg: float, mode := "frost", size := 1.0, base := 9999.0) -> void:
@@ -84,7 +84,7 @@ func spawn_minion(scene: PackedScene, pos: Vector2, speed_mul := 1.0) -> Node:
 	z.hp = z.max_hp
 	z.dmg = maxf(1.0, z.dmg * (1.0 + (Game.life - 1) * 0.15) * Game.weaken)
 	z.speed = z.speed * (0.6 + 0.4 * Game.weaken) * speed_mul
-	get_parent().add_child(z)
+	Game.net_spawn_node(z)
 	if get_parent().has_method("_on_mob_died"):
 		z.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
 	return z

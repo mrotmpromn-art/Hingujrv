@@ -33,6 +33,14 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
@@ -47,7 +55,7 @@ func _physics_process(delta: float) -> void:
 				pt = pt + (pt - pl.position).normalized() * 140.0
 			var c = CocoonScene.instantiate()
 			c.position = pt.clamp(Vector2(60.0, 60.0), Vector2(Game.world_w - 60.0, Game.world_h - 60.0))
-			get_parent().add_child(c)
+			Game.net_spawn_node(c)
 		Game.push_msg("КОРОЛЕВА РОЯ ОТКЛАДЫВАЕТ КОКОНЫ! Уничтожь их!", Color("ff90c0"))
 		Sfx.play("boss")
 		vuln_pause(2.25)
@@ -62,7 +70,7 @@ func _physics_process(delta: float) -> void:
 			var w = WebScene.instantiate()
 			w.position = position + Vector2(cos(a), sin(a)) * (radius + 8.0)
 			w.velocity = Vector2(cos(a), sin(a)) * web_speed
-			get_parent().add_child(w)
+			Game.net_spawn_node(w)
 		Game.push_msg("ЕДКАЯ ПАУТИНА!", Color("c0ff90"))
 		Sfx.play("spit")
 		vuln_pause(2.25)

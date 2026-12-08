@@ -7,6 +7,7 @@ const PlayerScene := preload("res://scenes/player/player.tscn")
 const PickupScene := preload("res://scenes/objects/pickup.tscn")
 const FamiliarScene := preload("res://scenes/mobs/familiar.tscn")
 const DebugPanelScript := preload("res://scripts/debug/debug_panel.gd")
+const NetBulletScene := preload("res://scenes/objects/bullet.tscn")
 const BossScenes := {
 	1: preload("res://scenes/mobs/butcher.tscn"),
 	2: preload("res://scenes/mobs/plague_doctor.tscn"),
@@ -124,6 +125,31 @@ func _set_world_size(v: Vector2) -> void:
 	world_size = Vector2(maxf(480.0, v.x), maxf(320.0, v.y))
 
 
+## Создание MultiplayerSpawner (вызывается у хоста и клиента перед стартом матча).
+func setup_net() -> void:
+	if Game.net_spawner != null and is_instance_valid(Game.net_spawner):
+		return
+	var sp := MultiplayerSpawner.new()
+	sp.name = "NetSpawner"
+	sp.spawn_path = Game.net_container.get_path()
+	sp.spawn_function = Game.net_spawn_func
+	sp.spawn_limit = 0
+	add_child(sp)
+	Game.net_spawner = sp
+
+
+## Полная очистка мира между жизнями: всё, кроме HUD, камеры, панели отладки и сетевой обвязки.
+func _clear_entities() -> void:
+	for child in get_children():
+		if child != hud and child != hud_layer and child != dbg_panel and child != cam \
+				and child != Game.net_container and child != Game.net_spawner:
+			child.queue_free()
+	if Game.net_container != null and is_instance_valid(Game.net_container):
+		if not Game.net_active or multiplayer.is_server():
+			for c in Game.net_container.get_children():
+				c.queue_free()
+
+
 func _ready() -> void:
 	add_to_group("main")
 	rng.randomize()
@@ -163,6 +189,9 @@ func _ready() -> void:
 	add_child(cam)
 	cam.position = Vector2(ww / 2.0, wh / 2.0)
 	cam.make_current()
+	Game.net_container = Node2D.new()
+	Game.net_container.name = "Entities"
+	add_child(Game.net_container)
 	Game.state_changed.connect(_on_state_changed)
 	Game.blood_requested.connect(_spawn_blood)
 	Game.damage_number_requested.connect(_spawn_damage_number)
@@ -175,8 +204,18 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if Game.state == Game.State.LOBBY:
+			_lobby_input(event)
+			get_viewport().set_input_as_handled()
+			return
 		if event.physical_keycode == KEY_ESCAPE and Game.state == Game.State.PLAY:
-			Game.paused = not Game.paused
+			if Game.net_active:
+				request_pause_toggle()
+			else:
+				Game.paused = not Game.paused
+			return
+		if event.physical_keycode == KEY_O and Game.net_active and Game.state == Game.State.PLAY:
+			request_leave_session()
 			return
 		if Game.state == Game.State.MENU:
 			match event.physical_keycode:
@@ -197,7 +236,53 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_SPACE:
 			Game.confirm()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		Game.confirm()
+		if Game.state != Game.State.LOBBY:
+			Game.confirm()
+
+
+## Ввод лобби кооператива: выбор роли, создание сервера, ввод IP, подключение.
+func _lobby_input(event: InputEvent) -> void:
+	match event.physical_keycode:
+		KEY_W, KEY_UP:
+			if Net.lobby_role == 0 and not Net.active:
+				Net.lobby_role = 1
+		KEY_S, KEY_DOWN:
+			if Net.lobby_role == 0 and not Net.active:
+				Net.lobby_role = 2
+		KEY_BACKSPACE:
+			if Net.lobby_role == 2 and not Net.active and Net.lobby_ip.length() > 0:
+				Net.lobby_ip = Net.lobby_ip.substr(0, Net.lobby_ip.length() - 1)
+		KEY_ESCAPE:
+			if Net.active:
+				Net.leave()
+			Game.set_state(Game.State.MENU)
+		KEY_ENTER, KEY_SPACE, KEY_KP_ENTER:
+			_lobby_confirm()
+		_:
+			if Net.lobby_role == 2 and not Net.active and event.unicode >= 32 and event.unicode < 127:
+				if Net.lobby_ip.length() < 45:
+					Net.lobby_ip += char(event.unicode)
+
+
+func _lobby_confirm() -> void:
+	if Net.active:
+		if Net.is_host() and Game.state == Game.State.LOBBY and Net.client_id() > 0:
+			Sfx.play("ui")
+			Net.start_match()
+		return
+	if Net.lobby_role == 1:
+		var err: Error = Net.create_host(Net.lobby_port)
+		if err == OK:
+			Sfx.play("ui")
+	elif Net.lobby_role == 2:
+		var ip := Net.lobby_ip.strip_edges()
+		if ip == "":
+			Net.lobby_error = "Введите IP-адрес хоста"
+			return
+		Net.lobby_ip = ip
+		var err2: Error = Net.join_game(ip, Net.lobby_port)
+		if err2 == OK:
+			Sfx.play("ui")
 
 
 func _physics_process(delta: float) -> void:
@@ -217,10 +302,14 @@ func _physics_process(delta: float) -> void:
 		if Game.state == Game.State.PLAY or Game.state == Game.State.DEATH:
 			players = Game.physics_group("player")
 		if players.size() > 0:
-			var acc := Vector2.ZERO
-			for pl in players:
-				acc += pl.position
-			target = acc / float(players.size())
+			if Game.net_active:
+				var own = Game.player
+				target = own.position if is_instance_valid(own) else players[0].position
+			else:
+				var acc := Vector2.ZERO
+				for pl in players:
+					acc += pl.position
+				target = acc / float(players.size())
 		target.x = clampf(target.x, 480.0, maxf(480.0, ww - 480.0))
 		target.y = clampf(target.y, 320.0, maxf(320.0, wh - 320.0))
 		cam.position = target
@@ -228,10 +317,30 @@ func _physics_process(delta: float) -> void:
 
 
 func _on_state_changed(new_state: int) -> void:
+	if Game.net_active and multiplayer.is_server():
+		rpc("rpc_world_state", new_state, Game.life, Game.location_index, Game.lives_left, Game.weaken, Game.cleared, Game.player_level, Game.player_xp, Game.total_kills, Game.last_weapon_unlocked)
 	if new_state == Game.State.STORY:
 		_start_life()
-	elif new_state == Game.State.PLAY and not is_instance_valid(Game.player):
+	elif new_state == Game.State.PLAY and not is_instance_valid(Game.player) and not Game.net_active:
 		_start_arena()
+
+
+## Синхронизация состояния мира (жизнь, волны, XP) с хоста на клиент.
+@rpc("authority", "call_remote", "reliable")
+func rpc_world_state(new_state: int, life_n: int, loc_i: int, lives: int, wk: float, clr: int, lvl: int, xp: int, kills: int, last_w: int) -> void:
+	if multiplayer.is_server():
+		return
+	Game.life = life_n
+	Game.location_index = loc_i
+	Game.lives_left = lives
+	Game.weaken = wk
+	Game.cleared = clr
+	Game.player_level = lvl
+	Game.player_xp = xp
+	Game.total_kills = kills
+	Game.last_weapon_unlocked = last_w
+	Game.set_story_for(life_n)
+	Game.set_state(new_state)
 
 
 func _on_level_up(_lvl: int) -> void:
@@ -241,9 +350,7 @@ func _on_level_up(_lvl: int) -> void:
 
 
 func _start_life() -> void:
-	for child in get_children():
-		if child != hud and child != hud_layer and child != dbg_panel:
-			child.queue_free()
+	_clear_entities()
 	particles.clear()
 	shake = 0.0
 	spawn_timer = 0.4
@@ -265,25 +372,31 @@ func _start_life() -> void:
 	rain_tick_t = rain_tick_interval
 	wave_spawned = 0
 	wave_break = 0.0
-	_spawn_wave_mages()
-	if Game.life == 3 or Game.life == 5 or Game.life == Game.BOSS_LIFE:
-		wave_quota = int(round(14.0 * (1.0 + (Game.life - 1) * 0.17) * wave_size_mult))
-	else:
-		wave_quota = int(round((7.0 + Game.wave_index * 2.0) * (1.0 + (Game.life - 1) * 0.17) * wave_size_mult))
 	Game.clear_messages()
-	Game.push_msg("Локация: %s — %s" % [str(Game.loc().name), str(Game.loc().desc)], Color("ffe9a0"))
-	Game.push_msg("Волна 1/%d" % Game.WAVES_PER_LIFE, Color("ffe9a0"))
 	Game.boss = null
 	_make_decorations()
-
-	var player = PlayerScene.instantiate()
-	player.position = Vector2(ww / 2.0, wh / 2.0)
-	player.player_index = 0
-	add_child(player)
-	Game.player = player
-	player.died.connect(_on_player_died.bind(0))
-	player.shot_fired.connect(_on_player_shot)
-	player.hurt.connect(_on_player_hurt)
+	if Game.net_active and not multiplayer.is_server():
+		Game.push_msg("Ожидание данных мира от хоста…", Color("ffe9a0"))
+		return
+	_spawn_wave_mages()
+	var wmult := Game.COOP_WAVE if Game.net_active else 1.0
+	if Game.life == 3 or Game.life == 5 or Game.life == Game.BOSS_LIFE:
+		wave_quota = int(round(14.0 * (1.0 + (Game.life - 1) * 0.17) * wave_size_mult * wmult))
+	else:
+		wave_quota = int(round((7.0 + Game.wave_index * 2.0) * (1.0 + (Game.life - 1) * 0.17) * wave_size_mult * wmult))
+	Game.push_msg("Локация: %s — %s" % [str(Game.loc().name), str(Game.loc().desc)], Color("ffe9a0"))
+	Game.push_msg("Волна 1/%d" % Game.WAVES_PER_LIFE, Color("ffe9a0"))
+	if Game.net_active:
+		Game.push_msg("КООП: зомби +60% HP, боссы +80% HP, волн +40%", Color("ffb060"))
+	var ids := [1]
+	if Game.net_active and Net.client_id() > 0:
+		ids.append(Net.client_id())
+	for k in ids.size():
+		var pid: int = ids[k]
+		var player = PlayerScene.instantiate()
+		player.position = Vector2(ww / 2.0 + (float(k) * 90.0 - 45.0), wh / 2.0)
+		player.player_index = 0 if pid == 1 else 1
+		Game.net_spawn_node(player, str(pid))
 	if Game.life == 1:
 		_spawn_pickup(Vector2(ww / 2.0 + 40.0, wh / 2.0 + 10.0), "pistol")
 	else:
@@ -295,7 +408,8 @@ func _start_life() -> void:
 		ex.speed = 45.0 * 0.9 * (0.6 + 0.4 * Game.weaken)
 		ex.dmg = maxf(1.0, 8.0 * Game.weaken)
 		ex.modulate = Color(0.75, 0.8, 0.75)
-		add_child(ex)
+		ex.apply_custom_image(MobSlugs["zombie"])
+		Game.net_spawn_node(ex)
 		ex.mob_died.connect(_on_mob_died)
 
 
@@ -317,6 +431,7 @@ func _tick_anomaly(delta: float) -> void:
 			Game.anomaly_heal_p = 0.0
 			Game.anomaly_bad = false
 			anomaly_timer = rng.randf_range(anomaly_interval_min, anomaly_interval_max)
+			_net_broadcast_anomaly()
 		return
 	anomaly_timer -= delta
 	if anomaly_timer > 0.0:
@@ -341,13 +456,20 @@ func _tick_anomaly(delta: float) -> void:
 		Game.anomaly_heal_p = anomaly_mend_hp
 	Game.push_msg("!! АНОМАЛИЯ: %s — %s!" % [names[pick], meanings[pick]], Color("7adf6a") if not bad[pick] else Color("ff7060"))
 	Sfx.play("boss")
+	_net_broadcast_anomaly()
 
 
 func _tick_play(delta: float) -> void:
-	_tick_anomaly(delta)
+	var server_side := not Game.net_active or multiplayer.is_server()
+	if Game.net_active and not multiplayer.is_server():
+		Game.anomaly_t = maxf(0.0, Game.anomaly_t - delta)
+		if Game.anomaly_type == "quake":
+			shake = maxf(shake, 3.0)
+	if server_side:
+		_tick_anomaly(delta)
 	if Game.blur_amount > 0.0:
 		Game.blur_amount = maxf(0.0, Game.blur_amount - 1.5 * delta)
-	if Game.anomaly_type == "rain":
+	if server_side and Game.anomaly_type == "rain":
 		rain_tick_t -= delta
 		if rain_tick_t <= 0.0:
 			rain_tick_t = rain_tick_interval
@@ -359,22 +481,34 @@ func _tick_play(delta: float) -> void:
 		particles[i].t -= delta
 		if particles[i].t <= 0.0:
 			particles.remove_at(i)
-	crowd_t -= delta
-	if crowd_t <= 0.0:
-		crowd_t = rng.randf_range(3.0, 7.0)
-		var pl = Game.player
-		if is_instance_valid(pl):
-			for z in Game.physics_group("zombies"):
-				if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss and z.position.distance_squared_to(pl.position) < 176400.0:
-					Sfx.play("growl" if rng.randf() < 0.6 else "shuffle", 1.0)
-					break
+	if server_side:
+		crowd_t -= delta
+		if crowd_t <= 0.0:
+			crowd_t = rng.randf_range(3.0, 7.0)
+			var pl = Game.player
+			if is_instance_valid(pl):
+				for z in Game.physics_group("zombies"):
+					if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss and z.position.distance_squared_to(pl.position) < 176400.0:
+						Sfx.play("growl" if rng.randf() < 0.6 else "shuffle", 1.0)
+						break
+	if Game.net_active and server_side:
+		var pls := Game.physics_group("player")
+		var all_down := pls.size() > 0
+		for pl in pls:
+			if is_instance_valid(pl) and not pl.dead and not pl.downed:
+				all_down = false
+				break
+		if all_down:
+			Game.last_death_cause = "напарники пали вместе"
+			Game.set_state(Game.State.GAMEOVER)
+			return
 	if Game.game_mode == 1:
 		arena_timer -= delta
 		if arena_timer <= 0.0:
 			arena_timer = 8.0
 			_spawn_pickup(Vector2(rng.randf_range(200.0, ww - 200.0), rng.randf_range(160.0, wh - 160.0)), "ammo")
 		return
-	if not wave_active:
+	if not server_side or not wave_active:
 		return
 	if wave_break > 0.0:
 		wave_break -= delta
@@ -384,10 +518,11 @@ func _tick_play(delta: float) -> void:
 			healer_count = 0
 			spawn_timer = 0.4
 			_spawn_wave_mages()
+			var wmult := Game.COOP_WAVE if Game.net_active else 1.0
 			if Game.life == 3 or Game.life == 5 or Game.life == Game.BOSS_LIFE:
-				wave_quota = int(round(14.0 * (1.0 + (Game.life - 1) * 0.17) * wave_size_mult))
+				wave_quota = int(round(14.0 * (1.0 + (Game.life - 1) * 0.17) * wave_size_mult * wmult))
 			else:
-				wave_quota = int(round((7.0 + Game.wave_index * 2.0) * (1.0 + (Game.life - 1) * 0.17) * wave_size_mult))
+				wave_quota = int(round((7.0 + Game.wave_index * 2.0) * (1.0 + (Game.life - 1) * 0.17) * wave_size_mult * wmult))
 			Game.push_msg("Волна %d/%d" % [Game.wave_index, Game.WAVES_PER_LIFE], Color("ffe9a0"))
 		return
 	var zcount: int = Game.physics_group("zombies").size()
@@ -474,6 +609,9 @@ func _spawn_mob(type: String) -> void:
 	z.speed *= Game.dbg_zspeed
 	z.max_hp = maxf(1.0, z.max_hp * Game.dbg_zhp)
 	z.hp = z.max_hp
+	if Game.net_active:
+		z.max_hp *= Game.COOP_ZOMBIE_HP
+		z.hp = z.max_hp
 	if type == "runner":
 		z.technique = "intercept" if rng.randf() < 0.55 else "flank"
 		z.flank_side = -1.0 if rng.randf() < 0.5 else 1.0
@@ -481,7 +619,7 @@ func _spawn_mob(type: String) -> void:
 		z.technique = "flank"
 		z.flank_side = -1.0 if rng.randf() < 0.5 else 1.0
 	z.apply_custom_image(MobSlugs.get(type, ""))
-	add_child(z)
+	Game.net_spawn_node(z)
 	z.mob_died.connect(_on_mob_died)
 	wave_spawned += 1
 
@@ -502,19 +640,13 @@ func _start_arena() -> void:
 	var p1 = PlayerScene.instantiate()
 	p1.position = Vector2(120.0, wh / 2.0)
 	p1.player_index = 0
-	add_child(p1)
+	Game.net_spawn_node(p1)
 	p1.give_rifle()
-	p1.died.connect(_on_player_died.bind(0))
-	p1.shot_fired.connect(_on_player_shot)
-	p1.hurt.connect(_on_player_hurt)
 	var p2 = PlayerScene.instantiate()
 	p2.position = Vector2(ww - 120.0, wh / 2.0)
 	p2.player_index = 1
-	add_child(p2)
+	Game.net_spawn_node(p2)
 	p2.give_rifle()
-	p2.died.connect(_on_player_died.bind(1))
-	p2.shot_fired.connect(_on_player_shot)
-	p2.hurt.connect(_on_player_hurt)
 	Game.player = p1
 	arena_timer = 6.0
 	Game.push_msg("АРЕНА: ПОБЕДИ СОПЕРНИКА!", Color("ff8080"))
@@ -523,10 +655,73 @@ func _start_arena() -> void:
 func _grant_level_weapon() -> void:
 	Game.paused = false
 	Game.last_weapon_unlocked = Game.life
+	if Game.net_active:
+		if not multiplayer.is_server():
+			return
+		var widx := Game.life
+		for pl in Game.process_group("player"):
+			if is_instance_valid(pl):
+				if pl.get_multiplayer_authority() == 1:
+					pl.unlock_weapon(widx)
+				else:
+					pl.rpc_id(pl.get_multiplayer_authority(), "net_unlock_weapon", widx)
+		Game.weapon_select_open = true
+		Game.weapon_choices = {1: -1, Net.client_id(): -1}
+		rpc("rpc_open_weapon_select", widx)
+		Game.push_msg("Уровень пройден! Выберите баф для нового оружия (клавиши 1-5).", Color("ffe9a0"))
+		return
 	var pl = Game.player
 	if is_instance_valid(pl):
 		pl.unlock_weapon(Game.life)
 	_on_weapon_taken()
+
+
+## Индивидуальный выбор бафа: матч завершается, только когда выбрали оба игрока.
+func submit_weapon_choice(peer: int, choice: int) -> void:
+	if not Game.weapon_select_open or not multiplayer.is_server():
+		return
+	if choice < 0 or choice > Game.WBUFF_KINDS.size():
+		return
+	Game.weapon_choices[peer] = choice
+	for k in Game.weapon_choices:
+		if int(Game.weapon_choices[k]) < 0:
+			return
+	var widx := Game.life
+	var buffs := {}
+	for k in Game.weapon_choices:
+		var c := int(Game.weapon_choices[k])
+		if c > 0:
+			var bk: String = Game.WBUFF_KINDS[c - 1]
+			buffs[int(k)] = bk
+			Game.coop_weapon_buffs["%d_%d" % [widx, int(k)]] = bk
+	Game.weapon_select_open = false
+	Game.weapon_choices = {}
+	rpc("rpc_close_weapon_select", buffs)
+	_on_weapon_taken()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_weapon_choice(choice: int) -> void:
+	if multiplayer.is_server():
+		submit_weapon_choice(multiplayer.get_remote_sender_id(), choice)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_open_weapon_select(widx: int) -> void:
+	if multiplayer.is_server():
+		return
+	Game.weapon_select_open = true
+	Game.weapon_choices = {multiplayer.get_unique_id(): -1}
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_close_weapon_select(buffs: Dictionary) -> void:
+	if multiplayer.is_server():
+		return
+	for k in buffs:
+		Game.coop_weapon_buffs["%d_%d" % [Game.life, int(k)]] = str(buffs[k])
+	Game.weapon_select_open = false
+	Game.weapon_choices = {}
 
 
 func _spawn_wave_mages() -> void:
@@ -552,8 +747,11 @@ func _spawn_wave_mages() -> void:
 		z.speed *= Game.dbg_zspeed
 		z.max_hp = maxf(1.0, z.max_hp * Game.dbg_zhp)
 		z.hp = z.max_hp
+		if Game.net_active:
+			z.max_hp *= Game.COOP_ZOMBIE_HP
+			z.hp = z.max_hp
 		z.apply_custom_image(MobSlugs["mage"])
-		add_child(z)
+		Game.net_spawn_node(z)
 		z.mob_died.connect(_on_mob_died)
 	if wave_active:
 		Game.push_msg("4 мага вышли по краям карты!", Color("c090ff"))
@@ -577,11 +775,14 @@ func _spawn_level_boss() -> void:
 	b.dmg = maxf(2.0, b.dmg * Game.weaken * hard)
 	b.speed *= maxf(0.05, Game.dbg_boss_speed)
 	b.apply_custom_image(BossSlugs.get(Game.life, ""))
+	if Game.net_active:
+		b.max_hp *= Game.COOP_BOSS_HP
+		b.hp = b.max_hp
 	if Game.life == Game.BOSS_LIFE:
 		b.position = Vector2(ww / 2.0, -30.0)
 	else:
 		b.position = _edge_spawn_point()
-	add_child(b)
+	Game.net_spawn_node(b)
 	b.mob_died.connect(_on_mob_died)
 	Game.boss = b
 	_spawn_familiars(b.position)
@@ -604,7 +805,7 @@ func _spawn_familiars(center: Vector2) -> void:
 		fc.cast_interval = familiar_cast_interval
 		fc.fire_damage = familiar_fire_damage
 		fc.frost_damage = familiar_frost_damage
-		add_child(fc)
+		Game.net_spawn_node(fc)
 		fc.mob_died.connect(_on_mob_died)
 	Game.push_msg("У босса есть помощник — фамильяр! Огонь жжёт, лёд замедляет.", Color("ffb060"))
 	Sfx.play("boss")
@@ -615,11 +816,13 @@ func _spawn_pickup(pos: Vector2, kind: String, windex := 0) -> void:
 	p.position = pos
 	p.kind = kind
 	p.windex = windex
-	add_child(p)
+	Game.net_spawn_node(p)
 
 
 ## Принудительный запуск аномалии из панели отладки (kind: fog/rain/quake/gold/"" — очистить).
 func force_anomaly(kind: String) -> void:
+	if Game.net_active and not multiplayer.is_server():
+		return
 	Game.anomaly_type = kind
 	Game.anomaly_t = anomaly_duration if kind != "" else 0.0
 	Game.anomaly_speed_mult = anomaly_rage_speed if kind == "rage" else 1.0
@@ -634,11 +837,32 @@ func force_anomaly(kind: String) -> void:
 		Game.push_msg("Погода очищена.", Color("c7b48a"))
 	else:
 		Game.push_msg("!! АНОМАЛИЯ: %s!" % Game.anomaly_name, Color("7adf6a") if not Game.anomaly_bad else Color("ff7060"))
+	_net_broadcast_anomaly()
+
+
+## Погодные явления управляются только хостом и рассылаются @rpc.
+func _net_broadcast_anomaly() -> void:
+	if Game.net_active and multiplayer.is_server():
+		rpc("rpc_anomaly", Game.anomaly_type, Game.anomaly_name, Game.anomaly_t, Game.anomaly_bad, Game.anomaly_speed_mult, Game.anomaly_pspeed_mult, Game.anomaly_reload_mult, Game.anomaly_heal_p)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_anomaly(type: String, aname: String, at: float, bad: bool, sm: float, psm: float, rm: float, heal_p: float) -> void:
+	if multiplayer.is_server():
+		return
+	Game.anomaly_type = type
+	Game.anomaly_name = aname
+	Game.anomaly_t = at
+	Game.anomaly_bad = bad
+	Game.anomaly_speed_mult = sm
+	Game.anomaly_pspeed_mult = psm
+	Game.anomaly_reload_mult = rm
+	Game.anomaly_heal_p = heal_p
 
 
 ## Мгновенный переход на уровень n (1-10) из панели отладки.
 func debug_goto_level(n: int) -> void:
-	if Game.state != Game.State.PLAY:
+	if Game.state != Game.State.PLAY or (Game.net_active and not multiplayer.is_server()):
 		return
 	Game.life = clampi(n, 1, Game.BOSS_LIFE)
 	Game.wave_index = 1
@@ -647,7 +871,7 @@ func debug_goto_level(n: int) -> void:
 
 ## Спавн босса уровня n без смены уровня.
 func debug_spawn_boss(n: int) -> void:
-	if Game.state != Game.State.PLAY:
+	if Game.state != Game.State.PLAY or (Game.net_active and not multiplayer.is_server()):
 		return
 	var prev := Game.life
 	Game.life = clampi(n, 1, Game.BOSS_LIFE)
@@ -657,7 +881,7 @@ func debug_spawn_boss(n: int) -> void:
 
 ## Спавн любого из 8 типов зомби вне волны.
 func debug_spawn_mob(type: String) -> void:
-	if Game.state != Game.State.PLAY or not MobScenes.has(type):
+	if Game.state != Game.State.PLAY or not MobScenes.has(type) or (Game.net_active and not multiplayer.is_server()):
 		return
 	var saved := wave_spawned
 	_spawn_mob(type)
@@ -666,6 +890,8 @@ func debug_spawn_mob(type: String) -> void:
 
 ## Убить всех обычных зомби на экране (не боссов).
 func debug_kill_all() -> void:
+	if Game.net_active and not multiplayer.is_server():
+		return
 	for z in Game.physics_group("zombies"):
 		if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss:
 			z._die()
@@ -676,6 +902,10 @@ func _on_player_died(cause: String, idx: int = 0) -> void:
 		Game.last_death_cause = cause
 		Game.arena_winner = 1 if idx == 1 else 2
 		Game.set_state(Game.State.GAMEOVER)
+		return
+	if Game.net_active:
+		Sfx.play("death")
+		Game.push_msg("Игрок пал. Он возродится на следующем уровне.", Color("ff8080"))
 		return
 	Sfx.play("death")
 	Game.player_died(cause)
@@ -688,6 +918,98 @@ func _on_player_shot() -> void:
 
 func _on_player_hurt() -> void:
 	shake = 10.0
+
+
+func _player_by_peer(pid: int) -> Node2D:
+	for pl in Game.physics_group("player"):
+		if is_instance_valid(pl) and pl.get_multiplayer_authority() == pid:
+			return pl
+	return null
+
+
+## Пауза в коопе синхронизируется: только хост меняет состояние и рассылает его.
+func request_pause_toggle() -> void:
+	if Game.net_active and not multiplayer.is_server():
+		rpc_id(1, "rpc_request_pause")
+	else:
+		_set_net_paused(not Game.paused)
+
+
+func _set_net_paused(v: bool) -> void:
+	Game.paused = v
+	if Game.net_active and multiplayer.is_server():
+		rpc("rpc_set_paused", v)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_set_paused(v: bool) -> void:
+	Game.paused = v
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_request_pause() -> void:
+	if multiplayer.is_server():
+		_set_net_paused(not Game.paused)
+
+
+## Корректное отключение: хост уведомляет клиента, peer закрывается, сессия сбрасывается.
+func request_leave_session() -> void:
+	if Game.net_active and multiplayer.is_server():
+		rpc("rpc_session_ended")
+	Net.leave()
+	Game.clear_messages()
+	Game.set_state(Game.State.MENU)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_session_ended() -> void:
+	if multiplayer.is_server():
+		return
+	Net.leave()
+	Game.clear_messages()
+	Game.set_state(Game.State.MENU)
+
+
+## Выстрел клиента: спавн пули выполняет хост (сервер-авторитетный спавн).
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_request_shot(pos: Vector2, vel: Vector2, dmg: float, splash: float, splash_radius: float, pierce: int, buff_kind: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var b = NetBulletScene.instantiate()
+	b.position = pos
+	b.velocity = vel
+	b.damage = dmg
+	b.splash = splash
+	b.splash_radius = splash_radius
+	b.pierce = pierce
+	b.buff_kind = buff_kind
+	Game.net_spawn_node(b)
+	_on_player_shot()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_request_super(pos: Vector2, radius: float, dmg: float) -> void:
+	if not multiplayer.is_server():
+		return
+	var rr := minf(radius, 400.0)
+	var dd := minf(dmg, 999.0)
+	for z in Game.physics_group("zombies"):
+		if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss and z.position.distance_squared_to(pos) < (rr + float(z.radius)) * (rr + float(z.radius)):
+			z.take_damage(dd, "супер-удар")
+			if z.hp > 0.0 and not z.no_knockback:
+				var push: Vector2 = (z.position - pos).normalized()
+				z.position += push * 60.0
+	_spawn_ring(pos, Color("ffd0a0"), rr)
+	shake = 12.0
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_request_interact() -> void:
+	if not multiplayer.is_server():
+		return
+	var pl := _player_by_peer(multiplayer.get_remote_sender_id())
+	if pl != null:
+		pl.do_interact()
 
 
 func _on_mob_died(mob: Node2D) -> void:
@@ -730,6 +1052,8 @@ func _on_mob_died(mob: Node2D) -> void:
 
 
 func _spawn_damage_number(pos: Vector2, amount: float, color: Color) -> void:
+	if Game.net_active and multiplayer.is_server():
+		rpc("rpc_fx_dmg", pos, amount, color)
 	particles.append({
 		"pos": pos + Vector2(rng.randf_range(-4.0, 4.0), -12.0),
 		"vel": Vector2(rng.randf_range(-8.0, 8.0), -52.0),
@@ -741,6 +1065,8 @@ func _spawn_damage_number(pos: Vector2, amount: float, color: Color) -> void:
 
 
 func _spawn_ring(pos: Vector2, color: Color, radius: float) -> void:
+	if Game.net_active and multiplayer.is_server():
+		rpc("rpc_fx_ring", pos, color, radius)
 	particles.append({
 		"pos": pos,
 		"vel": Vector2.ZERO,
@@ -752,6 +1078,8 @@ func _spawn_ring(pos: Vector2, color: Color, radius: float) -> void:
 
 
 func _spawn_blood(pos: Vector2, color: Color, count: int) -> void:
+	if Game.net_active and multiplayer.is_server():
+		rpc("rpc_fx_blood", pos, color, count)
 	for k in count:
 		particles.append({
 			"pos": pos + Vector2(rng.randf_range(-4.0, 4.0), rng.randf_range(-4.0, 4.0)),
@@ -762,18 +1090,59 @@ func _spawn_blood(pos: Vector2, color: Color, count: int) -> void:
 		})
 
 
-func _draw_darkness(center: Vector2, radius: float) -> void:
+@rpc("authority", "call_remote", "reliable")
+func rpc_fx_dmg(pos: Vector2, amount: float, color: Color) -> void:
+	if not multiplayer.is_server():
+		_spawn_damage_number(pos, amount, color)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_fx_ring(pos: Vector2, color: Color, radius: float) -> void:
+	if not multiplayer.is_server():
+		_spawn_ring(pos, color, radius)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_fx_blood(pos: Vector2, color: Color, count: int) -> void:
+	if not multiplayer.is_server():
+		_spawn_blood(pos, color, count)
+
+
+## Центры света: свой персонаж и напарник (для Тьмы в коопе).
+func _light_centers() -> Array:
+	var out: Array = []
+	for pl in Game.physics_group("player"):
+		if is_instance_valid(pl):
+			out.append(pl.position)
+	if out.is_empty() and is_instance_valid(Game.player):
+		out.append(Game.player.position)
+	return out
+
+
+func _draw_darkness(centers: Array, radius: float) -> void:
+	if centers.is_empty():
+		return
 	var outer := 2600.0
 	var seg := 48
 	var step := TAU / float(seg)
+	var base: Vector2 = centers[0]
 	for k in seg:
 		var a0 := float(k) * step
 		var a1 := float(k + 1) * step
+		var am := (a0 + a1) * 0.5
+		var pm: Vector2 = base + Vector2(cos(am), sin(am)) * radius
+		var lit := false
+		for i in range(1, centers.size()):
+			if pm.distance_squared_to(centers[i]) < radius * radius:
+				lit = true
+				break
+		if lit:
+			continue
 		var poly := PackedVector2Array([
-			center + Vector2(cos(a0), sin(a0)) * radius,
-			center + Vector2(cos(a1), sin(a1)) * radius,
-			center + Vector2(cos(a1), sin(a1)) * outer,
-			center + Vector2(cos(a0), sin(a0)) * outer,
+			base + Vector2(cos(a0), sin(a0)) * radius,
+			base + Vector2(cos(a1), sin(a1)) * radius,
+			base + Vector2(cos(a1), sin(a1)) * outer,
+			base + Vector2(cos(a0), sin(a0)) * outer,
 		])
 		draw_colored_polygon(poly, Color(0.02, 0.02, 0.03, 0.93))
 
@@ -858,9 +1227,9 @@ func _draw() -> void:
 		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.25, 0.7, 0.2, 0.30 * Game.blur_amount))
 		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.1, 0.4, 0.1, 0.20 * Game.blur_amount), false, 8.0)
 	if Game.anomaly_type == "fog" and is_instance_valid(Game.player):
-		_draw_darkness(Game.player.position, Game.vision_fog)
+		_draw_darkness(_light_centers(), Game.vision_fog)
 	elif Game.loc().dark and is_instance_valid(Game.player):
-		_draw_darkness(Game.player.position, Game.vision_cave)
+		_draw_darkness(_light_centers(), Game.vision_cave)
 	if Game.dbg_draw_zombies:
 		for z in Game.process_group("zombies"):
 			if is_instance_valid(z):

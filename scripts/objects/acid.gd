@@ -13,6 +13,9 @@ const PoolScene := preload("res://scenes/objects/acid_pool.tscn")
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		queue_redraw()
+		return
 	if Game.state == Game.State.PLAY and not Game.paused:
 		position += velocity * delta
 		lifetime -= delta
@@ -43,7 +46,7 @@ func _splash() -> void:
 	pool.position = position
 	pool.dps = maxf(1.0, damage * pool_dps_mult)
 	pool.duration = pool_time
-	get_parent().add_child(pool)
+	Game.net_spawn_node(pool)
 	Sfx.play("spit")
 
 

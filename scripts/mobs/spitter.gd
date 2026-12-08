@@ -31,5 +31,5 @@ func _spit(dir: Vector2) -> void:
 	a.damage = maxf(1.0, dmg)
 	a.set("pool_time", pool_time)
 	a.set("pool_dps_mult", pool_dps_mult)
-	get_parent().add_child(a)
+	Game.net_spawn_node(a)
 	Sfx.play("spit")

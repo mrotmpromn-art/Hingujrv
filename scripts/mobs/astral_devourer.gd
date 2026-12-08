@@ -40,6 +40,14 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
@@ -67,7 +75,7 @@ func _physics_process(delta: float) -> void:
 		var h = HoleScene.instantiate()
 		h.position = Vector2(Game.world_w / 2.0, Game.world_h / 2.0)
 		h.duration = hole_duration
-		get_parent().add_child(h)
+		Game.net_spawn_node(h)
 		Game.push_msg("ГРАВИТАЦИОННАЯ СИНГУЛЯРНОСТЬ! Держись от центра!", Color("c090ff"))
 		Sfx.play("boss")
 		vuln_pause(2.5)
