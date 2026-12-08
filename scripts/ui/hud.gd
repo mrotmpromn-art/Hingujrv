@@ -282,14 +282,17 @@ func _draw_lobby() -> void:
 					extra += "  " + a
 			if extra != "":
 				_center("Также: " + extra.strip_edges(), 280.0, 12, Color("8a6f3c"))
-			_center("Порт: %d (UDP, пробросьте или используйте VPN)" % Net.lobby_port, 306.0, 13, Color("8a6f3c"))
-			_center(Net.lobby_status, 350.0, 15, Color("ffe9a0") if _blink() else Color("c7b48a"))
+			_center("Порт: %d (UDP)" % Net.lobby_port, 306.0, 13, Color("8a6f3c"))
+			if Net.client_id() == 0:
+				_center("Не подключается? Разрешите Godot в брандмауэре хоста", 328.0, 11, Color("c78a6a"))
+				_center("и попробуйте каждый адрес из списка «Также».", 344.0, 11, Color("c78a6a"))
+			_center(Net.lobby_status, 368.0, 15, Color("ffe9a0") if _blink() else Color("c7b48a"))
 			if Net.client_id() > 0:
 				_center("[ ENTER — начать матч ]", 400.0, 18, Color("9adf8a") if _blink() else Color("6adf4a"))
 			_center("ESC — отмена", 430.0, 12, Color("6b5a3e"))
 		else:
 			_center("ПАНЕЛЬ КЛИЕНТА", 170.0, 20, Color("ffe9a0"))
-			_center("Подключено к хосту. Ожидание старта матча…", 230.0, 15, Color("ffe9a0") if _blink() else Color("c7b48a"))
+			_center("Соединение установлено. Ожидание старта матча…", 230.0, 15, Color("ffe9a0") if _blink() else Color("c7b48a"))
 			_center("ESC — отключиться", 430.0, 12, Color("6b5a3e"))
 		_center(Net.lobby_error, H - 60.0, 14, Color("ff8060"))
 		return
@@ -313,6 +316,7 @@ func _draw_lobby() -> void:
 		_center(cur, 294.0, 20, Color("9adf8a"))
 		_center("Порт: %d · [ ENTER — подключиться ]" % Net.lobby_port, 350.0, 15, Color("ffe9a0") if _blink() else Color("c7b48a"))
 		_center("Для двух окон на одном ПК введите 127.0.0.1", 380.0, 12, Color("8a6f3c"))
+		_center("Хост должен сначала создать игру, затем вы подключаетесь", 398.0, 11, Color("c78a6a"))
 		_center("ESC — назад", 430.0, 12, Color("6b5a3e"))
 	if Net.lobby_error != "":
 		_center(Net.lobby_error, H - 40.0, 14, Color("ff8060"))

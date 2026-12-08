@@ -153,7 +153,7 @@ func _on_connected() -> void:
 
 func _on_connection_failed() -> void:
 	lobby_status = ""
-	lobby_error = "Подключение не удалось. Проверь IP и порт."
+	lobby_error = "Не удалось подключиться. Проверьте: хост сначала нажал ENTER «Создать игру»; брандмауэр на ПК хоста разрешает Godot (UDP %d); IP — из списка в лобби хоста." % DEFAULT_PORT
 	connection_failed.emit()
 	_leave_soft()
 
