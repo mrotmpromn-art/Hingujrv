@@ -68,7 +68,7 @@ func _physics_process(delta: float) -> void:
 	spawn_cd -= delta
 	if spawn_cd <= 0.0:
 		spawn_cd = spawn_interval
-		if get_tree().get_nodes_in_group("zombies").size() < zombie_cap:
+		if Game.physics_group("zombies").size() < zombie_cap:
 			var main_node = get_parent()
 			for k in spawn_count:
 				var z = ZombieScene.instantiate()

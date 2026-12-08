@@ -18,7 +18,7 @@ func _physics_process(delta: float) -> void:
 	if lifetime <= 0.0 or position.x < -20.0 or position.x > Game.world_w + 20.0 or position.y < -20.0 or position.y > Game.world_h + 20.0:
 		queue_free()
 		return
-	for p in get_tree().get_nodes_in_group("player"):
+	for p in Game.physics_group("player"):
 		if p.hp > 0.0 and position.distance_to(p.position) < float(p.radius) + 8.0:
 			p.take_damage(damage, "едкая паутина")
 			p._start_slow(slow_time, slow_mult)

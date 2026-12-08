@@ -279,7 +279,7 @@ func _arm_tick(delta: float, left: bool) -> void:
 func _nearest_player():
 	var best = null
 	var bd := 1000000000.0
-	for p in get_tree().get_nodes_in_group("player"):
+	for p in Game.physics_group("player"):
 		var d = position.distance_to(p.position)
 		if d < bd:
 			bd = d

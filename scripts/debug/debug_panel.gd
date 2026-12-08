@@ -118,7 +118,7 @@ func _toggle_fold() -> void:
 
 
 func _main():
-	var ms = get_tree().get_nodes_in_group("main")
+	var ms = Game.physics_group("main")
 	return ms[0] if ms.size() > 0 else null
 
 

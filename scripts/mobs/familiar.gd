@@ -127,7 +127,7 @@ func _spawn_fan(player, count: int, mode: String, spd: float, dmg: float, spread
 
 func _haste_pulse() -> void:
 	var healed := 0
-	for z in get_tree().get_nodes_in_group("zombies"):
+	for z in Game.physics_group("zombies"):
 		if z == self or z.hp <= 0.0:
 			continue
 		if position.distance_to(z.position) < haste_radius:

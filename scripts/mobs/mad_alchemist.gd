@@ -81,7 +81,7 @@ func _physics_process(delta: float) -> void:
 			mut_state = 0
 			mutagen_cd = mutagen_interval
 			var cand: Array = []
-			for z in get_tree().get_nodes_in_group("zombies"):
+			for z in Game.physics_group("zombies"):
 				if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss and z.position.distance_to(mut_pos) < mutagen_radius:
 					cand.append(z)
 			cand.sort_custom(func(a, b): return mut_pos.distance_to(a.position) < mut_pos.distance_to(b.position))

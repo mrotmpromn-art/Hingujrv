@@ -18,7 +18,7 @@ func _physics_process(delta: float) -> void:
 		tick_t -= delta
 		if tick_t <= 0.0:
 			tick_t = 0.5
-			for p in get_tree().get_nodes_in_group("player"):
+			for p in Game.physics_group("player"):
 				if position.distance_to(p.position) <= pool_radius + float(p.radius) * 0.5:
 					p.take_damage(dps * 0.5, "кислотная лужа")
 					Game.request_blood(p.position, Color("9adf3a"), 3)

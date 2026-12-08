@@ -26,7 +26,7 @@ func _init() -> void:
 func _move_dir_override(_player, _d: float, _dir: Vector2) -> Vector2:
 	var best = null
 	var best_missing := 0.0
-	for z in get_tree().get_nodes_in_group("zombies"):
+	for z in Game.physics_group("zombies"):
 		if z == self or z.hp <= 0.0 or z.is_boss:
 			continue
 		var missing: float = float(z.max_hp) - float(z.hp)
@@ -50,7 +50,7 @@ func _physics_process(delta: float) -> void:
 	if heal_cd <= 0.0:
 		heal_cd = heal_interval
 		var healed := 0
-		for z in get_tree().get_nodes_in_group("zombies"):
+		for z in Game.physics_group("zombies"):
 			if z == self or z.is_boss or z.hp <= 0.0 or z.max_hp <= 0.0 or z.hp >= z.max_hp:
 				continue
 			if position.distance_to(z.position) <= heal_radius:

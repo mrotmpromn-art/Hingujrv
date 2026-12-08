@@ -74,8 +74,8 @@ func _ready() -> void:
 func _nearest_player():
 	var best = null
 	var bd := 1000000000.0
-	for p in get_tree().get_nodes_in_group("player"):
-		var d = position.distance_to(p.position)
+	for p in Game.physics_group("player"):
+		var d = position.distance_squared_to(p.position)
 		if d < bd:
 			bd = d
 			best = p
@@ -158,12 +158,13 @@ func take_damage(amount: float) -> void:
 func _alert_pack() -> void:
 	if is_boss:
 		return
-	for z in get_tree().get_nodes_in_group("zombies"):
+	var my_pos := position
+	for z in Game.physics_group("zombies"):
 		if z == self or not is_instance_valid(z) or z.hp <= 0.0 or z.is_boss:
 			continue
 		if z.get("pack_boost_t") == null:
 			continue
-		if position.distance_to(z.position) < 75.0:
+		if my_pos.distance_squared_to(z.position) < 5625.0:
 			z.receive_alert()
 
 
@@ -198,14 +199,15 @@ func _dark_hidden() -> bool:
 func _separate_from_zombies() -> void:
 	if is_boss or not Game.dbg_zombie_collision:
 		return
-	for z in get_tree().get_nodes_in_group("zombies"):
-		if z == self or z.hp <= 0.0 or z.is_boss:
+	var my_pos := position
+	for z in Game.physics_group("zombies"):
+		if z == self or not is_instance_valid(z) or z.hp <= 0.0 or z.is_boss:
 			continue
-		var off: Vector2 = position - z.position
-		var dist := off.length()
 		var min_d: float = (radius + float(z.radius)) * maxf(0.1, Game.dbg_separate_mult)
-		if dist > 0.001 and dist < min_d:
-			position += off / dist * (min_d - dist) * 0.5
+		var dist_sq := my_pos.distance_squared_to(z.position)
+		if dist_sq > 0.000001 and dist_sq < min_d * min_d:
+			var dist := sqrt(dist_sq)
+			position += (my_pos - z.position) / dist * ((min_d - dist) * 0.5)
 
 
 func _physics_process(delta: float) -> void:

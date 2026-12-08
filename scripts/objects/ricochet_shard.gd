@@ -33,7 +33,7 @@ func _physics_process(delta: float) -> void:
 		position.y = Game.world_h - 6.0
 		velocity.y = -absf(velocity.y)
 		_bounce()
-	for p in get_tree().get_nodes_in_group("player"):
+	for p in Game.physics_group("player"):
 		if p.hp > 0.0 and position.distance_to(p.position) < float(p.radius) + 7.0:
 			p.take_damage(damage, "ледяной осколок")
 			p._start_slow(1.5, 0.7)

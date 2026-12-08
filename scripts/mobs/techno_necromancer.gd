@@ -41,7 +41,7 @@ func _init() -> void:
 
 
 func _dome_active() -> bool:
-	return get_tree() != null and get_tree().get_nodes_in_group("obelisks").size() > 0
+	return get_tree() != null and Game.physics_group("obelisks").size() > 0
 
 
 func take_damage(amount: float) -> void:
@@ -86,7 +86,7 @@ func _physics_process(delta: float) -> void:
 		plasma_cd = plasma_interval
 		fan(plasma_count, plasma_spread, plasma_speed, plasma_damage, "plasma", 1.1)
 		Sfx.play("spit")
-	var oc := get_tree().get_nodes_in_group("obelisks").size()
+	var oc := Game.physics_group("obelisks").size()
 	if prev_obelisks > 0 and oc == 0:
 		vuln_pause(2.5)
 		Game.push_msg("Купол пал! Некромант открыт для урона!", Color("a0e0ff"))

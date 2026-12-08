@@ -118,7 +118,7 @@ func _physics_process(delta: float) -> void:
 			Game.push_msg("Волна летающих мозгов!", Color("ff90c0"))
 			Sfx.play("spit")
 	if laser_on:
-		for p in get_tree().get_nodes_in_group("player"):
+		for p in Game.physics_group("player"):
 			if p.hp <= 0.0:
 				continue
 			for k in beam_count:

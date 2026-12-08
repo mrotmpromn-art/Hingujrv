@@ -25,10 +25,11 @@ func _physics_process(delta: float) -> void:
 		if lifetime <= 0.0 or position.x < -20.0 or position.x > Game.world_w + 20.0 or position.y < -20.0 or position.y > Game.world_h + 20.0:
 			queue_free()
 			return
-		for o in get_tree().get_nodes_in_group("obelisks"):
+		for o in Game.physics_group("obelisks"):
 			if hit_ids.has(o.get_instance_id()):
 				continue
-			if position.distance_to(o.position) < float(o.radius) + 4.0:
+			var orad: float = float(o.radius) + 4.0
+			if position.distance_squared_to(o.position) < orad * orad:
 				hit_ids[o.get_instance_id()] = true
 				pierce -= 1
 				o.take_damage(damage)
@@ -37,19 +38,21 @@ func _physics_process(delta: float) -> void:
 				if pierce <= 0:
 					queue_free()
 					return
-		for z in get_tree().get_nodes_in_group("zombies"):
+		for z in Game.physics_group("zombies"):
 			if hit_ids.has(z.get_instance_id()):
 				continue
-			if position.distance_to(z.position) < z.radius + 3.0:
+			var zrad: float = float(z.radius) + 3.0
+			if position.distance_squared_to(z.position) < zrad * zrad:
 				_hit(z)
 				if pierce <= 0:
 					queue_free()
 					return
 		if Game.game_mode == 1 and shooter != null:
-			for p in get_tree().get_nodes_in_group("player"):
+			for p in Game.physics_group("player"):
 				if p == shooter or p.hp <= 0.0:
 					continue
-				if position.distance_to(p.position) < p.radius + 4.0:
+				var prad: float = float(p.radius) + 4.0
+				if position.distance_squared_to(p.position) < prad * prad:
 					p.take_damage(damage, "выстрел соперника")
 					Game.request_blood(position, Color("ff6050"), 6)
 					queue_free()
@@ -81,19 +84,20 @@ func _hit(z: Node2D) -> void:
 		Sfx.play("boom")
 		Game.request_blood(position, Color("ff9040"), 16)
 		Game.ring_requested.emit(global_position, Color("ffb060", 0.8), splash_radius)
-		for other in get_tree().get_nodes_in_group("zombies"):
-			if other != z and position.distance_to(other.position) < splash_radius + other.radius:
+		for other in Game.physics_group("zombies"):
+			if other != z and position.distance_squared_to(other.position) < (splash_radius + float(other.radius)) * (splash_radius + float(other.radius)):
 				other.take_damage(splash)
 
 
 func _chain_lightning(from: Node2D) -> void:
 	var hits := 0
-	for other in get_tree().get_nodes_in_group("zombies"):
+	for other in Game.physics_group("zombies"):
 		if other == from or hits >= 4:
 			continue
 		if hit_ids.has(other.get_instance_id()):
 			continue
-		if position.distance_to(other.position) < 160.0 + float(other.radius):
+		var crad: float = 160.0 + float(other.radius)
+		if position.distance_squared_to(other.position) < crad * crad:
 			other.take_damage(other.max_hp * 0.01)
 			Game.request_blood(other.position, Color("ffe86a"), 4)
 			for k in 6:

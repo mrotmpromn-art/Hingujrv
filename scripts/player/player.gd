@@ -536,11 +536,11 @@ func use_super() -> void:
 	super_cd_max = super_cooldown
 	super_cd = super_cd_max
 	super_ring_t = 0.0
-	for z in get_tree().get_nodes_in_group("zombies"):
+	for z in Game.physics_group("zombies"):
 		if z.is_boss:
 			continue
-		var d = position.distance_to(z.position)
-		if d < super_ring_radius + float(z.radius):
+		var zrad: float = super_ring_radius + float(z.radius)
+		if position.distance_squared_to(z.position) < zrad * zrad:
 			z.take_damage(dmg)
 			if z.hp > 0.0 and not z.no_knockback:
 				var push = (z.position - position).normalized()
@@ -570,12 +570,12 @@ func apply_boots() -> void:
 
 func _p2_aim() -> float:
 	var target = null
-	var best := 420.0
+	var best := 420.0 * 420.0
 	var group := "player" if Game.game_mode == 1 else "zombies"
-	for n in get_tree().get_nodes_in_group(group):
+	for n in Game.physics_group(group):
 		if n == self or n.hp <= 0.0:
 			continue
-		var d = position.distance_to(n.position)
+		var d = position.distance_squared_to(n.position)
 		if d < best:
 			best = d
 			target = n
@@ -616,14 +616,14 @@ func _food_poison(cause: String) -> void:
 
 
 func interact() -> void:
-	for p in get_tree().get_nodes_in_group("pickup"):
+	for p in Game.physics_group("pickup"):
 		if (p.kind == "rifle" or p.kind == "pistol") and position.distance_to(p.position) < 60.0:
 			p.queue_free()
 			give_rifle()
 			Game.push_msg("Пистолет в руках. Пора.", Color("ffe9a0"))
 			return
-	for z in get_tree().get_nodes_in_group("zombies"):
-		if z.dormant and position.distance_to(z.position) < 60.0:
+	for z in Game.physics_group("zombies"):
+		if z.dormant and position.distance_squared_to(z.position) < 3600.0:
 			z.wake_up()
 			give_rifle()
 			Game.push_msg("Ты забрал ружьё у бывшего человека.", Color("ffe9a0"))

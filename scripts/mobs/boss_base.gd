@@ -70,7 +70,7 @@ func fan(count: int, spread: float, spd: float, dmg: float, mode := "frost", siz
 
 func nearest_zombies(count: int) -> Array:
 	var list := []
-	for z in get_tree().get_nodes_in_group("zombies"):
+	for z in Game.physics_group("zombies"):
 		if z != self and is_instance_valid(z) and z.hp > 0.0 and not z.is_boss:
 			list.append(z)
 	list.sort_custom(func(a, b): return position.distance_to(a.position) < position.distance_to(b.position))

@@ -26,7 +26,7 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	if age >= arm_time:
-		for p in get_tree().get_nodes_in_group("player"):
+		for p in Game.physics_group("player"):
 			if p.hp > 0.0 and position.distance_to(p.position) < radius + float(p.radius):
 				if slow_mult < 1.0:
 					p._start_slow(0.4, slow_mult)

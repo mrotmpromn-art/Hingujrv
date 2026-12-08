@@ -45,7 +45,7 @@ func _physics_process(delta: float) -> void:
 	if Game.state == Game.State.PLAY and not Game.paused and kind != "rifle" and kind != "pistol":
 		var player = null
 		var pd := 1000000000.0
-		for p in get_tree().get_nodes_in_group("player"):
+		for p in Game.physics_group("player"):
 			var d = position.distance_to(p.position)
 			if d < pd:
 				pd = d
@@ -92,7 +92,7 @@ func _draw() -> void:
 	if custom_img != null:
 		if kind == "pistol" or kind == "rifle":
 			var pl = null
-			for p in get_tree().get_nodes_in_group("player"):
+			for p in Game.process_group("player"):
 				pl = p
 				break
 			if pl != null and position.distance_to(pl.position) < 60.0:
@@ -107,7 +107,7 @@ func _draw() -> void:
 			draw_circle(Vector2(7.0, -2.0 + y), 2.0, Color("c0a040"))
 			var player = null
 			var pd := 1000000000.0
-			for p in get_tree().get_nodes_in_group("player"):
+			for p in Game.process_group("player"):
 				var d = position.distance_to(p.position)
 				if d < pd:
 					pd = d
@@ -123,7 +123,7 @@ func _draw() -> void:
 			draw_circle(Vector2(-4.0, -4.0 + y), 2.5, Color("c0a040"))
 			var player = null
 			var pd := 1000000000.0
-			for p in get_tree().get_nodes_in_group("player"):
+			for p in Game.process_group("player"):
 				var d = position.distance_to(p.position)
 				if d < pd:
 					pd = d
@@ -165,7 +165,7 @@ func _draw() -> void:
 			draw_circle(Vector2(0.0, y), 24.0, Color(1.0, 0.91, 0.63, glow))
 			var player2 = null
 			var pd2 := 1000000000.0
-			for p2 in get_tree().get_nodes_in_group("player"):
+			for p2 in Game.process_group("player"):
 				var d2 = position.distance_to(p2.position)
 				if d2 < pd2:
 					pd2 = d2
@@ -181,7 +181,7 @@ func _draw() -> void:
 			draw_circle(Vector2(3.0, 3.0 + y), 3.0, Color("50a0ff"))
 			var wplayer = null
 			var wpd := 1000000000.0
-			for wp in get_tree().get_nodes_in_group("player"):
+			for wp in Game.process_group("player"):
 				var wd = position.distance_to(wp.position)
 				if wd < wpd:
 					wpd = wd

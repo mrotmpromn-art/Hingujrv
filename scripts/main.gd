@@ -215,7 +215,7 @@ func _physics_process(delta: float) -> void:
 		var target := Vector2(ww / 2.0, wh / 2.0)
 		var players = []
 		if Game.state == Game.State.PLAY or Game.state == Game.State.DEATH:
-			players = get_tree().get_nodes_in_group("player")
+			players = Game.physics_group("player")
 		if players.size() > 0:
 			var acc := Vector2.ZERO
 			for pl in players:
@@ -351,7 +351,7 @@ func _tick_play(delta: float) -> void:
 		rain_tick_t -= delta
 		if rain_tick_t <= 0.0:
 			rain_tick_t = rain_tick_interval
-			for z in get_tree().get_nodes_in_group("zombies"):
+			for z in Game.physics_group("zombies"):
 				if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss:
 					z.hp = minf(z.max_hp, z.hp + z.max_hp * rain_heal_pct)
 	for i in range(particles.size() - 1, -1, -1):
@@ -364,8 +364,8 @@ func _tick_play(delta: float) -> void:
 		crowd_t = rng.randf_range(3.0, 7.0)
 		var pl = Game.player
 		if is_instance_valid(pl):
-			for z in get_tree().get_nodes_in_group("zombies"):
-				if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss and z.position.distance_to(pl.position) < 420.0:
+			for z in Game.physics_group("zombies"):
+				if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss and z.position.distance_squared_to(pl.position) < 176400.0:
 					Sfx.play("growl" if rng.randf() < 0.6 else "shuffle", 1.0)
 					break
 	if Game.game_mode == 1:
@@ -390,14 +390,15 @@ func _tick_play(delta: float) -> void:
 				wave_quota = int(round((7.0 + Game.wave_index * 2.0) * (1.0 + (Game.life - 1) * 0.17) * wave_size_mult))
 			Game.push_msg("Волна %d/%d" % [Game.wave_index, Game.WAVES_PER_LIFE], Color("ffe9a0"))
 		return
-	if wave_spawned < wave_quota and get_tree().get_nodes_in_group("zombies").size() < Game.dbg_max_zombies:
+	var zcount: int = Game.physics_group("zombies").size()
+	if wave_spawned < wave_quota and zcount < Game.dbg_max_zombies:
 		spawn_timer -= delta
 		if spawn_timer <= 0.0:
 			spawn_timer = maxi(22, 80 - Game.life * 6) / 60.0 / maxf(0.1, spawn_rate_mult) * (Game.dbg_spawn_interval / 1.2)
 			if Game.hardcore:
 				spawn_timer *= 0.7
 			_spawn_mob(_pick_mob_type())
-	elif get_tree().get_nodes_in_group("zombies").is_empty():
+	elif zcount == 0:
 		if Game.wave_index < Game.WAVES_PER_LIFE:
 			wave_break = 3.0
 			Game.push_msg("Волна %d зачищена! Следующая через 3 секунды…" % Game.wave_index, Color("9adf8a"))
@@ -665,7 +666,7 @@ func debug_spawn_mob(type: String) -> void:
 
 ## Убить всех обычных зомби на экране (не боссов).
 func debug_kill_all() -> void:
-	for z in get_tree().get_nodes_in_group("zombies"):
+	for z in Game.physics_group("zombies"):
 		if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss:
 			z._die()
 
@@ -861,15 +862,15 @@ func _draw() -> void:
 	elif Game.loc().dark and is_instance_valid(Game.player):
 		_draw_darkness(Game.player.position, Game.vision_cave)
 	if Game.dbg_draw_zombies:
-		for z in get_tree().get_nodes_in_group("zombies"):
+		for z in Game.process_group("zombies"):
 			if is_instance_valid(z):
 				draw_arc(z.position, float(z.radius), 0.0, TAU, 24, Color(1.0, 0.2, 0.2, 0.9), 1.5)
 	if Game.dbg_draw_player:
-		for dpl in get_tree().get_nodes_in_group("player"):
+		for dpl in Game.process_group("player"):
 			if is_instance_valid(dpl):
 				draw_arc(dpl.position, float(dpl.radius), 0.0, TAU, 24, Color(0.2, 1.0, 0.3, 0.9), 1.5)
 	if Game.dbg_draw_zones:
-		for zn in get_tree().get_nodes_in_group("hit_zones"):
+		for zn in Game.process_group("hit_zones"):
 			if is_instance_valid(zn):
 				var rv = zn.get("radius")
 				if rv == null:

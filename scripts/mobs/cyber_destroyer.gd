@@ -82,7 +82,7 @@ func _physics_process(delta: float) -> void:
 			var want: float = (pl.position - position).angle()
 			laser_angle += clampf(wrapf(want - laser_angle, -PI, PI), -laser_turn * delta * rate_mult, laser_turn * delta * rate_mult)
 		var dirv := Vector2(cos(laser_angle), sin(laser_angle))
-		for p in get_tree().get_nodes_in_group("player"):
+		for p in Game.physics_group("player"):
 			if p.hp <= 0.0:
 				continue
 			var off: Vector2 = p.position - position

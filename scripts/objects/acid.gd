@@ -22,7 +22,7 @@ func _physics_process(delta: float) -> void:
 			return
 		var player = null
 		var pd := 1000000000.0
-		for p in get_tree().get_nodes_in_group("player"):
+		for p in Game.physics_group("player"):
 			var d = position.distance_to(p.position)
 			if d < pd:
 				pd = d

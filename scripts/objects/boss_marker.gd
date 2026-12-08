@@ -20,12 +20,12 @@ func _physics_process(delta: float) -> void:
 	t += delta
 	if t < warn:
 		if track > 0.0:
-			for p in get_tree().get_nodes_in_group("player"):
+			for p in Game.physics_group("player"):
 				if p.hp > 0.0:
 					position = position.lerp(p.position, clampf(track * delta * 2.2, 0.0, 1.0))
 		queue_redraw()
 		return
-	for p in get_tree().get_nodes_in_group("player"):
+	for p in Game.physics_group("player"):
 		if p.hp > 0.0 and position.distance_to(p.position) < blast_radius + float(p.radius):
 			p.take_damage(damage, cause)
 	Game.request_blood(position, Color("ff7040"), 18)

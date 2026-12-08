@@ -37,7 +37,7 @@ func _die() -> void:
 	var player = _nearest_player()
 	if player != null and position.distance_to(player.position) < explosion_radius:
 		player.take_damage(maxf(6.0, dmg * explosion_dmg_mult), "взрыв зомби-бомбера")
-	for z in get_tree().get_nodes_in_group("zombies"):
+	for z in Game.physics_group("zombies"):
 		if z == self or z.hp <= 0.0 or z.is_boss:
 			continue
 		if position.distance_to(z.position) < explosion_radius:

@@ -20,14 +20,14 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	var fade := 1.0 if t < duration - 0.5 else (duration - t) / 0.5
-	for p in get_tree().get_nodes_in_group("player"):
+	for p in Game.physics_group("player"):
 		if p.hp <= 0.0:
 			continue
 		var off: Vector2 = position - p.position
 		var d: float = off.length()
 		if d > 18.0:
 			p.position += off / d * minf(pull * fade, d - 16.0) * delta
-	for b in get_tree().get_nodes_in_group("bullets"):
+	for b in Game.physics_group("bullets"):
 		var boff: Vector2 = position - b.position
 		if boff.length() > 10.0:
 			b.velocity += boff.normalized() * bend * fade * delta

@@ -310,6 +310,34 @@ func loc() -> Dictionary:
 	return LOCATIONS[location_index]
 
 
+## Кэш списков групп на один кадр: вместо десятков get_nodes_in_group за кадр
+## (каждый строит новый массив) все горячие циклы читают один снапшот.
+var _pg_frame := -1
+var _pg_cache := {}
+var _pr_frame := -1
+var _pr_cache := {}
+
+
+func physics_group(group: String) -> Array:
+	var f := Engine.get_physics_frames()
+	if f != _pg_frame:
+		_pg_frame = f
+		_pg_cache.clear()
+	if not _pg_cache.has(group):
+		_pg_cache[group] = get_tree().get_nodes_in_group(group)
+	return _pg_cache[group]
+
+
+func process_group(group: String) -> Array:
+	var f := Engine.get_process_frames()
+	if f != _pr_frame:
+		_pr_frame = f
+		_pr_cache.clear()
+	if not _pr_cache.has(group):
+		_pr_cache[group] = get_tree().get_nodes_in_group(group)
+	return _pr_cache[group]
+
+
 func push_msg(text: String, color: Color = Color("f2e4c0")) -> void:
 	messages.append({"text": text, "color": color, "t": 260})
 	if messages.size() > 5:
