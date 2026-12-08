@@ -418,7 +418,6 @@ func _build_tab_weather() -> void:
 	row.add_theme_constant_override("separation", 4)
 	_button(row, "Тьма", _force.bind("fog"))
 	_button(row, "Кровавый дождь", _force.bind("rain"))
-	_button(row, "Землетрясение", _force.bind("quake"))
 	_button(row, "Золотая лихорадка", _force.bind("gold"))
 	_button(row, "Очистить", _force.bind(""))
 	vb.add_child(row)

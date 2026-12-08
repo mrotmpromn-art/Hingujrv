@@ -418,8 +418,6 @@ func _tick_anomaly(delta: float) -> void:
 		return
 	if Game.anomaly_type != "":
 		Game.anomaly_t -= delta
-		if Game.anomaly_type == "quake":
-			shake = maxf(shake, 3.0)
 		if Game.anomaly_t <= 0.0:
 			Game.push_msg("Аномалия закончилась.", Color("c7b48a"))
 			Game.anomaly_type = ""
@@ -439,9 +437,9 @@ func _tick_anomaly(delta: float) -> void:
 	var types := ["rain", "gold", "fog", "adrenaline", "mend"]
 	if Game.life >= 2:
 		types.insert(rng.randi_range(0, types.size()), "rage")
-	var names := {"rage": "БЕШЕНСТВО", "rain": "КРОВАВЫЙ ДОЖДЬ", "quake": "ЗЕМЛЕТРЯСЕНИЕ", "gold": "ЗОЛОТАЯ ЛИХОРАДКА", "fog": "ТЬМА", "adrenaline": "АДРЕНАЛИН", "mend": "РЕГЕНЕРАЦИЯ"}
-	var meanings := {"rage": "зомби ускорились", "rain": "зомби лечатся каждые 2 с", "quake": "земля дрожит", "gold": "аптечки падают вдвое чаще", "fog": "видимость падает", "adrenaline": "скорость и перезарядка х2", "mend": "ты лечишься"}
-	var bad := {"rage": true, "rain": true, "quake": true, "fog": true, "gold": false, "adrenaline": false, "mend": false}
+	var names := {"rage": "БЕШЕНСТВО", "rain": "КРОВАВЫЙ ДОЖДЬ", "gold": "ЗОЛОТАЯ ЛИХОРАДКА", "fog": "ТЬМА", "adrenaline": "АДРЕНАЛИН", "mend": "РЕГЕНЕРАЦИЯ"}
+	var meanings := {"rage": "зомби ускорились", "rain": "зомби лечатся каждые 2 с", "gold": "аптечки падают вдвое чаще", "fog": "видимость падает", "adrenaline": "скорость и перезарядка х2", "mend": "ты лечишься"}
+	var bad := {"rage": true, "rain": true, "fog": true, "gold": false, "adrenaline": false, "mend": false}
 	var pick: String = types[rng.randi_range(0, types.size() - 1)]
 	Game.anomaly_type = pick
 	Game.anomaly_name = names[pick]
@@ -463,8 +461,6 @@ func _tick_play(delta: float) -> void:
 	var server_side := not Game.net_active or multiplayer.is_server()
 	if Game.net_active and not multiplayer.is_server():
 		Game.anomaly_t = maxf(0.0, Game.anomaly_t - delta)
-		if Game.anomaly_type == "quake":
-			shake = maxf(shake, 3.0)
 	if server_side:
 		_tick_anomaly(delta)
 	if Game.blur_amount > 0.0:
@@ -626,8 +622,13 @@ func _spawn_mob(type: String) -> void:
 
 func _start_arena() -> void:
 	for child in get_children():
-		if child != hud and child != hud_layer and child != dbg_panel:
+		if child != hud and child != hud_layer and child != dbg_panel and child != cam \
+				and child != Game.net_container and child != Game.net_spawner:
 			child.queue_free()
+	if Game.net_container != null and is_instance_valid(Game.net_container):
+		if not Game.net_active or multiplayer.is_server():
+			for c in Game.net_container.get_children():
+				c.queue_free()
 	particles.clear()
 	shake = 0.0
 	Game.paused = false
@@ -819,7 +820,7 @@ func _spawn_pickup(pos: Vector2, kind: String, windex := 0) -> void:
 	Game.net_spawn_node(p)
 
 
-## Принудительный запуск аномалии из панели отладки (kind: fog/rain/quake/gold/"" — очистить).
+## Принудительный запуск аномалии из панели отладки (kind: fog/rain/gold/"" — очистить).
 func force_anomaly(kind: String) -> void:
 	if Game.net_active and not multiplayer.is_server():
 		return
@@ -829,8 +830,8 @@ func force_anomaly(kind: String) -> void:
 	Game.anomaly_pspeed_mult = anomaly_adrenaline_speed if kind == "adrenaline" else 1.0
 	Game.anomaly_reload_mult = 0.5 if kind == "adrenaline" else 1.0
 	Game.anomaly_heal_p = anomaly_mend_hp if kind == "mend" else 0.0
-	Game.anomaly_bad = kind in ["rage", "rain", "quake", "fog"]
-	var names := {"rage": "БЕШЕНСТВО", "rain": "КРОВАВЫЙ ДОЖДЬ", "quake": "ЗЕМЛЕТРЯСЕНИЕ", "gold": "ЗОЛОТАЯ ЛИХОРАДКА", "fog": "ТЬМА", "adrenaline": "АДРЕНАЛИН", "mend": "РЕГЕНЕРАЦИЯ"}
+	Game.anomaly_bad = kind in ["rage", "rain", "fog"]
+	var names := {"rage": "БЕШЕНСТВО", "rain": "КРОВАВЫЙ ДОЖДЬ", "gold": "ЗОЛОТАЯ ЛИХОРАДКА", "fog": "ТЬМА", "adrenaline": "АДРЕНАЛИН", "mend": "РЕГЕНЕРАЦИЯ"}
 	Game.anomaly_name = str(names.get(kind, ""))
 	anomaly_timer = rng.randf_range(anomaly_interval_min, anomaly_interval_max)
 	if kind == "":

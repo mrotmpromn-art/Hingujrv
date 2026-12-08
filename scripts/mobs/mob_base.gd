@@ -145,6 +145,9 @@ func _on_melee_hit(_player) -> void:
 	pass
 
 
+var _dying := false
+
+
 func take_damage(amount: float) -> void:
 	if hp <= 0.0:
 		return
@@ -182,6 +185,9 @@ func take_damage_from(amount: float, _from_pos: Vector2) -> void:
 
 
 func _die() -> void:
+	if _dying:
+		return
+	_dying = true
 	Game.on_mob_killed(xp_value)
 	Sfx.play("die")
 	mob_died.emit(self)

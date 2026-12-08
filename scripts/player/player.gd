@@ -441,6 +441,8 @@ func _animate() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if Game.state != Game.State.PLAY:
 		return
+	if Game.paused:
+		return
 	if Game.weapon_select_open:
 		if _local_input() and event is InputEventKey and event.pressed and not event.echo:
 			if event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_5:
@@ -490,7 +492,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Рывок: быстрый бросок в направлении движения (или прицела) с i-frames.
 func dash() -> void:
-	if dashing > 0.0 or dash_cd > 0.0 or downed or Game.weapon_select_open:
+	if dashing > 0.0 or dash_cd > 0.0 or downed or stun_time > 0.0 or Game.weapon_select_open:
 		return
 	var mv := Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_W):
@@ -538,7 +540,7 @@ func _shoot() -> void:
 func _reload_time(w: Dictionary) -> float:
 	var rl = w.get("reload")
 	var base := float(rl if rl != null else 15.0)
-	if Game.weapon_buff(weapon_index) == "reload":
+	if Game.weapon_buff_for(weapon_index, self) == "reload":
 		base = maxf(0.1, base - 5.0)
 	return maxf(0.1, base * Game.anomaly_reload_mult / maxf(0.05, Game.dbg_fire_rate))
 

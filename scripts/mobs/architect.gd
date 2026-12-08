@@ -46,9 +46,6 @@ func _init() -> void:
 	display_name = "АРХИТЕКТОР АПОКАЛИПСИСА"
 
 
-func _quake_active() -> bool:
-	return Game.anomaly_type == "quake" and Game.anomaly_t > 0.0
-
 
 func _physics_process(delta: float) -> void:
 	if Game.net_active and not is_multiplayer_authority():
@@ -71,8 +68,6 @@ func _physics_process(delta: float) -> void:
 			laser_on = false
 			laser_t = laser_off_time
 			vuln_pause(2.5)
-		elif _quake_active():
-			laser_t = 1.0
 		else:
 			laser_on = true
 			laser_t = laser_on_time
@@ -87,7 +82,7 @@ func _physics_process(delta: float) -> void:
 		weather_cd = weather_interval
 		var kinds := ["fog", "rain"]
 		var pick: String = kinds[randi_range(0, kinds.size() - 1)]
-		var names := {"fog": "ТЬМА", "rain": "КРОВАВЫЙ ДОЖДЬ", "quake": "ЗЕМЛЕТРЯСЕНИЕ"}
+		var names := {"fog": "ТЬМА", "rain": "КРОВАВЫЙ ДОЖДЬ"}
 		Game.anomaly_type = pick
 		Game.anomaly_name = names[pick]
 		Game.anomaly_t = weather_time

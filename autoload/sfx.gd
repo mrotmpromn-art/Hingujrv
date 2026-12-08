@@ -87,7 +87,6 @@ func _ready() -> void:
 		"music": _make_loop(16.0, "music", 0.5),
 		"wind": _make_loop(8.0, "wind", 0.4),
 		"rain": _make_loop(6.0, "rain", 0.45),
-		"quake": _make_loop(5.0, "quake", 0.5),
 		"cave": _make_loop(10.0, "cave", 0.45),
 	}
 
@@ -101,8 +100,6 @@ func _process(_delta: float) -> void:
 		_set_music(false)
 		if Game.anomaly_type == "rain":
 			_set_ambient("rain")
-		elif Game.anomaly_type == "quake":
-			_set_ambient("quake")
 		elif bool(Game.loc().dark):
 			_set_ambient("cave")
 		else:
@@ -190,10 +187,6 @@ func _make_loop(dur: float, kind: String, vol: float) -> AudioStreamWAV:
 					drip = randf_range(0.3, 1.0)
 				v += randf_range(-1.0, 1.0) * 0.35
 				v += sin(TAU * 900.0 * t) * drip * 0.25
-			"quake":
-				var rum := sin(TAU * 32.0 * t) * 0.5 + sin(TAU * 47.0 * t) * 0.35
-				v += rum * (0.7 + 0.3 * sin(TAU * base * 4.0 * t))
-				v += randf_range(-1.0, 1.0) * 0.25
 			"cave":
 				var drone := sin(TAU * 48.0 * t) * 0.25 + sin(TAU * 72.2 * t) * 0.18
 				var dripp := 0.0
