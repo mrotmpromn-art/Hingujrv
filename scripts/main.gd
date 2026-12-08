@@ -44,7 +44,7 @@ const HUD_S := 1080.0 / 640.0
 @export_group("Карта (мир)")
 @export var world_size := Vector2(1920.0, 1080.0) : set = _set_world_size
 @export var decor_count := 60
-@export var camera_zoom := 1.0
+@export var camera_zoom := 2.0
 @export_group("Баланс")
 @export var wave_size_mult := 1.0
 @export var mob_hp_mult := 1.0
@@ -310,8 +310,9 @@ func _physics_process(delta: float) -> void:
 				for pl in players:
 					acc += pl.position
 				target = acc / float(players.size())
-		target.x = clampf(target.x, 480.0, maxf(480.0, ww - 480.0))
-		target.y = clampf(target.y, 320.0, maxf(320.0, wh - 320.0))
+		var half_view: Vector2 = get_viewport().get_visible_rect().size / (2.0 * cam.zoom.x)
+		target.x = clampf(target.x, half_view.x, maxf(half_view.x, ww - half_view.x))
+		target.y = clampf(target.y, half_view.y, maxf(half_view.y, wh - half_view.y))
 		cam.position = target
 	queue_redraw()
 
@@ -571,18 +572,22 @@ func _pick_mob_type() -> String:
 
 
 func _edge_spawn_point() -> Vector2:
+	var m := 24.0
+	var origin := cam.position if cam != null else Vector2(ww / 2.0, wh / 2.0)
+	var half_view: Vector2 = get_viewport().get_visible_rect().size / (2.0 * cam.zoom.x) if cam != null else Vector2(ww, wh) * 0.5
 	var p := Vector2(-20.0, -20.0)
 	for tries in 20:
 		var side := rng.randi_range(0, 3)
 		if side == 0:
-			p = Vector2(rng.randf_range(0.0, ww), -20.0)
+			p = Vector2(rng.randf_range(origin.x - half_view.x, origin.x + half_view.x), origin.y - half_view.y - m)
 		elif side == 1:
-			p = Vector2(rng.randf_range(0.0, ww), wh + 20.0)
+			p = Vector2(rng.randf_range(origin.x - half_view.x, origin.x + half_view.x), origin.y + half_view.y + m)
 		elif side == 2:
-			p = Vector2(-20.0, rng.randf_range(0.0, wh))
+			p = Vector2(origin.x - half_view.x - m, rng.randf_range(origin.y - half_view.y, origin.y + half_view.y))
 		else:
-			p = Vector2(ww + 20.0, rng.randf_range(0.0, wh))
-		if is_instance_valid(Game.player) and p.distance_to(Game.player.position) > 240.0:
+			p = Vector2(origin.x + half_view.x + m, rng.randf_range(origin.y - half_view.y, origin.y + half_view.y))
+		p = p.clamp(Vector2.ZERO, Vector2(ww, wh))
+		if not is_instance_valid(Game.player) or p.distance_to(Game.player.position) > 240.0:
 			break
 	return p
 
