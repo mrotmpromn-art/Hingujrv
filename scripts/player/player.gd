@@ -93,6 +93,12 @@ var ghost_t := 0.0
 var heart_t := 0.0
 var vel := Vector2.ZERO
 var prev_pos := Vector2.ZERO
+var shop_dmg_mult := 1.0
+var shop_speed_mult := 1.0
+var dash_cd_reduce := 0.0
+var coin_magnet_mult := 1.0
+var has_dynamite := false
+var dynamite_t := 0.0
 
 ## Сеть (кооп): состояние нокдауна/воскрешения и интерполяция удалённого игрока.
 const DOWNED_TIME := 15.0
@@ -328,7 +334,7 @@ func _tick(delta: float) -> void:
 	muzzle_t = maxf(0.0, muzzle_t - delta)
 	var slow := slow_mult if slow_time > 0.0 else 1.0
 	if dir != Vector2.ZERO and dashing <= 0.0:
-		position += dir.normalized() * speed * (0.3 if downed else 1.0) * Game.anomaly_pspeed_mult * slow * Game.dbg_player_speed * delta
+		position += dir.normalized() * speed * shop_speed_mult * (0.3 if downed else 1.0) * Game.anomaly_pspeed_mult * slow * Game.dbg_player_speed * delta
 		position = position.clamp(Vector2(10.0, 10.0), Vector2(Game.world_w - 10.0, Game.world_h - 10.0))
 		walk_t += 0.3
 	if _local_input() and (player_index == 0 or Game.net_active):
@@ -395,6 +401,13 @@ func _tick(delta: float) -> void:
 				if reserve <= 0:
 					Sfx.play("dry", 0.4)
 				_reload()
+	if has_rifle and cur_reload() <= 0.0 and cur_mag() <= 0 and (reserve > 0 or Game.dbg_infinite_ammo) and not Game.weapon_select_open and not downed:
+		_reload()
+	if has_dynamite and not downed:
+		dynamite_t -= delta
+		if dynamite_t <= 0.0:
+			dynamite_t = 15.0
+			_throw_dynamite()
 	if poison_time > 0.0:
 		poison_time -= delta
 		hp -= poison_dps * delta
@@ -504,7 +517,7 @@ func dash() -> void:
 		mv.x += 1.0
 	dash_dir = mv.normalized() if mv != Vector2.ZERO else Vector2(cos(aim), sin(aim))
 	dashing = dash_time
-	dash_cd = dash_cd_time
+	dash_cd = maxf(0.1, dash_cd_time - dash_cd_reduce)
 	invuln = maxf(invuln, dash_invuln_time)
 	Game.request_blood(position, Color("dfe8ff"), 5)
 	Sfx.play("dash")
@@ -520,7 +533,7 @@ func _shoot() -> void:
 		var b = BulletScene.instantiate()
 		b.position = position + Vector2(cos(a), sin(a)) * 20.0
 		b.velocity = Vector2(cos(a), sin(a)) * float(w.speed)
-		b.damage = float(w.dmg) * Game.weapon_dmg_mult * Game.dbg_weapon_dmg + damage_bonus
+		b.damage = float(w.dmg) * Game.weapon_dmg_mult * Game.dbg_weapon_dmg * shop_dmg_mult + damage_bonus
 		b.splash = float(w.splash)
 		b.splash_radius = float(w.radius)
 		b.pierce = int(w.pierce)
@@ -938,6 +951,41 @@ func net_unlock_weapon(idx: int) -> void:
 func net_pickup(kind: String, windex: int) -> void:
 	if _from_server():
 		apply_pickup(kind, windex)
+
+
+func add_coins(n: int) -> void:
+	if Game.net_active and get_multiplayer_authority() != multiplayer.get_unique_id():
+		net_add_coins.rpc_id(get_multiplayer_authority(), n)
+	else:
+		net_add_coins(n)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func net_add_coins(n: int) -> void:
+	if not Game.net_active or multiplayer.get_remote_sender_id() == 1 or n == 0:
+		Game.add_coins(get_multiplayer_authority(), n)
+
+
+func coins() -> int:
+	return Game.coins_of(get_multiplayer_authority())
+
+
+func _throw_dynamite() -> void:
+	var target := position
+	var best := 1000000000.0
+	for z in Game.physics_group("zombies"):
+		if is_instance_valid(z) and z.hp > 0.0:
+			var d: float = position.distance_squared_to(z.position)
+			if d < best:
+				best = d
+				target = z.position
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn == null:
+		return
+	if Game.net_active and not multiplayer.is_server():
+		mn.rpc_id(1, "rpc_request_dynamite", target)
+	else:
+		mn.explode_dynamite(target)
 
 
 func apply_level_up() -> void:

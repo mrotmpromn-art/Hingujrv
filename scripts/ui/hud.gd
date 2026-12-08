@@ -40,6 +40,23 @@ func _net_leave_rect() -> Rect2:
 func _unhandled_input(event: InputEvent) -> void:
 	if Game.state != Game.State.PLAY:
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Game.shop_open:
+		var mn = get_tree().get_first_node_in_group("main")
+		if mn == null:
+			return
+		var mpos := to_local(get_global_mouse_position())
+		get_viewport().set_input_as_handled()
+		for i in range(Game.shop_items.size()):
+			if _shop_buy_rect(i).has_point(mpos):
+				mn.buy_shop_item(i)
+				return
+		if _shop_refresh_rect().has_point(mpos):
+			mn.refresh_shop()
+			return
+		if _shop_continue_rect().has_point(mpos):
+			mn.shop_continue()
+			return
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var mpos := to_local(get_global_mouse_position())
 		if _pause_rect().has_point(mpos):
@@ -116,6 +133,10 @@ func _panel(rect: Rect2) -> void:
 
 
 func _draw() -> void:
+	if Game.state == Game.State.PLAY and Game.shop_open:
+		_draw_play_hud()
+		_draw_shop()
+		return
 	match Game.state:
 		Game.State.MENU:
 			_draw_menu()
@@ -345,6 +366,12 @@ func _draw_play_hud() -> void:
 	if not is_instance_valid(Game.player):
 		return
 	var p = Game.player
+
+	_panel(Rect2(12.0, 12.0, 96.0, 30.0))
+	draw_circle(Vector2(30.0, 27.0), 8.0, Color("e8b62a"))
+	draw_arc(Vector2(30.0, 27.0), 8.0, 0.0, TAU, 16, Color("9a7414"), 1.5)
+	draw_circle(Vector2(27.5, 24.5), 2.5, Color("ffe08a"))
+	draw_string(font, Vector2(44.0, 32.0), str(p.coins()), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd257"))
 
 	var lx := 12.0
 	var ly := H - 98.0
@@ -750,3 +777,140 @@ func _draw_ending() -> void:
 			y += 44.0
 	if Game.end_line >= last and _blink():
 		_center("[ ENTER — вернуться в начало ]", H - 60.0, 15, Color("8a6f3c"))
+
+
+func _shop_pool_item(id: String) -> Dictionary:
+	for it in Game.SHOP_POOL:
+		if it.id == id:
+			return it
+	return {}
+
+
+func _shop_card_rect(i: int) -> Rect2:
+	return Rect2(W / 2.0 - 315.0 + float(i) * 210.0, 150.0, 190.0, 300.0)
+
+
+func _shop_buy_rect(i: int) -> Rect2:
+	var card := _shop_card_rect(i)
+	return Rect2(card.position.x + 15.0, card.position.y + 240.0, card.size.x - 30.0, 36.0)
+
+
+func _shop_refresh_rect() -> Rect2:
+	return Rect2(W / 2.0 - 140.0, 466.0, 280.0, 30.0)
+
+
+func _shop_continue_rect() -> Rect2:
+	return Rect2(W / 2.0 - 160.0, 508.0, 320.0, 44.0)
+
+
+func _shop_coins() -> int:
+	if is_instance_valid(Game.player):
+		return Game.player.coins()
+	return Game.coins_of(multiplayer.get_unique_id())
+
+
+func _draw_shop() -> void:
+	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.02, 0.015, 0.008, 0.72))
+	var win := Rect2(W / 2.0 - 340.0, 56.0, 680.0, 512.0)
+	_panel(win)
+	_rrect_line(win, 14.0, Color("c8a03a"), 2.5)
+	_center("МАГАЗИН", 96.0, 28, Color("c8a03a"))
+	var coins := _shop_coins()
+	draw_circle(Vector2(W / 2.0 - 62.0, 122.0), 9.0, Color("e8b62a"))
+	draw_arc(Vector2(W / 2.0 - 62.0, 122.0), 9.0, 0.0, TAU, 16, Color("9a7414"), 1.5)
+	draw_string(font, Vector2(W / 2.0 - 46.0, 128.0), str(coins), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffd257"))
+	var myid := multiplayer.get_unique_id()
+	var i_continue: bool = Game.shop_continue_done.has(myid)
+	for i in Game.shop_items.size():
+		var card := _shop_card_rect(i)
+		var item := _shop_pool_item(str(Game.shop_items[i]))
+		if item.is_empty():
+			continue
+		var bought: bool = Game.shop_bought.has(str(Game.shop_items[i]))
+		var price := Game.shop_price(str(item.id))
+		var afford := coins >= price
+		_rrect(card, 12.0, Color(0.11, 0.085, 0.04, 0.95))
+		_rrect_line(card, 12.0, Color("ffe9a0") if not bought else Color(0.4, 0.34, 0.18), 1.5)
+		_shop_icon(str(item.id), Vector2(card.position.x + card.size.x / 2.0, card.position.y + 62.0))
+		var name_s: String = str(item.name)
+		if name_s.length() > 16:
+			name_s = name_s.substr(0, 15) + "…"
+		draw_string(font, Vector2(card.position.x + 8.0, card.position.y + 118.0), name_s, HORIZONTAL_ALIGNMENT_CENTER, card.size.x - 16.0, 14, Color("f2e4c0") if not bought else Color(0.6, 0.55, 0.42))
+		var desc_s: String = str(item.desc)
+		if desc_s.length() > 28:
+			desc_s = desc_s.substr(0, 27) + "…"
+		draw_string(font, Vector2(card.position.x + 8.0, card.position.y + 142.0), desc_s, HORIZONTAL_ALIGNMENT_CENTER, card.size.x - 16.0, 11, Color("c7b48a"))
+		draw_circle(Vector2(card.position.x + card.size.x / 2.0 - 24.0, card.position.y + 176.0), 8.0, Color("e8b62a"))
+		draw_arc(Vector2(card.position.x + card.size.x / 2.0 - 24.0, card.position.y + 176.0), 8.0, 0.0, TAU, 16, Color("9a7414"), 1.5)
+		var pcol := Color("ff6a5a") if (not afford and not bought) else Color("ffd257")
+		draw_string(font, Vector2(card.position.x + 8.0, card.position.y + 182.0), str(price), HORIZONTAL_ALIGNMENT_CENTER, card.size.x - 16.0, 18, pcol)
+		var btn := _shop_buy_rect(i)
+		var bcol := Color(0.16, 0.13, 0.07, 0.95)
+		var btxt := "КУПИТЬ"
+		var bfg := Color("ffe9a0")
+		if bought:
+			btxt = "КУПЛЕНО ✓"
+			bfg = Color(0.5, 0.45, 0.32)
+			bcol = Color(0.08, 0.07, 0.05, 0.9)
+		elif not afford:
+			bfg = Color(0.45, 0.4, 0.3)
+			bcol = Color(0.08, 0.07, 0.05, 0.9)
+		_rrect(btn, 8.0, bcol)
+		_rrect_line(btn, 8.0, bfg, 1.2)
+		draw_string(font, btn.position + Vector2(0.0, 24.0), btxt, HORIZONTAL_ALIGNMENT_CENTER, btn.size.x, 14, bfg)
+	var rbtn := _shop_refresh_rect()
+	var r_ok := not Game.shop_refresh_used and coins >= 15
+	var rfg := Color("9adf8a") if r_ok else Color(0.45, 0.4, 0.3)
+	_rrect(rbtn, 8.0, Color(0.08, 0.07, 0.05, 0.9) if not r_ok else Color(0.12, 0.16, 0.09, 0.95))
+	_rrect_line(rbtn, 8.0, rfg, 1.2)
+	draw_string(font, rbtn.position + Vector2(0.0, 21.0), "ОБНОВИТЬ ТОВАРЫ — 15" + ("" if not Game.shop_refresh_used else "  (исп.)"), HORIZONTAL_ALIGNMENT_CENTER, rbtn.size.x, 13, rfg)
+	var cbtn := _shop_continue_rect()
+	_rrect(cbtn, 12.0, Color(0.2, 0.16, 0.06, 0.97))
+	_rrect_line(cbtn, 12.0, Color("ffe9a0"), 2.0)
+	var ctxt := "ПРОДОЛЖИТЬ"
+	if i_continue:
+		ctxt = "ЖДЁМ НАПАРНИКА…" if Game.net_active else "ПРОДОЛЖИТЬ"
+	draw_string(font, cbtn.position + Vector2(0.0, 29.0), ctxt, HORIZONTAL_ALIGNMENT_CENTER, cbtn.size.x, 18, Color("ffe9a0") if _blink() else Color("e8d5a8"))
+
+
+func _shop_icon(id: String, pos: Vector2) -> void:
+	match id:
+		"medkit":
+			draw_rect(Rect2(pos.x - 17.0, pos.y - 13.0, 34.0, 26.0), Color("e8e8e8"))
+			draw_rect(Rect2(pos.x - 17.0, pos.y - 13.0, 34.0, 26.0), Color("909090"), false, 1.5)
+			draw_rect(Rect2(pos.x - 3.0, pos.y - 9.0, 6.0, 18.0), Color("cc3333"))
+			draw_rect(Rect2(pos.x - 9.0, pos.y - 3.0, 18.0, 6.0), Color("cc3333"))
+		"armor":
+			draw_colored_polygon(PackedVector2Array([Vector2(pos.x, pos.y - 18.0), Vector2(pos.x + 16.0, pos.y - 10.0), Vector2(pos.x + 12.0, pos.y + 8.0), Vector2(pos.x, pos.y + 18.0), Vector2(pos.x - 12.0, pos.y + 8.0), Vector2(pos.x - 16.0, pos.y - 10.0)]), Color("5a7ac0"))
+			draw_colored_polygon(PackedVector2Array([Vector2(pos.x, pos.y - 12.0), Vector2(pos.x + 10.0, pos.y - 6.0), Vector2(pos.x + 7.0, pos.y + 5.0), Vector2(pos.x, pos.y + 12.0), Vector2(pos.x - 7.0, pos.y + 5.0), Vector2(pos.x - 10.0, pos.y - 6.0)]), Color("8ab0e8"))
+		"ammo":
+			for k in 3:
+				var x := pos.x - 14.0 + float(k) * 14.0
+				draw_rect(Rect2(x - 4.0, pos.y - 6.0, 8.0, 16.0), Color("c8a03a"))
+				draw_polygon(PackedVector2Array([Vector2(x - 4.0, pos.y - 6.0), Vector2(x, pos.y - 16.0), Vector2(x + 4.0, pos.y - 6.0)]), PackedColorArray([Color("e0c060"), Color("e0c060"), Color("e0c060")]))
+				draw_rect(Rect2(x - 4.0, pos.y + 4.0, 8.0, 4.0), Color("7a6414"))
+		"insoles":
+			draw_colored_polygon(PackedVector2Array([Vector2(pos.x + 4.0, pos.y - 20.0), Vector2(pos.x - 8.0, pos.y + 2.0), Vector2(pos.x - 1.0, pos.y + 2.0), Vector2(pos.x - 4.0, pos.y + 20.0), Vector2(pos.x + 8.0, pos.y - 4.0), Vector2(pos.x + 1.0, pos.y - 4.0)]), Color("ffe040"))
+		"magnet":
+			draw_arc(pos, 13.0, PI, TAU, 16, Color("d04a3a"), 7.0)
+			draw_rect(Rect2(pos.x - 16.5, pos.y, 7.0, 12.0), Color("d04a3a"))
+			draw_rect(Rect2(pos.x + 9.5, pos.y, 7.0, 12.0), Color("d04a3a"))
+			draw_rect(Rect2(pos.x - 16.5, pos.y + 10.0, 7.0, 5.0), Color("d8d8d8"))
+			draw_rect(Rect2(pos.x + 9.5, pos.y + 10.0, 7.0, 5.0), Color("d8d8d8"))
+		"dynamite":
+			draw_rect(Rect2(pos.x - 6.0, pos.y - 14.0, 12.0, 28.0), Color("c03a2a"))
+			draw_rect(Rect2(pos.x - 6.0, pos.y - 14.0, 12.0, 5.0), Color("e8d8a0"))
+			draw_line(Vector2(pos.x, pos.y - 14.0), Vector2(pos.x + 6.0, pos.y - 20.0), Color("8a6f3c"), 2.0)
+			draw_circle(Vector2(pos.x + 6.0, pos.y - 20.0), 2.5, Color("ffb040"))
+		"discount":
+			draw_string(font, Vector2(pos.x - 20.0, pos.y + 10.0), "%", HORIZONTAL_ALIGNMENT_CENTER, 40.0, 36, Color("9adf8a"))
+		"wbuff":
+			var pts := PackedVector2Array()
+			for k in 10:
+				var a := -PI * 0.5 + TAU * float(k) / 10.0
+				var rr := 18.0 if k % 2 == 0 else 8.0
+				pts.append(pos + Vector2(cos(a), sin(a)) * rr)
+			draw_colored_polygon(pts, Color("ffe040"))
+			draw_circle(pos, 4.0, Color("fff6c8"))
+		_:
+			draw_circle(pos, 12.0, Color("c8a03a"))

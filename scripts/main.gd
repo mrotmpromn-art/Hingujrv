@@ -8,6 +8,7 @@ const PickupScene := preload("res://scenes/objects/pickup.tscn")
 const FamiliarScene := preload("res://scenes/mobs/familiar.tscn")
 const DebugPanelScript := preload("res://scripts/debug/debug_panel.gd")
 const NetBulletScene := preload("res://scenes/objects/bullet.tscn")
+const CoinScene := preload("res://scenes/objects/coin.tscn")
 const BossScenes := {
 	1: preload("res://scenes/mobs/butcher.tscn"),
 	2: preload("res://scenes/mobs/plague_doctor.tscn"),
@@ -1018,15 +1019,222 @@ func rpc_request_interact() -> void:
 		pl.do_interact()
 
 
+func _coin_count_for(mob: Node2D) -> int:
+	var lo := 1
+	var hi := 2
+	var path := ""
+	var mscr = mob.get_script()
+	if mscr != null:
+		path = str(mscr.resource_path)
+	if mob.get("is_boss"):
+		lo = 25
+		hi = 40
+	elif path.ends_with("spitter.gd") or path.ends_with("healer.gd"):
+		lo = 2
+		hi = 4
+	elif path.ends_with("bomber.gd") or path.ends_with("mage.gd"):
+		lo = 3
+		hi = 5
+	elif path.ends_with("tank.gd") or path.ends_with("armored.gd"):
+		lo = 5
+		hi = 8
+	var n := rng.randi_range(lo, hi)
+	if Game.anomaly_type == "gold":
+		n *= 2
+	return n
+
+
+func _spawn_coins(pos: Vector2, n: int) -> void:
+	if n <= 0:
+		return
+	if Game.net_active and not multiplayer.is_server():
+		return
+	for k in n:
+		var c = CoinScene.instantiate()
+		c.position = pos + Vector2(rng.randf_range(-10.0, 10.0), rng.randf_range(-10.0, 4.0))
+		c.vel = Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.85, -0.25)).normalized() * rng.randf_range(80.0, 210.0)
+		Game.net_spawn_node(c)
+
+
+func _schedule_shop() -> void:
+	await get_tree().create_timer(2.5).timeout
+	if Game.state == Game.State.PLAY and not Game.shop_open:
+		_open_shop()
+
+
+func _open_shop() -> void:
+	if Game.net_active and not multiplayer.is_server():
+		return
+	Game.roll_shop_items()
+	Game.shop_bought = {}
+	Game.shop_refresh_used = false
+	Game.shop_continue_done = {}
+	Game.shop_open = true
+	Game.paused = true
+	if Game.net_active and multiplayer.is_server():
+		rpc("rpc_open_shop", Game.shop_items)
+	Sfx.play("ui")
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_open_shop(items: Array) -> void:
+	if multiplayer.is_server():
+		return
+	Game.shop_items = items
+	Game.shop_bought = {}
+	Game.shop_refresh_used = false
+	Game.shop_continue_done = {}
+	Game.shop_open = true
+	Game.paused = true
+
+
+func buy_shop_item(idx: int) -> void:
+	if not Game.shop_open or idx < 0 or idx >= Game.shop_items.size():
+		return
+	var id: String = str(Game.shop_items[idx])
+	if Game.shop_bought.has(id):
+		return
+	var pl = Game.player
+	if pl == null or not is_instance_valid(pl):
+		return
+	var price: int = Game.shop_price(id)
+	if pl.coins() < price:
+		Sfx.play("dry", 0.5)
+		return
+	pl.net_add_coins(-price)
+	Game.shop_bought[id] = true
+	_apply_shop_item(id, pl)
+	Sfx.play("pick")
+
+
+func _shop_item_name(id: String) -> String:
+	for it in Game.SHOP_POOL:
+		if str(it.id) == id:
+			return str(it.name)
+	return id
+
+
+func _apply_shop_item(id: String, pl) -> void:
+	match id:
+		"medkit":
+			pl.hp = pl.max_hp
+		"armor":
+			pl.max_hp *= 1.2
+			pl.hp = minf(pl.hp + pl.max_hp * 0.2, pl.max_hp)
+		"ammo":
+			pl.shop_dmg_mult *= 1.15
+		"insoles":
+			pl.shop_speed_mult *= 1.12
+			pl.dash_cd_reduce = minf(0.9, pl.dash_cd_reduce + 0.3)
+		"magnet":
+			pl.coin_magnet_mult *= 2.5
+		"dynamite":
+			pl.has_dynamite = true
+			pl.dynamite_t = 15.0
+		"discount":
+			Game.shop_discount = maxf(0.4, Game.shop_discount * 0.8)
+		"wbuff":
+			if Game.weapon_buff_for(pl.weapon_index, pl) == "":
+				Game.apply_weapon_buff(pl.weapon_index)
+			else:
+				pl.shop_dmg_mult *= 1.1
+	Game.push_msg("Куплено: %s" % _shop_item_name(id), Color("ffd257"))
+
+
+func refresh_shop() -> void:
+	if not Game.shop_open or Game.shop_refresh_used:
+		return
+	var pl = Game.player
+	if pl == null or not is_instance_valid(pl) or pl.coins() < 15:
+		Sfx.play("dry", 0.5)
+		return
+	pl.net_add_coins(-15)
+	Game.shop_refresh_used = true
+	Game.roll_shop_items()
+	Game.shop_bought = {}
+	Sfx.play("ui")
+
+
+func shop_continue() -> void:
+	if not Game.shop_open:
+		return
+	var my_id := multiplayer.get_unique_id()
+	Game.shop_continue_done[my_id] = true
+	if not Game.net_active or multiplayer.is_server():
+		_check_shop_done()
+	else:
+		rpc_id(1, "rpc_shop_continue", my_id)
+	Sfx.play("ui")
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_shop_continue(peer: int) -> void:
+	if multiplayer.is_server():
+		Game.shop_continue_done[peer] = true
+		_check_shop_done()
+
+
+func _check_shop_done() -> void:
+	if not Game.shop_open:
+		return
+	if Game.net_active:
+		var ids := [1]
+		var cid: int = Net.client_id()
+		if cid > 0:
+			ids.append(cid)
+		for pid in ids:
+			if not Game.shop_continue_done.has(pid):
+				return
+		if not multiplayer.is_server():
+			return
+		rpc("rpc_close_shop")
+	_close_shop()
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_close_shop() -> void:
+	if not multiplayer.is_server():
+		_close_shop()
+
+
+func _close_shop() -> void:
+	Game.shop_open = false
+	Game.paused = false
+	if Game.net_active and not multiplayer.is_server():
+		return
+	var nxt: String = Game.pending_after_shop
+	Game.pending_after_shop = ""
+	if nxt == "ending":
+		Game.boss_defeated()
+	elif nxt == "interlude":
+		Game.set_state(Game.State.INTERLUDE)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_request_dynamite(pos: Vector2) -> void:
+	if multiplayer.is_server():
+		explode_dynamite(pos)
+
+
+func explode_dynamite(pos: Vector2) -> void:
+	for z in Game.physics_group("zombies"):
+		if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss:
+			if pos.distance_to(z.position) < 130.0:
+				z.take_damage(120.0, "динамит")
+	Game.request_blood(pos, Color("ffb060"), 24)
+	Game.request_ring(pos, Color("ffb060"), 130.0)
+	shake = 10.0
+	Sfx.play("boom")
+
+
 func _on_mob_died(mob: Node2D) -> void:
 	_spawn_blood(mob.position, Color("5a7a2a"), 14)
+	_spawn_coins(mob.position, _coin_count_for(mob))
 	if mob == Game.boss:
 		Sfx.play("fanfare")
 		Game.boss = null
-		if mob.get("is_final"):
-			Game.boss_defeated()
-		else:
-			Game.set_state(Game.State.INTERLUDE)
+		Game.pending_after_shop = "ending" if mob.get("is_final") else "interlude"
+		_schedule_shop()
 		return
 	var dw = mob.get("drops_weapon")
 	if dw != null and int(dw) >= 0:

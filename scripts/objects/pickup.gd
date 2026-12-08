@@ -81,11 +81,14 @@ func _draw() -> void:
 			return
 	match kind:
 		"pistol":
-			draw_rect(Rect2(-9.0, -3.0 + y, 18.0, 6.0), Color("4a4a52"))
-			draw_rect(Rect2(-9.0, -3.5 + y, 18.0, 2.0), Color("33333a"))
-			draw_rect(Rect2(-4.0, 3.0 + y, 6.0, 8.0), Color("2c2c30"))
-			draw_rect(Rect2(-4.0, 3.0 + y, 6.0, 2.0), Color("1e1e22"))
-			draw_circle(Vector2(7.0, -2.0 + y), 2.0, Color("c0a040"))
+			draw_rect(Rect2(-13.0, -6.0 + y, 26.0, 7.0), Color("565a62"))
+			draw_rect(Rect2(-13.0, -6.0 + y, 26.0, 2.0), Color("787e88"))
+			draw_rect(Rect2(-13.0, -0.5 + y, 26.0, 1.5), Color("33363c"))
+			draw_rect(Rect2(13.0, -5.0 + y, 4.0, 4.0), Color("22242a"))
+			draw_polygon(PackedVector2Array([Vector2(-13.0, 0.0 + y), Vector2(-4.0, 0.0 + y), Vector2(-6.5, 11.0 + y), Vector2(-15.0, 11.0 + y)]), PackedColorArray([Color("3a3026"), Color("42382c"), Color("332a20"), Color("2c241c")]))
+			draw_rect(Rect2(-13.5, 2.5 + y, 10.0, 1.5), Color("1e1a14"))
+			draw_arc(Vector2(-3.0, 2.5 + y), 4.0, 0.0, PI, 12, Color("22242a"), 2.0)
+			draw_rect(Rect2(-13.0, -6.0 + y, 26.0, 7.0), Color("26282e"), false, 1.0)
 			var player = null
 			var pd := 1000000000.0
 			for p in Game.process_group("player"):

@@ -74,6 +74,27 @@ var paused := false
 var last_weapon_unlocked := -1
 ## Таймер всплывающей плашки «НОВОЕ ОРУЖИЕ» (в кадрах).
 var weapon_card_t := 0
+
+## Магазин и монеты: баланс хранится по ключу авторитета игрока (в соло — 1).
+var coins_store := {}
+var shop_open := false
+var shop_items: Array = []
+var shop_bought := {}
+var shop_refresh_used := false
+var shop_continue_done := {}
+var shop_discount := 1.0
+var pending_after_shop := ""
+
+const SHOP_POOL := [
+	{"id": "medkit", "name": "Полная аптечка", "desc": "100% HP сразу", "price": 30},
+	{"id": "armor", "name": "Бронепластина", "desc": "+20% макс. HP", "price": 45},
+	{"id": "ammo", "name": "Усиленные патроны", "desc": "+15% урон навсегда", "price": 50},
+	{"id": "insoles", "name": "Скоростные стельки", "desc": "+12% скорость, рывок -0.3с", "price": 40},
+	{"id": "magnet", "name": "Магнит для монет", "desc": "притягивание x2.5", "price": 35},
+	{"id": "dynamite", "name": "Динамит", "desc": "взрыв толпы раз в 15с", "price": 40},
+	{"id": "discount", "name": "Скидка", "desc": "-20% цены в магазинах", "price": 30},
+	{"id": "wbuff", "name": "Смена бафа", "desc": "баф на текущее оружие", "price": 55},
+]
 var blur_amount := 0.0
 
 ## Панель отладки и баланса (~ / F1): все поля применяются мгновенно в реальном времени.
@@ -214,6 +235,40 @@ func request_ring(pos: Vector2, color: Color, radius: float) -> void:
 
 func request_blood(pos: Vector2, color: Color, count: int) -> void:
 	blood_requested.emit(pos, color, count)
+
+
+func coins_of(key: int) -> int:
+	return int(coins_store.get(key, 0))
+
+
+func add_coins(key: int, n: int) -> void:
+	coins_store[key] = coins_of(key) + n
+
+
+func roll_shop_items() -> void:
+	var prev: Array = shop_items
+	var picked: Array = []
+	for _attempt in range(60):
+		picked = []
+		var pool := SHOP_POOL.duplicate(true)
+		for _k in range(3):
+			var i := randi_range(0, pool.size() - 1)
+			picked.append(str(pool[i].id))
+			pool.remove_at(i)
+		var diff := 0
+		for id in picked:
+			if not prev.has(id):
+				diff += 1
+		if prev.is_empty() or diff >= 2:
+			break
+	shop_items = picked
+
+
+func shop_price(id: String) -> int:
+	for it in SHOP_POOL:
+		if str(it.id) == id:
+			return maxi(1, roundi(float(it.price) * shop_discount))
+	return 9999
 
 
 func skin() -> Dictionary:
@@ -586,6 +641,14 @@ func start_new_game() -> void:
 	player_level = 1
 	player_xp = 0
 	arena_winner = 0
+	coins_store = {}
+	shop_open = false
+	shop_items = []
+	shop_bought = {}
+	shop_refresh_used = false
+	shop_continue_done = {}
+	shop_discount = 1.0
+	pending_after_shop = ""
 	if game_mode == 1:
 		location_index = randi_range(0, LOCATIONS.size() - 1)
 		cleared = 0

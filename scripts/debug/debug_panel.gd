@@ -233,6 +233,19 @@ func _give_weapon(opt: OptionButton) -> void:
 		p.unlock_weapon(opt.selected)
 
 
+func _give_coins() -> void:
+	if is_instance_valid(Game.player):
+		Game.player.net_add_coins(100)
+
+
+func _dbg_open_shop() -> void:
+	if Game.state != Game.State.PLAY or Game.shop_open:
+		return
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn != null:
+		mn._open_shop()
+
+
 func _force(kind: String) -> void:
 	var m = _main()
 	if m != null:
@@ -421,6 +434,11 @@ func _build_tab_weather() -> void:
 	_button(row, "Золотая лихорадка", _force.bind("gold"))
 	_button(row, "Очистить", _force.bind(""))
 	vb.add_child(row)
+	var crow := HBoxContainer.new()
+	crow.add_theme_constant_override("separation", 4)
+	_button(crow, "+100 монет", _give_coins)
+	_button(crow, "Открыть магазин", _dbg_open_shop)
+	vb.add_child(crow)
 	_slider(vb, "Шанс выпадения лута (%)", 0.0, 100.0, 1.0, 100.0, _get_loot, _set_loot, "%.0f")
 	_button(vb, "Выдать случайный баф на текущее оружие", _grant_buff)
 	var wrow := HBoxContainer.new()
