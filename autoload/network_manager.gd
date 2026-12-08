@@ -47,7 +47,7 @@ func local_addresses() -> Array[String]:
 	var out: Array[String] = []
 	for a in IP.get_local_addresses():
 		var s := str(a)
-		if "." not in s or s.startswith("127.") or s.startswith("169.254."):
+		if "." not in s or s.begins_with("127.") or s.begins_with("169.254."):
 			continue
 		if not out.has(s):
 			out.append(s)

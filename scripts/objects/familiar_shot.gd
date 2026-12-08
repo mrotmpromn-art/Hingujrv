@@ -18,9 +18,6 @@ var poison_dps := 4.0
 
 func _physics_process(delta: float) -> void:
 	if Game.net_active and not is_multiplayer_authority():
-		if hp <= 0.0:
-			queue_free()
-			return
 		queue_redraw()
 		return
 	if Game.state == Game.State.PLAY and not Game.paused:

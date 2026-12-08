@@ -690,7 +690,7 @@ func _draw_interlude() -> void:
 			_weapon_icon(widx, Vector2(W / 2.0, 275.0), 3.2)
 		_center(str(w.name), 340.0, 24, Color("f2e4c0"))
 		_center("Урон: %d" % int(float(w.dmg)), 368.0, 16, Color("ff9a6a"))
-		var bk := Game.weapon_buff_for(widx, p)
+		var bk := Game.weapon_buff_for(widx)
 		if bk != "" and Game.WBUFF_INFO.has(bk):
 			var info: Dictionary = Game.WBUFF_INFO[bk]
 			_center("БАФ: %s — %s" % [info.name, info.desc], 396.0, 13, info.color)
