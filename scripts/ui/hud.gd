@@ -420,6 +420,8 @@ func _draw_play_hud() -> void:
 		_center("ЗДОРОВЬЕ НА ИСХОДЕ!", H - 150.0, 15, Color("ff6a5a", 0.6 + 0.3 * sin(t * 9.0)))
 	if Game.net_active:
 		_draw_partner_ui(p)
+	if Game.weapon_card_t > 0 and not Game.weapon_select_open:
+		_draw_weapon_card()
 	if Game.weapon_select_open:
 		_draw_weapon_select()
 	if Game.paused:
@@ -651,6 +653,27 @@ func _draw_weapon_select() -> void:
 		mine = int(Game.weapon_choices[myid])
 	if mine >= 0:
 		_center("Вы выбрали. Ожидание напарника…", H / 2.0 + 130.0, 14, Color("ffe9a0") if _blink() else Color("c7b48a"))
+
+
+## Всплывающая плашка при выдаче нового оружия (5 сек, сверху по центру).
+func _draw_weapon_card() -> void:
+	var widx := clampi(Game.last_weapon_unlocked, 0, Game.WEAPONS.size() - 1)
+	var w: Dictionary = Game.WEAPONS[widx]
+	var win := Rect2(W / 2.0 - 230.0, 132.0, 460.0, 118.0)
+	var fade: float = clampf(float(Game.weapon_card_t) / 30.0, 0.0, 1.0)
+	_rrect(win, 14.0, Color(0.07, 0.06, 0.03, 0.92 * fade))
+	_rrect_line(win, 14.0, Color(Color("ffe9a0"), fade), 2.0)
+	_center("НОВОЕ ОРУЖИЕ", 156.0, 14, Color(Color("ffe9a0"), fade))
+	if not _custom_weapon_icon(widx, Vector2(W / 2.0 - 140.0, 200.0), 60.0):
+		_weapon_icon(widx, Vector2(W / 2.0 - 140.0, 200.0), 2.0)
+	draw_string(font, Vector2(W / 2.0 - 30.0, 188.0), str(w.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(Color("f2e4c0"), fade))
+	draw_string(font, Vector2(W / 2.0 - 30.0, 212.0), "Урон: %d · Магазин: %d" % [int(float(w.dmg)), int(w.mag)], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(Color("ff9a6a"), fade))
+	var bk := Game.weapon_buff_for(widx, Game.player)
+	if bk != "" and Game.WBUFF_INFO.has(bk):
+		var info: Dictionary = Game.WBUFF_INFO[bk]
+		draw_string(font, Vector2(W / 2.0 - 30.0, 234.0), "БАФ: %s — %s" % [info.name, info.desc], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(info.color, fade))
+	else:
+		draw_string(font, Vector2(W / 2.0 - 30.0, 234.0), "Без бафа", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Color("8a6f3c"), fade))
 
 
 func _draw_death() -> void:

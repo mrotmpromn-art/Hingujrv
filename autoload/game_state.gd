@@ -72,6 +72,8 @@ var xp_step := 4
 var weapon_dmg_mult := 1.0
 var paused := false
 var last_weapon_unlocked := -1
+## Таймер всплывающей плашки «НОВОЕ ОРУЖИЕ» (в кадрах).
+var weapon_card_t := 0
 var blur_amount := 0.0
 
 ## Панель отладки и баланса (~ / F1): все поля применяются мгновенно в реальном времени.
@@ -381,6 +383,8 @@ func clear_messages() -> void:
 
 
 func tick_messages() -> void:
+	if weapon_card_t > 0:
+		weapon_card_t -= 1
 	for i in range(messages.size() - 1, -1, -1):
 		messages[i].t -= 1
 		if messages[i].t <= 0:
@@ -566,6 +570,7 @@ func start_new_game() -> void:
 	paused = false
 	anomaly_bad = false
 	last_weapon_unlocked = -1
+	weapon_card_t = 0
 	blur_amount = 0.0
 	total_kills = 0
 	weaken = 1.0

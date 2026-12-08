@@ -789,6 +789,7 @@ func unlock_weapon(idx: int) -> void:
 	Sfx.play("levelup")
 	weapon_index = idx
 	_build_gun()
+	Game.weapon_card_t = 300
 
 
 func take_damage(dmg: float, cause: String) -> void:
