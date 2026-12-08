@@ -24,6 +24,14 @@ func _physics_process(delta: float) -> void:
 		return
 	if Game.state == Game.State.PLAY and not Game.paused:
 		position += velocity * delta
+		if buff_kind != "" and Engine.get_physics_frames() % 3 == 0:
+			match buff_kind:
+				"frost":
+					Game.fx_sparks(position, Color("9fd8ff", 0.7), 1, 18.0)
+				"burn":
+					Game.fx_flame(position, 1)
+				"lightning":
+					Game.fx_sparks(position, Color("fff0a0", 0.75), 1, 22.0)
 		lifetime -= delta
 		if lifetime <= 0.0 or position.x < -20.0 or position.x > Game.world_w + 20.0 or position.y < -20.0 or position.y > Game.world_h + 20.0:
 			queue_free()
@@ -81,6 +89,7 @@ func _hit(z: Node2D) -> void:
 		"lightning":
 			_chain_lightning(z)
 	Game.request_blood(position, Color("6a8a34"), 5)
+	Game.fx_sparks(global_position, Color("ffd080"), 3, 110.0)
 	Sfx.play("hit")
 	Game.request_damage_number(global_position, damage, Color(1.0, 0.95, 0.7))
 	if splash > 0.0:
@@ -102,10 +111,9 @@ func _chain_lightning(from: Node2D) -> void:
 		var crad: float = 160.0 + float(other.radius)
 		if position.distance_squared_to(other.position) < crad * crad:
 			other.take_damage(other.max_hp * 0.01)
-			Game.request_blood(other.position, Color("ffe86a"), 4)
-			for k in 6:
-				var lp: Vector2 = position.lerp(other.position, float(k) / 6.0) + Vector2(randf_range(-9.0, 9.0), randf_range(-9.0, 9.0))
-				Game.request_blood(lp, Color("ffe86a"), 1)
+			Game.fx_arc(global_position, other.global_position, Color("ffe86a"))
+			Game.fx_sparks(other.global_position, Color("fff0a0"), 4, 130.0)
+			Game.request_blood(other.position, Color("ffe86a"), 3)
 			hits += 1
 	if hits > 0:
 		Sfx.play("thunder", 0.25)

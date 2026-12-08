@@ -32,6 +32,7 @@ var laser_on := true
 var laser_t := 5.0
 var brain_cd := 4.0
 var raged := false
+var fx_ember_t := 0.0
 
 
 func _init() -> void:
@@ -78,6 +79,12 @@ func _physics_process(delta: float) -> void:
 		speed *= rage_speed_mult
 		Game.push_msg("АРХИТЕКТОР СБРАСЫВАЕТ БРОНЮ — ФАЗА ЯРОСТИ!", Color("ff5040"))
 		Sfx.play("boss")
+		fx_ember_t = 0.0
+	if raged:
+		fx_ember_t -= delta
+		if fx_ember_t <= 0.0:
+			fx_ember_t = 0.12
+			Game.fx_flame(position + Vector2(randf_range(-radius * 0.7, radius * 0.7), randf_range(-radius * 0.5, radius * 0.2)), 1)
 	if weather_cd <= 0.0:
 		weather_cd = weather_interval
 		var kinds := ["fog", "rain"]
@@ -143,6 +150,7 @@ func _draw() -> void:
 	var pulse := 0.5 + 0.3 * absf(sin(t * 6.0))
 	if raged:
 		draw_circle(Vector2.ZERO, radius + 14.0 + 4.0 * sin(t * 9.0), Color(1.0, 0.25, 0.15, 0.18))
+		draw_arc(Vector2.ZERO, radius + 22.0 + 5.0 * sin(t * 7.0), 0.0, TAU, 40, Color(1.0, 0.35, 0.2, 0.45), 3.0)
 	if not has_meta("has_custom_img"):
 		draw_circle(Vector2(0.0, 10.0), 42.0, Color("16121e"))
 		draw_circle(Vector2(0.0, -4.0), 36.0, Color("221a30"))

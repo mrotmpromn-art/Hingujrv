@@ -7,6 +7,7 @@ var dps := 10.0
 var duration := 3.0
 var pool_radius := 46.0
 var tick_t := 0.0
+var evap_t := 0.35
 
 
 func _physics_process(delta: float) -> void:
@@ -18,6 +19,10 @@ func _physics_process(delta: float) -> void:
 		if duration <= 0.0:
 			queue_free()
 			return
+		evap_t -= delta
+		if evap_t <= 0.0:
+			evap_t = 0.35
+			Game.fx_smoke(position + Vector2(randf_range(-pool_radius * 0.6, pool_radius * 0.6), randf_range(-10.0, 4.0)), 1, Color(0.5, 0.8, 0.2, 0.35))
 		tick_t -= delta
 		if tick_t <= 0.0:
 			tick_t = 0.5
@@ -39,3 +44,4 @@ func _draw() -> void:
 
 func _ready() -> void:
 	Game.apply_custom_sprite(self, "лужа_кислоты", pool_radius * 2.0)
+	Game.fx_shard(position, Color("9adf3a"), 4, 90.0)

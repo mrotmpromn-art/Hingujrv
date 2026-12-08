@@ -141,8 +141,9 @@ func _extra_ai(_delta: float, _player, _d: float, _dir: Vector2, _slow: float) -
 	pass
 
 
-func _on_melee_hit(_player) -> void:
-	pass
+func _on_melee_hit(player) -> void:
+	Game.request_blood(player.position + Vector2(0.0, -10.0), Color("c02020"), 6)
+	Game.fx_dust(player.position + Vector2(0.0, 6.0), 2)
 
 
 var _dying := false
@@ -190,6 +191,9 @@ func _die() -> void:
 	_dying = true
 	Game.on_mob_killed(xp_value)
 	Sfx.play("die")
+	Game.fx_pulse(position, Color(0.42, 0.55, 0.25), radius * 0.4, radius * 2.2, 0.35)
+	Game.fx_shard(position, Color("6a8a34"), 3, 90.0)
+	Game.fx_smoke(position, 2, Color(0.3, 0.4, 0.2, 0.45))
 	mob_died.emit(self)
 	queue_free()
 
@@ -325,6 +329,13 @@ func _animate() -> void:
 	if head != null:
 		head.position.y = head_base_y + sin(wob * 2.0) * 0.8
 	modulate = Color(1.7, 1.2, 1.2) if hit_t > 0.0 else Color.WHITE
+	if visual != null:
+		if hit_t > 0.0:
+			if not (visual.material is ShaderMaterial):
+				visual.material = Game.hit_flash_material()
+			visual.material.set_shader_parameter("flash", clampf(hit_t / 0.12, 0.0, 1.0) * 0.85)
+		elif visual.material != null:
+			visual.material = null
 
 
 func _spit(dir: Vector2) -> void:

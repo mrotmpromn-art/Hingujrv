@@ -7,6 +7,7 @@ var pull := 105.0
 var bend := 320.0
 
 var t := 0.0
+var fx_frame := 0
 
 
 func _physics_process(delta: float) -> void:
@@ -34,6 +35,9 @@ func _physics_process(delta: float) -> void:
 		var boff: Vector2 = position - b.position
 		if boff.length() > 10.0:
 			b.velocity += boff.normalized() * bend * fade * delta
+	fx_frame += 1
+	if fx_frame % 3 == 0:
+		Game.fx_suck(position, 90.0, Color(0.7, 0.4, 1.0))
 	queue_redraw()
 
 

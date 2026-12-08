@@ -100,6 +100,8 @@ const HUD_S := 1080.0 / 640.0
 
 var decorations: Array = []
 var particles: Array = []
+const MAX_PARTICLES := 1000
+var _lights: Array = []
 var spawn_timer := 0.0
 var shake := 0.0
 var wave_active := false
@@ -467,6 +469,8 @@ func _tick_play(delta: float) -> void:
 		_tick_anomaly(delta)
 	if Game.blur_amount > 0.0:
 		Game.blur_amount = maxf(0.0, Game.blur_amount - 1.5 * delta)
+	if Game.curse_vignette > 0.0:
+		Game.curse_vignette = maxf(0.0, Game.curse_vignette - delta)
 	if server_side and Game.anomaly_type == "rain":
 		rain_tick_t -= delta
 		if rain_tick_t <= 0.0:
@@ -474,8 +478,16 @@ func _tick_play(delta: float) -> void:
 			for z in Game.physics_group("zombies"):
 				if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss:
 					z.hp = minf(z.max_hp, z.hp + z.max_hp * rain_heal_pct)
+					Game.request_blood(z.position + Vector2(0.0, -16.0), Color("ff5060"), 2)
 	for i in range(particles.size() - 1, -1, -1):
 		particles[i].pos += particles[i].vel * delta
+		if particles[i].get("grav", 0.0) > 0.0:
+			particles[i].vel = Vector2(particles[i].vel.x, particles[i].vel.y + 520.0 * float(particles[i].grav) * delta)
+			if particles[i].pos.y > wh - 4.0:
+				particles[i].pos.y = wh - 4.0
+				particles[i].vel = Vector2(particles[i].vel.x * 0.4, -particles[i].vel.y * 0.3)
+		if particles[i].has("ang"):
+			particles[i].ang += float(particles[i].get("spin", 6.0)) * delta
 		particles[i].t -= delta
 		if particles[i].t <= 0.0:
 			particles.remove_at(i)
@@ -793,6 +805,9 @@ func _spawn_level_boss() -> void:
 	b.mob_died.connect(_on_mob_died)
 	Game.boss = b
 	_spawn_familiars(b.position)
+	_fx_pulse(b.position, Color("ff3040"), 24.0, 300.0, 0.6)
+	_fx_shard(b.position, Color("c03030"), 8, 180.0)
+	_add_shake(9.0)
 	Game.push_msg("%s ПРОБУДИЛСЯ! УБЕЙ ЕГО!" % str(b.display_name), Color("ff8080"))
 	Game.push_msg("HP босса: %d" % int(b.max_hp), Color("ffd0d0"))
 	Sfx.play("boss")
@@ -1233,6 +1248,7 @@ func _on_mob_died(mob: Node2D) -> void:
 	if mob == Game.boss:
 		Sfx.play("fanfare")
 		Game.boss = null
+		_boss_death_fx(mob.position)
 		Game.pending_after_shop = "ending" if mob.get("is_final") else "interlude"
 		_schedule_shop()
 		return
@@ -1268,7 +1284,7 @@ func _on_mob_died(mob: Node2D) -> void:
 func _spawn_damage_number(pos: Vector2, amount: float, color: Color) -> void:
 	if Game.net_active and multiplayer.is_server():
 		rpc("rpc_fx_dmg", pos, amount, color)
-	particles.append({
+	_add_particle({
 		"pos": pos + Vector2(rng.randf_range(-4.0, 4.0), -12.0),
 		"vel": Vector2(rng.randf_range(-8.0, 8.0), -52.0),
 		"t": 0.7,
@@ -1281,7 +1297,7 @@ func _spawn_damage_number(pos: Vector2, amount: float, color: Color) -> void:
 func _spawn_ring(pos: Vector2, color: Color, radius: float) -> void:
 	if Game.net_active and multiplayer.is_server():
 		rpc("rpc_fx_ring", pos, color, radius)
-	particles.append({
+	_add_particle({
 		"pos": pos,
 		"vel": Vector2.ZERO,
 		"t": 0.35,
@@ -1295,7 +1311,7 @@ func _spawn_blood(pos: Vector2, color: Color, count: int) -> void:
 	if Game.net_active and multiplayer.is_server():
 		rpc("rpc_fx_blood", pos, color, count)
 	for k in count:
-		particles.append({
+		_add_particle({
 			"pos": pos + Vector2(rng.randf_range(-4.0, 4.0), rng.randf_range(-4.0, 4.0)),
 			"vel": Vector2(rng.randf_range(-180.0, 180.0), rng.randf_range(-180.0, 180.0)),
 			"t": rng.randf_range(0.25, 0.6),
@@ -1336,8 +1352,10 @@ func _light_centers() -> Array:
 func _draw_darkness(centers: Array, radius: float) -> void:
 	if centers.is_empty():
 		return
+	var flicker := 1.0 + 0.012 * sin(Time.get_ticks_msec() / 1000.0 * 11.0) + 0.008 * sin(Time.get_ticks_msec() / 1000.0 * 23.7)
+	radius *= flicker
 	var outer := 2600.0
-	var seg := 48
+	var seg := 40
 	var step := TAU / float(seg)
 	var base: Vector2 = centers[0]
 	for k in seg:
@@ -1352,6 +1370,16 @@ func _draw_darkness(centers: Array, radius: float) -> void:
 				break
 		if lit:
 			continue
+		for band in 2:
+			var r_in: float = radius * (1.0 + 0.16 * float(band))
+			var r_out: float = radius * (1.0 + 0.16 * float(band + 1))
+			var band_poly := PackedVector2Array([
+				base + Vector2(cos(a0), sin(a0)) * r_in,
+				base + Vector2(cos(a1), sin(a1)) * r_in,
+				base + Vector2(cos(a1), sin(a1)) * r_out,
+				base + Vector2(cos(a0), sin(a0)) * r_out,
+			])
+			draw_colored_polygon(band_poly, Color(0.02, 0.02, 0.03, 0.32 - 0.16 * float(band)))
 		var poly := PackedVector2Array([
 			base + Vector2(cos(a0), sin(a0)) * radius,
 			base + Vector2(cos(a1), sin(a1)) * radius,
@@ -1359,6 +1387,134 @@ func _draw_darkness(centers: Array, radius: float) -> void:
 			base + Vector2(cos(a0), sin(a0)) * outer,
 		])
 		draw_colored_polygon(poly, Color(0.02, 0.02, 0.03, 0.93))
+
+
+func _rotpt(base: Vector2, off: Vector2, ca: float, sa: float) -> Vector2:
+	return base + Vector2(off.x * ca - off.y * sa, off.x * sa + off.y * ca)
+
+
+func _add_particle(p: Dictionary) -> void:
+	if particles.size() >= MAX_PARTICLES:
+		particles.pop_front()
+	particles.append(p)
+
+
+func _add_shake(v: float) -> void:
+	shake = maxf(shake, v)
+
+
+func _fx_dust(pos: Vector2, n: int = 3) -> void:
+	for k in n:
+		_add_particle({"pos": pos + Vector2(rng.randf_range(-6.0, 6.0), rng.randf_range(-3.0, 2.0)), "vel": Vector2(rng.randf_range(-14.0, 14.0), rng.randf_range(-26.0, -8.0)), "t": rng.randf_range(0.3, 0.55), "max_t": 0.55, "color": Color(0.62, 0.55, 0.42, 0.55)})
+
+
+func _fx_sparks(pos: Vector2, col: Color, n: int = 6, spd: float = 140.0) -> void:
+	for k in n:
+		var a := rng.randf_range(0.0, TAU)
+		_add_particle({"pos": pos, "vel": Vector2(cos(a), sin(a)) * rng.randf_range(spd * 0.4, spd), "t": rng.randf_range(0.15, 0.35), "max_t": 0.35, "color": col, "spark": rng.randf_range(1.2, 2.6)})
+
+
+func _fx_flame(pos: Vector2, n: int = 4) -> void:
+	for k in n:
+		_add_particle({"pos": pos + Vector2(rng.randf_range(-7.0, 7.0), rng.randf_range(-4.0, 4.0)), "vel": Vector2(rng.randf_range(-18.0, 18.0), rng.randf_range(-90.0, -40.0)), "t": rng.randf_range(0.3, 0.6), "max_t": 0.6, "color": Color(1.0, rng.randf_range(0.4, 0.65), 0.15, 0.8), "spark": rng.randf_range(2.5, 5.0)})
+
+
+func _fx_smoke(pos: Vector2, n: int = 4, col: Color = Color(0.35, 0.35, 0.35, 0.4)) -> void:
+	for k in n:
+		_add_particle({"pos": pos + Vector2(rng.randf_range(-8.0, 8.0), rng.randf_range(-6.0, 2.0)), "vel": Vector2(rng.randf_range(-10.0, 10.0), rng.randf_range(-46.0, -20.0)), "t": rng.randf_range(0.5, 0.9), "max_t": 0.9, "color": col, "spark": rng.randf_range(3.5, 6.5)})
+
+
+func _fx_shard(pos: Vector2, col: Color, n: int = 6, spd: float = 120.0) -> void:
+	for k in n:
+		var a := rng.randf_range(0.0, TAU)
+		_add_particle({"pos": pos, "vel": Vector2(cos(a), sin(a)) * rng.randf_range(spd * 0.4, spd), "t": rng.randf_range(0.3, 0.55), "max_t": 0.55, "color": col, "shard": Vector2(rng.randf_range(1.5, 3.5), rng.randf_range(1.0, 2.0)), "ang": rng.randf_range(0.0, TAU), "spin": rng.randf_range(-14.0, 14.0), "grav": 1.0})
+
+
+func _fx_shell(pos: Vector2, side: Vector2) -> void:
+	_add_particle({"pos": pos, "vel": side * rng.randf_range(50.0, 90.0) + Vector2(rng.randf_range(-10.0, 10.0), -60.0), "t": 0.5, "max_t": 0.5, "color": Color(0.85, 0.7, 0.3), "shard": Vector2(2.2, 1.1), "ang": rng.randf_range(0.0, TAU), "spin": rng.randf_range(10.0, 22.0), "grav": 1.0})
+
+
+func _fx_ghost(pos: Vector2, r: float, col: Color) -> void:
+	_add_particle({"pos": pos, "vel": Vector2.ZERO, "t": 0.35, "max_t": 0.35, "color": col, "ghost": r})
+
+
+func _fx_pulse(pos: Vector2, col: Color, r0: float, r1: float, t: float = 0.45) -> void:
+	_add_particle({"pos": pos, "vel": Vector2.ZERO, "t": t, "max_t": t, "color": col, "pulse": Vector2(r0, r1)})
+
+
+func _fx_arc(a: Vector2, b: Vector2, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for k in 7:
+		var t := float(k) / 6.0
+		var p: Vector2 = a.lerp(b, t)
+		if k > 0 and k < 6:
+			p += Vector2(rng.randf_range(-11.0, 11.0), rng.randf_range(-11.0, 11.0))
+		p.x = clampf(p.x, 0.0, ww)
+		p.y = clampf(p.y, 0.0, wh)
+		pts.append(p)
+	_add_particle({"pos": Vector2.ZERO, "vel": Vector2.ZERO, "t": 0.2, "max_t": 0.2, "color": col, "arc": pts})
+
+
+func _fx_text(pos: Vector2, txt: String, col: Color, size: int = 13) -> void:
+	_add_particle({"pos": pos + Vector2(rng.randf_range(-6.0, 6.0), -14.0), "vel": Vector2(0.0, -34.0), "t": 0.9, "max_t": 0.9, "color": col, "text": txt, "tsize": size})
+
+
+func _fx_suck(pos: Vector2, r: float, col: Color) -> void:
+	var a := rng.randf_range(0.0, TAU)
+	var sp: Vector2 = pos + Vector2(cos(a), sin(a)) * r
+	_add_particle({"pos": sp, "vel": (pos - sp).normalized() * 70.0 + Vector2(cos(a + PI / 2.0), sin(a + PI / 2.0)) * 50.0, "t": 0.55, "max_t": 0.55, "color": col, "spark": 1.8})
+
+
+func _fx_light(pos: Vector2, col: Color) -> void:
+	var li = null
+	for l in _lights:
+		if is_instance_valid(l) and not l.visible:
+			li = l
+			break
+	if li == null:
+		if _lights.size() >= 4:
+			li = _lights[0]
+		else:
+			li = PointLight2D.new()
+			var gt := GradientTexture2D.new()
+			gt.width = 128
+			gt.height = 128
+			gt.fill = GradientTexture2D.FILL_RADIAL
+			gt.fill_from = Vector2(0.5, 0.5)
+			gt.fill_to = Vector2(0.5, 0.0)
+			var g := Gradient.new()
+			g.offsets = PackedFloat32Array([0.0, 1.0])
+			g.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 1.0), Color(1.0, 1.0, 1.0, 0.0)])
+			gt.gradient = g
+			li.texture = gt
+			li.blend_mode = Light2D.BLEND_MODE_ADD
+			li.texture_scale = 1.3
+			add_child(li)
+			_lights.append(li)
+	li.position = pos
+	li.color = col
+	li.visible = true
+	li.energy = 1.3
+	var tw := create_tween()
+	tw.tween_property(li, "energy", 0.0, 0.09)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(li):
+			li.visible = false)
+
+
+func _boss_death_fx(pos: Vector2) -> void:
+	Engine.time_scale = 0.4
+	var restore := get_tree().create_timer(0.6, true, false, true)
+	restore.timeout.connect(func() -> void: Engine.time_scale = 1.0)
+	for k in 6:
+		var kt := get_tree().create_timer(0.09 * float(k), true, false, true)
+		var off := Vector2(rng.randf_range(-44.0, 44.0), rng.randf_range(-44.0, 30.0))
+		kt.timeout.connect(func() -> void:
+			Game.fx_flame(pos + off, 8)
+			Game.fx_smoke(pos + off, 5)
+			Game.fx_pulse(pos + off, Color("ffb060"), 10.0, 64.0, 0.4)
+			Sfx.play("boom", 0.6))
+	_add_shake(14.0)
 
 
 func _make_decorations() -> void:
@@ -1405,12 +1561,34 @@ func _draw() -> void:
 	for p in particles:
 		var c: Color = p.color
 		var life := clampf(p.t / p.max_t, 0.0, 1.0)
-		c.a = life
+		c.a = c.a * life
 		if p.has("text"):
-			draw_string(ThemeDB.fallback_font, p.pos + Vector2(0.0, (1.0 - life) * 4.0), p.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 13, c)
+			draw_string(ThemeDB.fallback_font, p.pos + Vector2(0.0, (1.0 - life) * 4.0), p.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(p.get("tsize", 13)), c)
 		elif p.has("ring"):
 			var rr: float = float(p.ring) * (1.2 - 0.2 * life)
 			draw_arc(p.pos, rr, 0.0, TAU, 32, c, 3.0)
+		elif p.has("arc"):
+			var pts: PackedVector2Array = p.arc
+			draw_polyline(pts, Color(c.r, c.g, c.b, 0.22 * life), 7.0)
+			draw_polyline(pts, c, 2.5)
+			for ap in [pts[0], pts[pts.size() / 2], pts[pts.size() - 1]]:
+				draw_circle(ap, 3.5, Color(1.0, 1.0, 0.85, 0.8 * life))
+		elif p.has("pulse"):
+			var pr: float = lerpf(float(p.pulse.x), float(p.pulse.y), 1.0 - life)
+			draw_circle(p.pos, pr, Color(c.r, c.g, c.b, 0.30 * life))
+			draw_arc(p.pos, pr, 0.0, TAU, 40, c, 2.5)
+		elif p.has("ghost"):
+			var gr: float = float(p.ghost)
+			draw_circle(p.pos, gr, Color(c.r, c.g, c.b, 0.22 * life))
+			draw_arc(p.pos, gr, 0.0, TAU, 20, Color(c.r, c.g, c.b, 0.55 * life), 2.0)
+		elif p.has("shard"):
+			var sw: float = float(p.shard.x)
+			var sh: float = float(p.shard.y)
+			var ca := cos(float(p.get("ang", 0.0)))
+			var sa := sin(float(p.get("ang", 0.0)))
+			draw_colored_polygon(PackedVector2Array([_rotpt(p.pos, Vector2(-sw, -sh), ca, sa), _rotpt(p.pos, Vector2(sw, -sh), ca, sa), _rotpt(p.pos, Vector2(sw, sh), ca, sa), _rotpt(p.pos, Vector2(-sw, sh), ca, sa)]), c)
+		elif p.has("spark"):
+			draw_circle(p.pos, float(p.spark), c)
 		else:
 			draw_rect(Rect2(p.pos.x - 2.0, p.pos.y - 2.0, 4.0, 4.0), c)
 	var m := get_global_mouse_position()
@@ -1435,11 +1613,25 @@ func _draw() -> void:
 			var rx := fposmod(float(i) * 211.3 + sin(float(i)) * 40.0, ww)
 			var ry := fposmod(float(i) * 97.7 + now * 260.0, wh + 40.0) - 20.0
 			draw_line(Vector2(rx, ry), Vector2(rx + 3.0, ry + 16.0), Color(0.7, 0.05, 0.05, 0.5), 2.0)
+			var ripple := fposmod(now * 1.4 + float(i) * 0.37, 1.0)
+			draw_arc(Vector2(fposmod(float(i) * 173.9, ww), wh - 4.0), 2.0 + 5.0 * ripple, 0.0, PI, 10, Color(0.8, 0.1, 0.1, 0.45 * (1.0 - ripple)), 1.5)
 	elif Game.anomaly_type == "gold":
 		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.5, 0.4, 0.05, 0.10))
+		var gnow := Time.get_ticks_msec() / 1000.0
+		for i in 22:
+			var gx := fposmod(float(i) * 331.7 + sin(float(i) * 3.1) * 60.0, ww)
+			var gy := fposmod(float(i) * 137.3 + gnow * 90.0, wh + 30.0) - 15.0
+			var tw2 := 0.5 + 0.5 * sin(gnow * 6.0 + float(i) * 1.7)
+			draw_colored_polygon(PackedVector2Array([Vector2(gx, gy - 4.0 - tw2 * 2.0), Vector2(gx + 2.5, gy), Vector2(gx, gy + 4.0 + tw2 * 2.0), Vector2(gx - 2.5, gy)]), Color(1.0, 0.85, 0.35, 0.45 + 0.4 * tw2))
 	if Game.blur_amount > 0.01:
 		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.25, 0.7, 0.2, 0.30 * Game.blur_amount))
 		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.1, 0.4, 0.1, 0.20 * Game.blur_amount), false, 8.0)
+	if Game.anomaly_bad and Game.anomaly_type != "":
+		var badp := 0.14 + 0.06 * sin(Time.get_ticks_msec() / 1000.0 * 4.0)
+		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.65, 0.04, 0.04, badp), false, 70.0)
+	if Game.curse_vignette > 0.0:
+		var cv := minf(1.0, Game.curse_vignette / 0.6)
+		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.5, 0.15, 0.75, 0.30 * cv), false, 60.0)
 	if Game.anomaly_type == "fog" and is_instance_valid(Game.player):
 		_draw_darkness(_light_centers(), Game.vision_fog)
 	elif Game.loc().dark and is_instance_valid(Game.player):

@@ -237,6 +237,73 @@ func request_blood(pos: Vector2, color: Color, count: int) -> void:
 	blood_requested.emit(pos, color, count)
 
 
+## VFX-фасад: локальные эффекты через движок частиц main.gd (без репликации — визуал).
+func fx_shake(v: float) -> void:
+	get_tree().call_group("main", "_add_shake", v)
+
+
+func fx_dust(pos: Vector2, n: int = 3) -> void:
+	get_tree().call_group("main", "_fx_dust", pos, n)
+
+
+func fx_sparks(pos: Vector2, col: Color, n: int = 6, spd: float = 140.0) -> void:
+	get_tree().call_group("main", "_fx_sparks", pos, col, n, spd)
+
+
+func fx_flame(pos: Vector2, n: int = 4) -> void:
+	get_tree().call_group("main", "_fx_flame", pos, n)
+
+
+func fx_smoke(pos: Vector2, n: int = 4, col: Color = Color(0.35, 0.35, 0.35, 0.4)) -> void:
+	get_tree().call_group("main", "_fx_smoke", pos, n, col)
+
+
+func fx_shard(pos: Vector2, col: Color, n: int = 6, spd: float = 120.0) -> void:
+	get_tree().call_group("main", "_fx_shard", pos, col, n, spd)
+
+
+func fx_shell(pos: Vector2, side: Vector2) -> void:
+	get_tree().call_group("main", "_fx_shell", pos, side)
+
+
+func fx_ghost(pos: Vector2, r: float, col: Color) -> void:
+	get_tree().call_group("main", "_fx_ghost", pos, r, col)
+
+
+func fx_pulse(pos: Vector2, col: Color, r0: float, r1: float, t: float = 0.45) -> void:
+	get_tree().call_group("main", "_fx_pulse", pos, col, r0, r1, t)
+
+
+func fx_arc(a: Vector2, b: Vector2, col: Color) -> void:
+	get_tree().call_group("main", "_fx_arc", a, b, col)
+
+
+func fx_text(pos: Vector2, txt: String, col: Color, size: int = 13) -> void:
+	get_tree().call_group("main", "_fx_text", pos, txt, col, size)
+
+
+func fx_suck(pos: Vector2, r: float, col: Color) -> void:
+	get_tree().call_group("main", "_fx_suck", pos, r, col)
+
+
+func fx_light(pos: Vector2, col: Color) -> void:
+	get_tree().call_group("main", "_fx_light", pos, col)
+
+
+var curse_vignette := 0.0
+var _hit_shader: Shader = null
+
+
+## Шейдер белой вспышки при попадании (hit_flash) — свой экземпляр на спрайт.
+func hit_flash_material() -> ShaderMaterial:
+	if _hit_shader == null:
+		_hit_shader = Shader.new()
+		_hit_shader.code = "shader_type canvas_item;\nuniform float flash : hint_range(0.0, 1.0) = 0.0;\nvoid fragment() {\n\tvec4 tex = texture(TEXTURE, UV);\n\tCOLOR = tex * COLOR;\n\tCOLOR.rgb = mix(COLOR.rgb, vec3(1.0), flash);\n}"
+	var m := ShaderMaterial.new()
+	m.shader = _hit_shader
+	return m
+
+
 func coins_of(key: int) -> int:
 	return int(coins_store.get(key, 0))
 

@@ -33,8 +33,15 @@ func take_damage(amount: float) -> void:
 	if hp <= 0.0:
 		Game.push_msg("Обелиск разрушен!", Color("a0e0ff"))
 		Sfx.play("boom")
+		Game.fx_pulse(position, Color("a0e0ff"), 12.0, 90.0, 0.35)
+		Game.fx_sparks(position, Color("a0e0ff"), 10, 200.0)
+		for k in 2:
+			Game.fx_arc(position, position + Vector2(randf_range(-130.0, 130.0), randf_range(-170.0, -50.0)), Color("a0e0ff"))
+		Game.fx_shake(6.0)
 		Game.request_blood(position, Color("a0e0ff"), 14)
 		queue_free()
+	else:
+		Game.fx_sparks(position + Vector2(0.0, -8.0), Color("a0e0ff"), 2, 100.0)
 
 
 func _draw() -> void:

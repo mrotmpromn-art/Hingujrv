@@ -21,7 +21,8 @@ func _init() -> void:
 func take_damage_from(amount: float, _from_pos: Vector2) -> void:
 	hp -= amount * armor_factor * float(Game.loc().armor)
 	hit_t = 0.12
-	Game.request_blood(position + Vector2(0.0, -8.0), Color("ffe0a0"), 4)
+	Game.fx_sparks(position + Vector2(0.0, -8.0), Color("ffe0a0"), 5, 160.0)
+	Game.fx_shard(position, Color("c8d0d8"), 2, 130.0)
 	Sfx.play("hit")
 	if hp <= 0.0:
 		_die()

@@ -54,6 +54,9 @@ func _physics_process(delta: float) -> void:
 			var player = _nearest_player()
 			if player != null and player.position.distance_to(curse_pos) <= curse_radius:
 				player._start_poison("проклятие зомби-мага", curse_time, player.max_hp * curse_hp_pct)
+				Game.curse_vignette = curse_time
+				Game.fx_smoke(curse_pos, 5, Color(0.6, 0.3, 0.9, 0.5))
+				Game.fx_sparks(curse_pos, Color("b060ff"), 6, 120.0)
 				Game.request_blood(curse_pos, Color("b060ff"), 12)
 				Sfx.play("spit")
 	else:
@@ -66,6 +69,7 @@ func _physics_process(delta: float) -> void:
 				cast_flash = aura_time
 				var ca := randf_range(0.0, TAU)
 				curse_pos = player.position + Vector2(cos(ca), sin(ca)) * randf_range(0.0, 60.0)
+				Game.fx_smoke(curse_pos, 3, Color(0.5, 0.25, 0.8, 0.45))
 				Sfx.play("spit")
 	queue_redraw()
 

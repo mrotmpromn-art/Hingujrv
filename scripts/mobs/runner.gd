@@ -17,12 +17,17 @@ func _init() -> void:
 var dash_cd := 0.0
 var dash_t := 0.0
 var dash_side := 1.0
+var trail_t := 0.0
 
 
 func _extra_ai(delta: float, _player, d: float, dir: Vector2, slow: float) -> void:
 	dash_cd = maxf(0.0, dash_cd - delta)
 	if dash_t > 0.0:
 		dash_t -= delta
+		trail_t -= delta
+		if trail_t <= 0.0:
+			trail_t = 0.05
+			Game.fx_ghost(position, radius, Color(0.65, 0.9, 0.65, 0.35))
 		var zig := dir.rotated(dash_side * 0.6)
 		position += zig * speed * 1.7 * slow * Game.anomaly_speed_mult * delta
 		return

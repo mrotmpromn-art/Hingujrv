@@ -42,6 +42,11 @@ func _die() -> void:
 			continue
 		if position.distance_to(z.position) < explosion_radius:
 			z.take_damage(z.max_hp * zombie_dmg_pct)
+			Game.fx_sparks(z.position, Color("ff5040"), 3, 90.0)
+	Game.fx_pulse(position, Color("ff6030"), 18.0, explosion_radius * 1.15, 0.4)
+	Game.fx_flame(position, 10)
+	Game.fx_smoke(position, 6, Color(0.25, 0.2, 0.18, 0.55))
+	Game.fx_shake(8.0)
 	Game.request_blood(position, Color("ff8040"), 26)
 	Sfx.play("boom")
 	super._die()

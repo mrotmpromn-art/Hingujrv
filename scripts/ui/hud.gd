@@ -8,12 +8,24 @@ const W := 1920.0 / S
 const H := 640.0
 
 var t := 0.0
+var shop_anim := 0.0
+var shop_prev_bought := {}
+var shop_flash := {}
 
 @onready var font: Font = ThemeDB.fallback_font
 
 
 func _process(delta: float) -> void:
 	t += delta
+	if Game.shop_open:
+		shop_anim = minf(1.0, shop_anim + delta * 3.5)
+		for k in shop_flash.keys():
+			shop_flash[k] = float(shop_flash[k]) - delta
+			if float(shop_flash[k]) <= 0.0:
+				shop_flash.erase(k)
+	else:
+		shop_anim = 0.0
+		shop_prev_bought.clear()
 	queue_redraw()
 
 
@@ -639,6 +651,10 @@ func _draw_partner_ui(p) -> void:
 		var rev: float = clampf(float(partner.revive_progress), 0.0, 1.0)
 		_rrect(Rect2(wx + 10.0, wy + 42.0, 170.0 * rev, 6.0), 3.0, Color("ffe9a0"))
 		draw_string(font, Vector2(wx + 10.0, wy + 58.0), "Держите E рядом, чтобы поднять", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("c7b48a"))
+		for k in 5:
+			var sly := wy + randf_range(2.0, 60.0)
+			var slx := wx + randf_range(0.0, 60.0)
+			draw_line(Vector2(slx, sly), Vector2(slx + randf_range(20.0, 90.0), sly), Color(0.7, 0.8, 1.0, randf_range(0.08, 0.25)), 1.0)
 	# маркер за экраном
 	var canvas_x: Vector2 = get_viewport().get_canvas_transform() * partner.global_position
 	var sc := Vector2(canvas_x.x / S, canvas_x.y / S)
@@ -810,7 +826,9 @@ func _shop_coins() -> int:
 
 
 func _draw_shop() -> void:
-	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.02, 0.015, 0.008, 0.72))
+	draw_rect(Rect2(0.0, 0.0, W, H), Color(0.02, 0.015, 0.008, 0.72 * shop_anim))
+	var sc := 0.88 + 0.12 * (1.0 - pow(1.0 - shop_anim, 2.0))
+	draw_set_transform(Vector2(W / 2.0, H / 2.0) * (1.0 - sc), 0.0, Vector2(sc, sc))
 	var win := Rect2(W / 2.0 - 340.0, 56.0, 680.0, 512.0)
 	_panel(win)
 	_rrect_line(win, 14.0, Color("c8a03a"), 2.5)
@@ -821,17 +839,27 @@ func _draw_shop() -> void:
 	draw_string(font, Vector2(W / 2.0 - 46.0, 128.0), str(coins), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffd257"))
 	var myid := multiplayer.get_unique_id()
 	var i_continue: bool = Game.shop_continue_done.has(myid)
+	var mpos := to_local(get_global_mouse_position())
 	for i in Game.shop_items.size():
 		var card := _shop_card_rect(i)
 		var item := _shop_pool_item(str(Game.shop_items[i]))
 		if item.is_empty():
 			continue
-		var bought: bool = Game.shop_bought.has(str(Game.shop_items[i]))
+		var key := str(Game.shop_items[i])
+		var bought: bool = Game.shop_bought.has(key)
+		if not bool(shop_prev_bought.get(key, false)) and bought:
+			shop_flash[key] = 0.45
+		shop_prev_bought[key] = bought
 		var price := Game.shop_price(str(item.id))
 		var afford := coins >= price
+		var hov := (not bought) and card.grow(4.0).has_point(mpos)
+		if hov:
+			card = card.grow(6.0)
 		_rrect(card, 12.0, Color(0.11, 0.085, 0.04, 0.95))
 		_rrect_line(card, 12.0, Color("ffe9a0") if not bought else Color(0.4, 0.34, 0.18), 1.5)
 		_shop_icon(str(item.id), Vector2(card.position.x + card.size.x / 2.0, card.position.y + 62.0))
+		if hov:
+			_rrect(card, 12.0, Color(1.0, 0.95, 0.75, 0.07))
 		var name_s: String = str(item.name)
 		if name_s.length() > 16:
 			name_s = name_s.substr(0, 15) + "…"
@@ -844,7 +872,7 @@ func _draw_shop() -> void:
 		draw_arc(Vector2(card.position.x + card.size.x / 2.0 - 24.0, card.position.y + 176.0), 8.0, 0.0, TAU, 16, Color("9a7414"), 1.5)
 		var pcol := Color("ff6a5a") if (not afford and not bought) else Color("ffd257")
 		draw_string(font, Vector2(card.position.x + 8.0, card.position.y + 182.0), str(price), HORIZONTAL_ALIGNMENT_CENTER, card.size.x - 16.0, 18, pcol)
-		var btn := _shop_buy_rect(i)
+		var btn := Rect2(card.position.x + 15.0, card.position.y + 240.0, card.size.x - 30.0, 36.0)
 		var bcol := Color(0.16, 0.13, 0.07, 0.95)
 		var btxt := "КУПИТЬ"
 		var bfg := Color("ffe9a0")
@@ -858,6 +886,9 @@ func _draw_shop() -> void:
 		_rrect(btn, 8.0, bcol)
 		_rrect_line(btn, 8.0, bfg, 1.2)
 		draw_string(font, btn.position + Vector2(0.0, 24.0), btxt, HORIZONTAL_ALIGNMENT_CENTER, btn.size.x, 14, bfg)
+		if shop_flash.has(key):
+			var fa: float = clampf(float(shop_flash[key]) / 0.45, 0.0, 1.0)
+			_rrect(card, 12.0, Color(1.0, 1.0, 0.9, 0.45 * fa))
 	var rbtn := _shop_refresh_rect()
 	var r_ok := not Game.shop_refresh_used and coins >= 15
 	var rfg := Color("9adf8a") if r_ok else Color(0.45, 0.4, 0.3)
@@ -871,6 +902,7 @@ func _draw_shop() -> void:
 	if i_continue:
 		ctxt = "ЖДЁМ НАПАРНИКА…" if Game.net_active else "ПРОДОЛЖИТЬ"
 	draw_string(font, cbtn.position + Vector2(0.0, 29.0), ctxt, HORIZONTAL_ALIGNMENT_CENTER, cbtn.size.x, 18, Color("ffe9a0") if _blink() else Color("e8d5a8"))
+	draw_set_transform(Vector2.ZERO)
 
 
 func _shop_icon(id: String, pos: Vector2) -> void:

@@ -7,12 +7,15 @@ var bounce_t := 0.0
 var spin := 0.0
 var life := 25.0
 var magnet := false
+var glint_t := 0.0
+var trail_t := 0.0
 
 
 func _ready() -> void:
 	add_to_group("coins")
 	spin = randf_range(0.0, TAU)
 	bounce_t = randf_range(0.35, 0.6)
+	glint_t = randf_range(0.8, 2.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -40,12 +43,20 @@ func _physics_process(delta: float) -> void:
 				magnet = true
 			if magnet and pd < 640.0:
 				position += (player.position - position).normalized() * 300.0 * delta
+				trail_t -= delta
+				if trail_t <= 0.0:
+					trail_t = 0.04
+					Game.fx_sparks(position, Color(1.0, 0.85, 0.35, 0.7), 1, 8.0)
 				if pd < 16.0:
 					if not Game.net_active or multiplayer.is_server():
 						_collect(player)
 					return
 	spin += delta * 6.0
 	life -= delta
+	glint_t -= delta
+	if glint_t <= 0.0:
+		glint_t = randf_range(1.4, 2.4)
+		Game.fx_sparks(position + Vector2(randf_range(-3.0, 3.0), randf_range(-6.0, -1.0)), Color(1.0, 0.97, 0.8, 0.9), 1, 14.0)
 	if life <= 0.0:
 		queue_free()
 	queue_redraw()

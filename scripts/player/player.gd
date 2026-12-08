@@ -90,6 +90,8 @@ var radius_base := 13.0
 var muzzle_t := 0.0
 var dash_ghosts: Array = []
 var ghost_t := 0.0
+var run_dust_t := 0.0
+var prev_reloading := 0.0
 var heart_t := 0.0
 var vel := Vector2.ZERO
 var prev_pos := Vector2.ZERO
@@ -337,6 +339,10 @@ func _tick(delta: float) -> void:
 		position += dir.normalized() * speed * shop_speed_mult * (0.3 if downed else 1.0) * Game.anomaly_pspeed_mult * slow * Game.dbg_player_speed * delta
 		position = position.clamp(Vector2(10.0, 10.0), Vector2(Game.world_w - 10.0, Game.world_h - 10.0))
 		walk_t += 0.3
+		run_dust_t -= delta
+		if run_dust_t <= 0.0:
+			run_dust_t = 0.14
+			Game.fx_dust(position + Vector2(0.0, 10.0), 1)
 	if _local_input() and (player_index == 0 or Game.net_active):
 		aim = (get_global_mouse_position() - position).angle()
 	elif dir != Vector2.ZERO:
@@ -385,6 +391,9 @@ func _tick(delta: float) -> void:
 					Sfx.play_reload(i)
 	reloading = cur_reload()
 	reload_total = _reload_time(weapon())
+	if prev_reloading > 0.0 and reloading <= 0.0 and _local_input() and Game.state == Game.State.PLAY:
+		Game.fx_pulse(get_global_mouse_position(), Color("6adf4a"), 6.0, 22.0, 0.28)
+	prev_reloading = reloading
 	var firing := false
 	if _local_input():
 		firing = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -519,7 +528,10 @@ func dash() -> void:
 	dashing = dash_time
 	dash_cd = maxf(0.1, dash_cd_time - dash_cd_reduce)
 	invuln = maxf(invuln, dash_invuln_time)
-	Game.request_blood(position, Color("dfe8ff"), 5)
+	Game.fx_pulse(position, Color(0.7, 0.85, 1.0), 10.0, 36.0, 0.3)
+	Game.fx_ghost(position - dash_dir * 10.0, 12.0, Color(0.6, 0.78, 1.0))
+	Game.fx_shake(3.0)
+	Game.request_blood(position, Color("dfe8ff"), 3)
 	Sfx.play("dash")
 
 
@@ -527,6 +539,12 @@ func _shoot() -> void:
 	var w: Dictionary = weapon()
 	muzzle_t = 0.06
 	Game.request_blood(position + Vector2(cos(aim), sin(aim)) * 30.0, Color("ffe08a") if float(w.splash) <= 0.0 else Color("ffc46a"), 8 if float(w.splash) > 0.0 else 4)
+	Game.fx_light(position + Vector2(cos(aim), sin(aim)) * 26.0, Color(1.0, 0.85, 0.5))
+	Game.fx_shell(position + Vector2(cos(aim), sin(aim)) * 12.0, Vector2(cos(aim + PI / 2.0), sin(aim + PI / 2.0)))
+	if gun != null:
+		gun.position = Vector2(-4.0, 0.0)
+		var rtw := create_tween()
+		rtw.tween_property(gun, "position", Vector2.ZERO, 0.09)
 	var pellets := int(w.pellets)
 	for k in pellets:
 		var a := aim + randf_range(-float(w.spread), float(w.spread))
@@ -601,6 +619,8 @@ func use_medkit() -> void:
 		return
 	inv_medkit -= 1
 	hp = minf(hp + medkit_heal, max_hp)
+	Game.fx_text(position, "+%d" % int(medkit_heal), Color("6adf4a"), 15)
+	Game.fx_pulse(position, Color("6adf4a"), 8.0, 26.0, 0.35)
 	Game.push_msg("+%d HP. Аптечка выручила." % int(medkit_heal), Color("c0ffd0"))
 	Sfx.play("heal")
 
@@ -1090,6 +1110,9 @@ func _build_gun() -> void:
 
 func _draw() -> void:
 	draw_circle(Vector2(0.0, 15.0), 9.0, Color(0.0, 0.0, 0.0, 0.18))
+	if invuln > 0.0:
+		var ivp := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 24.0)
+		draw_arc(Vector2.ZERO, 15.0 + 2.0 * ivp, 0.0, TAU, 24, Color(0.7, 0.85, 1.0, 0.35 + 0.25 * ivp), 2.0)
 	for g in dash_ghosts:
 		var ga: float = clampf(g.t / g.max_t, 0.0, 1.0) * 0.35
 		draw_circle(g.pos - position, 10.0, Color(0.7, 0.85, 1.0, ga))

@@ -70,6 +70,9 @@ func _collect(player: Node2D) -> void:
 func _draw() -> void:
 	var bob := sin(Time.get_ticks_msec() / 1000.0 * 3.0) * 1.5
 	var y := bob
+	var pglow := 0.09 + 0.04 * sin(Time.get_ticks_msec() / 1000.0 * 3.0)
+	draw_circle(Vector2(0.0, 5.0), 15.0, Color(1.0, 0.95, 0.7, pglow))
+	draw_circle(Vector2(0.0, 5.0), 9.0, Color(1.0, 0.95, 0.7, pglow * 0.8))
 	if custom_img != null:
 		if kind == "pistol" or kind == "rifle":
 			var pl = null

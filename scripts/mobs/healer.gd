@@ -64,7 +64,9 @@ func _physics_process(delta: float) -> void:
 			if position.distance_to(z.position) <= heal_radius:
 				z.hp = minf(float(z.hp) + float(z.max_hp) * heal_pct, float(z.max_hp))
 				healed += 1
+				Game.fx_text(z.position, "+", Color("7aff60"), 14)
 		if healed > 0:
+			Game.fx_pulse(position, Color("ffe86a"), 30.0, heal_radius * 0.6, 0.5)
 			Game.request_blood(position, Color("ffe86a"), 10)
 			Sfx.play("heal")
 	queue_redraw()
