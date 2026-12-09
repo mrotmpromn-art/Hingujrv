@@ -40,6 +40,11 @@ func _init() -> void:
 	display_name = "МОЗГ-ФАМИЛЬЯР"
 
 
+func _ready() -> void:
+	super._ready()
+	Game.apply_custom_sprite(self, "мозг", 30.0, Vector2(0.0, -2.0))
+
+
 func _physics_process(delta: float) -> void:
 	if Game.net_active and not is_multiplayer_authority():
 		wob += 9.0 * delta

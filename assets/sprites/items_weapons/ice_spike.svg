@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="64" viewBox="0 0 48 64">
+<ellipse cx="24" cy="58" rx="12" ry="4" fill="#000000" opacity="0.3"/>
+<path d="M24 6 L34 40 L28 54 L20 54 L14 40"  fill="#bfe8ff"/>
+<path d="M24 6 L24 54" stroke="#e8f8ff" stroke-width="2" fill="#e8f8ff"/>
+<path d="M24 6 L18 40" stroke="#8ac8e8" stroke-width="1.6" fill="none"/>
+<path d="M24 6 L30 40" stroke="#8ac8e8" stroke-width="1.6" fill="none"/>
+</svg>

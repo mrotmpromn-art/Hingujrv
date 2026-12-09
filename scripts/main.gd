@@ -156,6 +156,7 @@ func _clear_entities() -> void:
 
 func _ready() -> void:
 	add_to_group("main")
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	rng.randomize()
 	ww = world_size.x
 	wh = world_size.y
@@ -1535,6 +1536,16 @@ func _draw() -> void:
 	draw_set_transform(offset, 0.0, Vector2.ONE)
 	var mp: Dictionary = Game.LOCATIONS[Game.location_index]
 	draw_rect(Rect2(0.0, 0.0, ww, wh), mp.ground)
+	var gtex := Game.custom_tex("земля_асфальт" if Game.location_index % 2 == 0 else "земля_треснувшая")
+	if gtex != null:
+		draw_texture_rect(gtex, Rect2(0.0, 0.0, ww, wh), true, Color(1.0, 1.0, 1.0, 0.55))
+	var btex := Game.custom_tex("арена_бордюр")
+	if btex != null:
+		var bt := 14.0
+		draw_texture_rect(btex, Rect2(0.0, 0.0, ww, bt), true)
+		draw_texture_rect(btex, Rect2(0.0, wh - bt, ww, bt), true)
+		draw_texture_rect(btex, Rect2(0.0, 0.0, bt, wh), true)
+		draw_texture_rect(btex, Rect2(ww - bt, 0.0, bt, wh), true)
 	for d in decorations:
 		if d.t == 0:
 			draw_circle(d.pos, 9.0 * d.s, mp.spot)

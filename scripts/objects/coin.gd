@@ -13,6 +13,7 @@ var trail_t := 0.0
 
 func _ready() -> void:
 	add_to_group("coins")
+	Game.apply_custom_sprite(self, "монета", 13.0)
 	spin = randf_range(0.0, TAU)
 	bounce_t = randf_range(0.35, 0.6)
 	glint_t = randf_range(0.8, 2.0)
@@ -70,6 +71,8 @@ func _collect(player: Node2D) -> void:
 
 
 func _draw() -> void:
+	if has_meta("has_custom_img"):
+		return
 	var w := absf(cos(spin))
 	var r := 6.0
 	draw_circle(Vector2.ZERO, r + 1.0, Color(0.35, 0.24, 0.05, 0.5))

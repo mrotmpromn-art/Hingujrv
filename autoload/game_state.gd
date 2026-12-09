@@ -26,6 +26,71 @@ const SKINS := [
 
 const CUSTOM_SKIN_NAMES := ["custom_skin.png", "custom_skin.jpg", "custom_skin.jpeg", "custom_skin.webp"]
 const CUSTOM_TEX_EXTS := ["png", "jpg", "jpeg", "webp"]
+
+## Встроенные SVG-спрайты (res://assets/sprites): используются, если в папке custom
+## нет своей картинки с таким же именем. Слаги совпадают с именами файлов custom.
+const SPRITE_FALLBACK := {
+	"зомби": "res://assets/sprites/zombies/zombie_walker.svg",
+	"бегун": "res://assets/sprites/zombies/zombie_runner.svg",
+	"здоровяк": "res://assets/sprites/zombies/zombie_brute.svg",
+	"плевун": "res://assets/sprites/zombies/zombie_spitter.svg",
+	"лекарь": "res://assets/sprites/zombies/zombie_healer.svg",
+	"маг": "res://assets/sprites/zombies/zombie_mage.svg",
+	"бомбер": "res://assets/sprites/zombies/zombie_bomber.svg",
+	"броневик": "res://assets/sprites/zombies/zombie_armored.svg",
+	"мозг": "res://assets/sprites/zombies/zombie_brain.svg",
+	"мясник": "res://assets/sprites/bosses/boss_01_butcher.svg",
+	"чумной_доктор": "res://assets/sprites/bosses/boss_02_plague_doctor.svg",
+	"криомант": "res://assets/sprites/bosses/boss_03_cryomancer.svg",
+	"техно_некромант": "res://assets/sprites/bosses/boss_04_techno_necromancer.svg",
+	"астральный_пожиратель": "res://assets/sprites/bosses/boss_05_astral_devourer.svg",
+	"мутант_гладиатор": "res://assets/sprites/bosses/boss_06_mutant_gladiator.svg",
+	"безумный_алхимик": "res://assets/sprites/bosses/boss_07_mad_alchemist.svg",
+	"кибер_разрушитель": "res://assets/sprites/bosses/boss_08_cyber_destroyer.svg",
+	"королева_роя": "res://assets/sprites/bosses/boss_09_swarm_queen.svg",
+	"архитектор_апокалипсиса": "res://assets/sprites/bosses/boss_10_apocalypse_architect.svg",
+	"обелиск": "res://assets/sprites/bosses/obelisk.svg",
+	"чёрная_дыра": "res://assets/sprites/bosses/black_hole.svg",
+	"кокон": "res://assets/sprites/bosses/cocoon.svg",
+	"лужа_кислоты": "res://assets/sprites/items_weapons/acid_puddle.svg",
+	"пуля": "res://assets/sprites/items_weapons/bullet.svg",
+	"вражеская_пуля": "res://assets/sprites/items_weapons/plasma_orb.svg",
+	"снаряд_фамильяра": "res://assets/sprites/items_weapons/plasma_orb.svg",
+	"плевок": "res://assets/sprites/items_weapons/acid_spit.svg",
+	"кислота": "res://assets/sprites/items_weapons/acid_spit.svg",
+	"паутина": "res://assets/sprites/items_weapons/web_zone.svg",
+	"рикошет": "res://assets/sprites/items_weapons/ice_spike.svg",
+	"цепь": "res://assets/sprites/world/chain.svg",
+	"патроны": "res://assets/sprites/items_weapons/ammo_box.svg",
+	"аптечка": "res://assets/sprites/items_weapons/medkit.svg",
+	"консервы": "res://assets/sprites/items_weapons/canned_food.svg",
+	"рыба": "res://assets/sprites/items_weapons/fish.svg",
+	"ботинки": "res://assets/sprites/items_weapons/boots.svg",
+	"бафф": "res://assets/sprites/items_weapons/buff_lightning.svg",
+	"пистолет": "res://assets/sprites/items_weapons/pistol.svg",
+	"дробовик": "res://assets/sprites/items_weapons/shotgun.svg",
+	"автомат": "res://assets/sprites/items_weapons/assault_rifle.svg",
+	"винтовка": "res://assets/sprites/items_weapons/sniper.svg",
+	"пулемёт": "res://assets/sprites/items_weapons/smg.svg",
+	"гранатомёт": "res://assets/sprites/items_weapons/grenade_launcher.svg",
+	"тесла": "res://assets/sprites/items_weapons/plasma_gun.svg",
+	"миниган": "res://assets/sprites/items_weapons/minigun.svg",
+	"рельсотрон": "res://assets/sprites/items_weapons/railgun.svg",
+	"ракетница": "res://assets/sprites/items_weapons/rocket_launcher.svg",
+	"ружьё": "res://assets/sprites/items_weapons/assault_rifle.svg",
+	"монета": "res://assets/sprites/items_weapons/coin.svg",
+	"player_idle": "res://assets/sprites/player/player_idle.svg",
+	"player_run": "res://assets/sprites/player/player_run.svg",
+	"player_dash": "res://assets/sprites/player/player_dash.svg",
+	"player_downed": "res://assets/sprites/player/player_downed.svg",
+	"player_idle_p2": "res://assets/sprites/player/player_idle_p2.svg",
+	"player_run_p2": "res://assets/sprites/player/player_run_p2.svg",
+	"player_dash_p2": "res://assets/sprites/player/player_dash_p2.svg",
+	"player_downed_p2": "res://assets/sprites/player/player_downed_p2.svg",
+	"земля_асфальт": "res://assets/sprites/world/ground_asphalt.svg",
+	"земля_треснувшая": "res://assets/sprites/world/ground_cracked.svg",
+	"арена_бордюр": "res://assets/sprites/world/arena_border.svg",
+}
 var custom_skin: Texture2D = null
 var custom_tex_cache := {}
 
@@ -407,6 +472,10 @@ func custom_tex(slug: String) -> Texture2D:
 					break
 		if tex != null:
 			break
+	if tex == null:
+		var fp: String = SPRITE_FALLBACK.get(slug, "")
+		if fp != "" and ResourceLoader.exists(fp):
+			tex = load(fp) as Texture2D
 	custom_tex_cache[slug] = tex
 	return tex
 

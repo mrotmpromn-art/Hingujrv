@@ -142,6 +142,7 @@ func _ready() -> void:
 	if gun != null:
 		gun.visible = false
 	apply_skin()
+	_setup_sprite_states()
 	setup_weapons()
 	scale = Vector2.ONE * body_size
 	radius = radius * body_size
@@ -176,8 +177,40 @@ var body_default_tex: Texture2D = null
 var body_default_scale := Vector2.ONE
 var body_default_pos := Vector2.ZERO
 
+## SVG-спрайты состояний игрока (assets/sprites/player); ключи: idle/run/dash/downed.
+var spr_state_tex: Dictionary = {}
+var spr_state_cur := ""
+
+
+func _setup_sprite_states() -> void:
+	var suffix := "_p2" if player_index == 1 else ""
+	for st in ["idle", "run", "dash", "downed"]:
+		var t := Game.custom_tex("player_" + st + suffix)
+		if t != null:
+			spr_state_tex[st] = t
+	if spr_state_tex.is_empty():
+		return
+	var body_s := get_node_or_null("Visual/Body") as Sprite2D
+	var head_s := get_node_or_null("Visual/Head") as Node2D
+	if body_s != null:
+		var k := 44.0 / maxf(1.0, float((spr_state_tex["idle"] as Texture2D).get_height()))
+		body_s.texture = spr_state_tex["idle"]
+		body_s.scale = Vector2(k, k)
+		body_s.position = Vector2(0.0, 0.0)
+		body_s.modulate = Color.WHITE
+	if head_s != null:
+		head_s.visible = false
+	if leg_l != null:
+		leg_l.visible = false
+	if leg_r != null:
+		leg_r.visible = false
+	spr_state_cur = "idle"
+
 
 func apply_skin() -> void:
+	if not spr_state_tex.is_empty():
+		_setup_sprite_states()
+		return
 	var s: Dictionary = Game.SKINS[wrapi(Game.skin_index + player_index, 0, Game.SKINS.size())]
 	var body_s := get_node_or_null("Visual/Body") as Sprite2D
 	var head_s := get_node_or_null("Visual/Head") as Sprite2D
@@ -437,6 +470,7 @@ func _tick(delta: float) -> void:
 func _animate() -> void:
 	if visual == null:
 		return
+	_update_sprite_state()
 	visual.position.y = sin(walk_t) * 1.5
 	if leg_l != null:
 		leg_l.rotation = sin(walk_t) * 0.35
@@ -457,6 +491,24 @@ func _animate() -> void:
 	elif downed:
 		mcol = Color(1.4, 0.6, 0.6)
 	visual.modulate = mcol * coop_tint
+
+
+func _update_sprite_state() -> void:
+	if spr_state_tex.is_empty() or spr_state_cur == "":
+		return
+	var st := "idle"
+	if downed:
+		st = "downed"
+	elif dashing > 0.0:
+		st = "dash"
+	elif vel.length() > 20.0:
+		st = "run"
+	if st == spr_state_cur:
+		return
+	spr_state_cur = st
+	var body_s := get_node_or_null("Visual/Body") as Sprite2D
+	if body_s != null and spr_state_tex.has(st):
+		body_s.texture = spr_state_tex[st]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1039,6 +1091,15 @@ func _build_gun() -> void:
 		return
 	for c in gun.get_children():
 		c.queue_free()
+	var wt := Game.custom_tex(Game.weapon_slug(weapon_index))
+	if wt != null:
+		var spr := Sprite2D.new()
+		var k := 32.0 / maxf(1.0, float(wt.get_width()))
+		spr.texture = wt
+		spr.scale = Vector2(k, k)
+		spr.position = Vector2(15.0, 0.0)
+		gun.add_child(spr)
+		return
 	var parts: Array = []
 	match weapon_index:
 		0:
