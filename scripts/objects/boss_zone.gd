@@ -55,4 +55,6 @@ func _draw() -> void:
 
 
 func _ready() -> void:
+	# Зона-лужа лежит на земле: персонажи и зомби рисуются выше (z_index = 1).
+	z_index = 0
 	add_to_group("hit_zones")

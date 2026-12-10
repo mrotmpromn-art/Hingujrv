@@ -73,6 +73,8 @@ var hit_t := 0.0
 
 func _ready() -> void:
 	add_to_group("zombies")
+	# Колосс рисуется выше лужи/зоны на земле (у них z_index = 0).
+	z_index = 1
 
 
 func _mouth_origin() -> Vector2:

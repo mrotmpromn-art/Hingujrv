@@ -130,6 +130,8 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	add_to_group("player")
+	# Игрок всегда выше лужи/зоны на земле (у них z_index = 0).
+	z_index = 1
 	visual = get_node_or_null("Visual") as Node2D
 	gun = get_node_or_null("Visual/Gun") as Node2D
 	leg_l = get_node_or_null("Visual/LegL") as Polygon2D

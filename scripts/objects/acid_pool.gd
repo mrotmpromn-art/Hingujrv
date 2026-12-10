@@ -43,5 +43,7 @@ func _draw() -> void:
 
 
 func _ready() -> void:
+	# Лужа лежит на земле: персонажи и зомби рисуются выше (z_index = 1).
+	z_index = 0
 	Game.apply_custom_sprite(self, "лужа_кислоты", pool_radius * 2.0)
 	Game.fx_shard(position, Color("9adf3a"), 4, 90.0)

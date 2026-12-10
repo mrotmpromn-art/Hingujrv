@@ -62,6 +62,8 @@ func apply_custom_image(slug: String) -> void:
 
 func _ready() -> void:
 	add_to_group("zombies")
+	# Зомби и босы рисуются выше лужи/зоны на земле (у них z_index = 0).
+	z_index = 1
 	wob = randf_range(0.0, TAU)
 	visual = get_node_or_null("Visual") as Node2D
 	arm_l = get_node_or_null("Visual/ArmL") as Polygon2D
