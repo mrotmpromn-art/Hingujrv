@@ -155,7 +155,7 @@ var pending_after_shop := ""
 var shop_bonus := {
 	"dmg": 1.0,
 	"speed": 1.0,
-	"hp": 1.0,
+	"hp_add": 0.0,
 	"dash": 0.0,
 	"magnet": 1.0,
 	"dynamite": false,
@@ -166,7 +166,7 @@ func reset_shop_bonus() -> void:
 	shop_bonus = {
 		"dmg": 1.0,
 		"speed": 1.0,
-		"hp": 1.0,
+		"hp_add": 0.0,
 		"dash": 0.0,
 		"magnet": 1.0,
 		"dynamite": false,
@@ -182,15 +182,18 @@ func add_shop_bonus(id: String) -> void:
 			shop_bonus["speed"] = float(shop_bonus["speed"]) * 1.12
 			shop_bonus["dash"] = minf(0.9, float(shop_bonus["dash"]) + 0.3)
 		"armor":
-			shop_bonus["hp"] = float(shop_bonus["hp"]) * 1.2
+			shop_bonus["hp_add"] = float(shop_bonus["hp_add"]) + ARMOR_HP_ADD
 		"magnet":
 			shop_bonus["magnet"] = float(shop_bonus["magnet"]) * 2.5
 		"dynamite":
 			shop_bonus["dynamite"] = true
 
+## Сколько максимума HP даёт бронепластина (за одну покупку).
+const ARMOR_HP_ADD := 20.0
+
 const SHOP_POOL := [
 	{"id": "medkit", "name": "Полная аптечка", "desc": "100% HP сразу", "price": 30},
-	{"id": "armor", "name": "Бронепластина", "desc": "+20% макс. HP", "price": 45},
+	{"id": "armor", "name": "Бронепластина", "desc": "+20 к макс. HP", "price": 45},
 	{"id": "ammo", "name": "Усиленные патроны", "desc": "+15% урон навсегда", "price": 50},
 	{"id": "insoles", "name": "Скоростные стельки", "desc": "+12% скорость, рывок -0.3с", "price": 40},
 	{"id": "magnet", "name": "Магнит для монет", "desc": "притягивание x2.5", "price": 35},

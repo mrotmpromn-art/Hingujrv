@@ -1137,8 +1137,9 @@ func _apply_shop_item(id: String, pl) -> void:
 		"medkit":
 			pl.hp = pl.max_hp
 		"armor":
-			pl.max_hp *= 1.2
-			pl.hp = minf(pl.hp + pl.max_hp * 0.2, pl.max_hp)
+			# +20 к запасу HP: растёт максимум, а не только текущее HP.
+			pl.max_hp += Game.ARMOR_HP_ADD
+			pl.hp = minf(pl.hp + Game.ARMOR_HP_ADD, pl.max_hp)
 		"ammo":
 			pl.shop_dmg_mult *= 1.15
 		"insoles":

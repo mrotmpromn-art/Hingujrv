@@ -173,23 +173,23 @@ func _apply_shop_bonus() -> void:
 	shop_speed_mult = float(Game.shop_bonus.get("speed", 1.0))
 	coin_magnet_mult = float(Game.shop_bonus.get("magnet", 1.0))
 	dash_cd_reduce = float(Game.shop_bonus.get("dash", 0.0))
-	max_hp *= float(Game.shop_bonus.get("hp", 1.0))
+	max_hp += float(Game.shop_bonus.get("hp_add", 0.0))
 	hp = max_hp
 	has_dynamite = bool(Game.shop_bonus.get("dynamite", false))
 	if has_dynamite:
 		dynamite_t = 15.0
 
 
-## Сброс покупок магазина (только дебаг): hp_mult — сколько раз уже был умножен макс. HP.
-func clear_shop_bonus(hp_mult := 1.0) -> void:
+## Сброс покупок магазина (только дебаг): hp_add — сколько максимума HP дали покупки.
+func clear_shop_bonus(hp_add := 0.0) -> void:
 	shop_dmg_mult = 1.0
 	shop_speed_mult = 1.0
 	coin_magnet_mult = 1.0
 	dash_cd_reduce = 0.0
 	has_dynamite = false
 	dynamite_t = 0.0
-	if hp_mult > 0.0:
-		max_hp = maxf(10.0, max_hp / hp_mult)
+	if hp_add > 0.0:
+		max_hp = maxf(10.0, max_hp - hp_add)
 	hp = minf(hp, max_hp) if hp > 0.0 else max_hp
 
 
