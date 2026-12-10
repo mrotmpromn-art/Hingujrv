@@ -587,6 +587,10 @@ func _draw_edge_buffs(p) -> void:
 	if p.slow_time > 0.0:
 		_buff_badge(Vector2(28.0, y), Color("7fc8ff"), "С")
 		y += 34.0
+	if p.has_dynamite:
+		_buff_badge(Vector2(28.0, y), Color("ffb040"), "Д")
+		draw_string(font, Vector2(42.0, y + 4.0), "%dс" % int(ceil(p.dynamite_t)), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("ffb040"))
+		y += 34.0
 	if p.has_rifle:
 		var bk := Game.weapon_buff_for(p.weapon_index, p)
 		if bk != "" and Game.WBUFF_INFO.has(bk):

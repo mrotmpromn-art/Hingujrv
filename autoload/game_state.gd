@@ -150,6 +150,44 @@ var shop_continue_done := {}
 var shop_discount := 1.0
 var pending_after_shop := ""
 
+## Постоянные бонусы магазина. Игрок создаётся заново каждую жизнь,
+## поэтому покупки храним здесь и выдаём новому игроку при спавне.
+var shop_bonus := {
+	"dmg": 1.0,
+	"speed": 1.0,
+	"hp": 1.0,
+	"dash": 0.0,
+	"magnet": 1.0,
+	"dynamite": false,
+}
+
+
+func reset_shop_bonus() -> void:
+	shop_bonus = {
+		"dmg": 1.0,
+		"speed": 1.0,
+		"hp": 1.0,
+		"dash": 0.0,
+		"magnet": 1.0,
+		"dynamite": false,
+	}
+
+
+## Учитывает купленный товар на все следующие жизни игрока.
+func add_shop_bonus(id: String) -> void:
+	match id:
+		"ammo":
+			shop_bonus["dmg"] = float(shop_bonus["dmg"]) * 1.15
+		"insoles":
+			shop_bonus["speed"] = float(shop_bonus["speed"]) * 1.12
+			shop_bonus["dash"] = minf(0.9, float(shop_bonus["dash"]) + 0.3)
+		"armor":
+			shop_bonus["hp"] = float(shop_bonus["hp"]) * 1.2
+		"magnet":
+			shop_bonus["magnet"] = float(shop_bonus["magnet"]) * 2.5
+		"dynamite":
+			shop_bonus["dynamite"] = true
+
 const SHOP_POOL := [
 	{"id": "medkit", "name": "Полная аптечка", "desc": "100% HP сразу", "price": 30},
 	{"id": "armor", "name": "Бронепластина", "desc": "+20% макс. HP", "price": 45},
@@ -798,6 +836,7 @@ func start_new_game() -> void:
 	shop_refresh_used = false
 	shop_continue_done = {}
 	shop_discount = 1.0
+	reset_shop_bonus()
 	pending_after_shop = ""
 	if game_mode == 1:
 		location_index = randi_range(0, LOCATIONS.size() - 1)

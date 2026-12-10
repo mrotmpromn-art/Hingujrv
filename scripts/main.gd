@@ -1019,7 +1019,7 @@ func rpc_request_super(pos: Vector2, radius: float, dmg: float) -> void:
 	var dd := minf(dmg, 999.0)
 	for z in Game.physics_group("zombies"):
 		if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss and z.position.distance_squared_to(pos) < (rr + float(z.radius)) * (rr + float(z.radius)):
-			z.take_damage(dd, "супер-удар")
+			z.take_damage(dd)
 			if z.hp > 0.0 and not z.no_knockback:
 				var push: Vector2 = (z.position - pos).normalized()
 				z.position += push * 60.0
@@ -1132,6 +1132,7 @@ func _shop_item_name(id: String) -> String:
 
 
 func _apply_shop_item(id: String, pl) -> void:
+	Game.add_shop_bonus(id)
 	match id:
 		"medkit":
 			pl.hp = pl.max_hp
@@ -1237,7 +1238,7 @@ func explode_dynamite(pos: Vector2) -> void:
 	for z in Game.physics_group("zombies"):
 		if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss:
 			if pos.distance_to(z.position) < 130.0:
-				z.take_damage(120.0, "динамит")
+				z.take_damage(120.0)
 	Game.request_blood(pos, Color("ffb060"), 24)
 	Game.request_ring(pos, Color("ffb060"), 130.0)
 	shake = 10.0

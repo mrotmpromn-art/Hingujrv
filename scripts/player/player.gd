@@ -150,6 +150,7 @@ func _ready() -> void:
 	speed = speed * maxf(0.2, speed_mult)
 	speed *= float(Game.loc().pspeed)
 	hp = max_hp
+	_apply_shop_bonus()
 	prev_pos = position
 	if Game.net_active:
 		coop_tint = Color(1.25, 0.9, 0.55) if str(name) != "1" else Color.WHITE
@@ -162,6 +163,19 @@ func _ready() -> void:
 		Game.player = self
 	elif not Game.net_active and (Game.player == null or not is_instance_valid(Game.player)):
 		Game.player = self
+
+
+## Покупки из магазина переносятся на каждую новую жизнь игрока.
+func _apply_shop_bonus() -> void:
+	shop_dmg_mult = float(Game.shop_bonus.get("dmg", 1.0))
+	shop_speed_mult = float(Game.shop_bonus.get("speed", 1.0))
+	coin_magnet_mult = float(Game.shop_bonus.get("magnet", 1.0))
+	dash_cd_reduce = float(Game.shop_bonus.get("dash", 0.0))
+	max_hp *= float(Game.shop_bonus.get("hp", 1.0))
+	hp = max_hp
+	has_dynamite = bool(Game.shop_bonus.get("dynamite", false))
+	if has_dynamite:
+		dynamite_t = 15.0
 
 
 func _net_peer_id() -> int:
