@@ -193,7 +193,7 @@ func _setup_sprite_states() -> void:
 	var body_s := get_node_or_null("Visual/Body") as Sprite2D
 	var head_s := get_node_or_null("Visual/Head") as Node2D
 	if body_s != null:
-		var k := 44.0 / maxf(1.0, float((spr_state_tex["idle"] as Texture2D).get_height()))
+		var k := 44.0 * Game.MODEL_SCALE / maxf(1.0, float((spr_state_tex["idle"] as Texture2D).get_height()))
 		body_s.texture = spr_state_tex["idle"]
 		body_s.scale = Vector2(k, k)
 		body_s.position = Vector2(0.0, 0.0)
@@ -236,7 +236,7 @@ func _apply_custom_skin(body_s: Sprite2D, head_s: Sprite2D, legs_col: Color) -> 
 		return
 	var tex := Game.custom_skin
 	var th := maxf(1.0, float(tex.get_height()))
-	var k := 34.0 / th
+	var k := 34.0 * Game.MODEL_SCALE / th
 	body_s.texture = tex
 	body_s.scale = Vector2(k, k)
 	body_s.position = Vector2(0.0, 4.0 - th * k * 0.5)

@@ -252,6 +252,10 @@ const LOCATIONS := [
 var world_w := 1920.0
 var world_h := 1080.0
 
+## Общий множитель размера моделей (игрок, зомби, боссы, предметы, снаряды).
+## Увеличивает только картинку: хитбоксы, урон и баланс не меняются.
+const MODEL_SCALE := 1.6
+
 const MODES := ["Одиночный", "Арена", "Кооператив (2 игрока)"]
 ## Кооп-баланс (2 игрока): зомби +60% HP, боссы +80% HP, волны +40% (скорость не растёт).
 const COOP_ZOMBIE_HP := 1.6
@@ -496,7 +500,7 @@ func apply_custom_sprite(node: Node2D, slug: String, target_h: float, offset := 
 	node.set_meta("custom_img_params", [slug, target_h, offset])
 	var s := Sprite2D.new()
 	s.name = "CustomImg"
-	var k := target_h / maxf(1.0, float(tex.get_height()))
+	var k := target_h * MODEL_SCALE / maxf(1.0, float(tex.get_height()))
 	s.texture = tex
 	s.scale = Vector2(k, k)
 	s.position = offset
