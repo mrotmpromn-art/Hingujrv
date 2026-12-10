@@ -22,6 +22,9 @@ func _physics_process(delta: float) -> void:
 	if Game.net_active and not is_multiplayer_authority():
 		queue_redraw()
 		return
+	var spr := get_node_or_null("CustomImg") as Sprite2D
+	if spr != null and velocity.length_squared() > 0.01:
+		spr.rotation = velocity.angle()
 	if Game.state == Game.State.PLAY and not Game.paused:
 		position += velocity * delta
 		if buff_kind != "" and Engine.get_physics_frames() % 3 == 0:

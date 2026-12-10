@@ -81,6 +81,7 @@ func _ready() -> void:
 	_build_tab_bosses()
 	_build_tab_visual()
 	_build_tab_weather()
+	_build_tab_shop()
 	_build_bottom(box)
 
 
@@ -239,11 +240,42 @@ func _give_coins() -> void:
 
 
 func _dbg_open_shop() -> void:
-	if Game.state != Game.State.PLAY or Game.shop_open:
+	if Game.shop_open:
+		return
+	if Game.state != Game.State.PLAY:
+		Game.push_msg("Магазин можно открыть только в игре", Color("ff8080"))
 		return
 	var mn = get_tree().get_first_node_in_group("main")
 	if mn != null:
 		mn._open_shop()
+
+
+## --- Магазин: быстрая проверка без прохождения босса ---
+
+func _shop_coins() -> void:
+	if is_instance_valid(Game.player):
+		Game.player.net_add_coins(500)
+
+
+func _shop_reroll() -> void:
+	if not Game.shop_open:
+		Game.push_msg("Сначала открой магазин", Color("ff8080"))
+		return
+	Game.roll_shop_items()
+	Game.shop_bought = {}
+	Game.shop_refresh_used = false
+	Sfx.play("ui")
+
+
+func _shop_clear_bought() -> void:
+	Game.shop_bought = {}
+	Sfx.play("ui")
+
+
+func _shop_close() -> void:
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn != null and Game.shop_open:
+		mn._close_shop()
 
 
 func _force(kind: String) -> void:
@@ -423,6 +455,45 @@ func _build_tab_visual() -> void:
 	_check(vb, "Коллизия между зомби", true, _gcheck("dbg_zombie_collision"), _gcheck_set("dbg_zombie_collision"))
 	_slider(vb, "Радиус отталкивания зомби (x)", 0.5, 2.0, 0.05, 1.0, _gget("dbg_separate_mult"), _gset("dbg_separate_mult"))
 	_slider(vb, "Радиус обзора во время Тьмы (px)", 50.0, 1000.0, 10.0, 120.0, func() -> float: return float(Game.vision_fog), _set_vision, "%.0f")
+
+
+func _build_tab_shop() -> void:
+	var vb := _tab("Магазин")
+	var hint := Label.new()
+	hint.text = "Проверка магазина без ожидания босса. ЛКМ по товару — покупка."
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_font_size_override("font_size", 12)
+	vb.add_child(hint)
+	var row1 := HBoxContainer.new()
+	row1.add_theme_constant_override("separation", 4)
+	_button(row1, "+500 монет", _shop_coins)
+	_button(row1, "Открыть магазин", _dbg_open_shop)
+	vb.add_child(row1)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 4)
+	_button(row2, "Другие товары", _shop_reroll)
+	_button(row2, "Сбросить покупки", _shop_clear_bought)
+	_button(row2, "Закрыть магазин", _shop_close)
+	vb.add_child(row2)
+	var row3 := HBoxContainer.new()
+	row3.add_theme_constant_override("separation", 4)
+	_button(row3, "Сбросить скидку", _shop_reset_discount)
+	_button(row3, "Сбросить бонусы покупок", _shop_reset_bonus)
+	vb.add_child(row3)
+
+
+func _shop_reset_discount() -> void:
+	Game.shop_discount = 1.0
+	Sfx.play("ui")
+
+
+func _shop_reset_bonus() -> void:
+	var hp_mult := float(Game.shop_bonus.get("hp", 1.0))
+	Game.reset_shop_bonus()
+	var p = _player()
+	if p != null:
+		p.clear_shop_bonus(hp_mult)
+	Sfx.play("ui")
 
 
 func _build_tab_weather() -> void:

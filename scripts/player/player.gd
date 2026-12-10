@@ -178,6 +178,19 @@ func _apply_shop_bonus() -> void:
 		dynamite_t = 15.0
 
 
+## Сброс покупок магазина (только дебаг): hp_mult — сколько раз уже был умножен макс. HP.
+func clear_shop_bonus(hp_mult := 1.0) -> void:
+	shop_dmg_mult = 1.0
+	shop_speed_mult = 1.0
+	coin_magnet_mult = 1.0
+	dash_cd_reduce = 0.0
+	has_dynamite = false
+	dynamite_t = 0.0
+	if hp_mult > 0.0:
+		max_hp = maxf(10.0, max_hp / hp_mult)
+	hp = minf(hp, max_hp) if hp > 0.0 else max_hp
+
+
 func _net_peer_id() -> int:
 	return str(name).to_int() if str(name).is_valid_int() else 1
 
@@ -340,7 +353,7 @@ func _tick(delta: float) -> void:
 			_die("напарник не успел на помощь")
 			return
 		_tick_revive(delta)
-	if god_mode and hp > 0.0:
+	if god_mode and not dead:
 		hp = max_hp
 	stun_time = maxf(0.0, stun_time - delta)
 	if stun_time > 0.0:
@@ -797,7 +810,7 @@ func drain_hp(amount: float, cause := "мир пустоши") -> void:
 	if Game.net_active and not is_multiplayer_authority():
 		rpc_id(get_multiplayer_authority(), "net_drain", amount, cause)
 		return
-	if dead or downed:
+	if dead or downed or god_mode:
 		return
 	hp -= amount
 	hurt.emit()
@@ -813,6 +826,8 @@ func apply_stun(t: float) -> void:
 
 
 func _food_poison(cause: String) -> void:
+	if god_mode:
+		return
 	hp -= food_poison_dmg
 	invuln = 0.4
 	Sfx.play("hurt")
@@ -894,7 +909,7 @@ func take_damage(dmg: float, cause: String) -> void:
 	if Game.net_active and not is_multiplayer_authority():
 		rpc_id(get_multiplayer_authority(), "net_damage", dmg, cause)
 		return
-	if dead or downed or invuln > 0.0:
+	if dead or downed or invuln > 0.0 or god_mode:
 		return
 	hp -= dmg
 	invuln = 0.5
@@ -906,6 +921,9 @@ func take_damage(dmg: float, cause: String) -> void:
 
 ## В коопе падение HP до нуля — нокдаун на 15 секунд; финальная смерть только после него.
 func _down_or_die(cause: String) -> void:
+	if god_mode:
+		hp = max_hp
+		return
 	if Game.net_active and not downed and not dead:
 		downed = true
 		hp = 0.0
@@ -1091,6 +1109,9 @@ func apply_level_up() -> void:
 
 func _die(cause: String) -> void:
 	if dead:
+		return
+	if god_mode:
+		hp = max_hp
 		return
 	dead = true
 	downed = false

@@ -531,14 +531,16 @@ func weapon_slug(i: int) -> String:
 ## Если файла нет, ничего не добавляет и возвращает null.
 ## Готовая картинка заменяет кодовую графику: узел помечается метой has_custom_img
 ## (скрипты пропускают свою отрисовку), дочерний "Visual" скрывается.
-func apply_custom_sprite(node: Node2D, slug: String, target_h: float, offset := Vector2.ZERO) -> Sprite2D:
+func apply_custom_sprite(node: Node2D, slug: String, target_h: float, offset := Vector2.ZERO, max_w := 0.0) -> Sprite2D:
 	var tex := custom_tex(slug)
 	if tex == null:
 		return null
-	node.set_meta("custom_img_params", [slug, target_h, offset])
+	node.set_meta("custom_img_params", [slug, target_h, offset, max_w])
 	var s := Sprite2D.new()
 	s.name = "CustomImg"
 	var k := target_h * MODEL_SCALE / maxf(1.0, float(tex.get_height()))
+	if max_w > 0.0:
+		k = minf(k, max_w * MODEL_SCALE / maxf(1.0, float(tex.get_width())))
 	s.texture = tex
 	s.scale = Vector2(k, k)
 	s.position = offset
@@ -727,7 +729,7 @@ func net_spawn_func(data: Variant) -> Node:
 			node.set(k, props[k])
 	if node.has_meta("custom_img_params"):
 		var ci: Array = node.get_meta("custom_img_params")
-		Game.apply_custom_sprite(node, str(ci[0]), float(ci[1]), ci[2] if ci.size() > 2 else Vector2.ZERO)
+		Game.apply_custom_sprite(node, str(ci[0]), float(ci[1]), ci[2] if ci.size() > 2 else Vector2.ZERO, float(ci[3]) if ci.size() > 3 else 0.0)
 	if "is_boss" in node and node.is_boss:
 		Game.boss = node
 	if net_active:

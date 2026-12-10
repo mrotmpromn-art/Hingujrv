@@ -1195,6 +1195,9 @@ func rpc_shop_continue(peer: int) -> void:
 func _check_shop_done() -> void:
 	if not Game.shop_open:
 		return
+	if not Game.net_active:
+		_close_shop()
+		return
 	if Game.net_active:
 		var ids := [1]
 		var cid: int = Net.client_id()

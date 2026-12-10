@@ -36,7 +36,12 @@ func _ready() -> void:
 	add_to_group("pickup")
 	custom_img = Game.custom_tex(_custom_slug())
 	if custom_img != null:
-		custom_spr = Game.apply_custom_sprite(self, _custom_slug(), 24.0, Vector2(0.0, -2.0))
+		# Ружьё и пистолет — широкие картинки: держим их по ширине, иначе они
+		# получаются больше игрока.
+		var max_w := 0.0
+		if kind == "pistol" or kind == "rifle" or kind == "weapon":
+			max_w = 26.0
+		custom_spr = Game.apply_custom_sprite(self, _custom_slug(), 24.0, Vector2(0.0, -2.0), max_w)
 
 
 func _physics_process(_delta: float) -> void:
