@@ -64,6 +64,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _collect(player: Node2D) -> void:
+	var peer := int(player.get_multiplayer_authority())
+	if Game.net_active and peer != multiplayer.get_unique_id():
+		# Хост тоже ведёт счёт монет клиента, иначе магазин у них расходится.
+		Game.add_coins(peer, 1)
 	player.add_coins(1)
 	Game.request_damage_number(position, 1.0, Color("ffd257"))
 	Sfx.play("pick", 0.7)

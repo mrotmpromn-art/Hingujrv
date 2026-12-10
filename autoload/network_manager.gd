@@ -109,6 +109,19 @@ func Net_reset_game() -> void:
 	Game.boss = null
 	Game.game_mode = 0
 	Game.paused = false
+	_clear_net_world()
+
+
+## Убирает мир прошлой сессии у ОБОИХ игроков: сущности и спавнер.
+## Без этого у клиента остаются старые игроки/зомби, и новый матч ломается.
+func _clear_net_world() -> void:
+	if Game.net_container != null and is_instance_valid(Game.net_container):
+		for c in Game.net_container.get_children():
+			c.queue_free()
+	if Game.net_spawner != null and is_instance_valid(Game.net_spawner):
+		Game.net_spawner.queue_free()
+	Game.net_spawner = null
+	Game._net_entity_counter = 0
 
 
 func _connect_signals() -> void:
@@ -137,8 +150,7 @@ func _on_peer_disconnected(id: int) -> void:
 	player_disconnected.emit(id)
 	if in_match:
 		Game.push_msg("Напарник отключился. Матч завершён.", Color("ff8080"))
-		leave()
-		Game.set_state(Game.State.MENU)
+		_end_match_deferred.call_deferred()
 	elif multiplayer.is_server():
 		lobby_status = "Ожидание второго игрока..."
 
@@ -161,6 +173,11 @@ func _on_connection_failed() -> void:
 func _on_server_disconnected() -> void:
 	if in_match:
 		Game.push_msg("Соединение с хостом потеряно.", Color("ff8080"))
+		_end_match_deferred.call_deferred()
+
+
+## Выход в меню отложен на конец кадра: закрывать пир внутри сетевого колбэка нельзя.
+func _end_match_deferred() -> void:
 	leave()
 	Game.set_state(Game.State.MENU)
 

@@ -84,7 +84,9 @@ func spawn_minion(scene: PackedScene, pos: Vector2, speed_mul := 1.0) -> Node:
 	z.hp = z.max_hp
 	z.dmg = maxf(1.0, z.dmg * (1.0 + (Game.life - 1) * 0.15) * Game.weaken)
 	z.speed = z.speed * (0.6 + 0.4 * Game.weaken) * speed_mul
-	Game.net_spawn_node(z)
+	var z_spawned = Game.net_spawn_node(z)
+	if not is_instance_valid(z_spawned):
+		return z
 	if get_parent().has_method("_on_mob_died"):
-		z.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
-	return z
+		z_spawned.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
+	return z_spawned

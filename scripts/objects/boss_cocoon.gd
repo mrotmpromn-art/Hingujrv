@@ -52,9 +52,9 @@ func _hatch() -> void:
 		f.max_hp = maxf(20.0, f.max_hp * Game.weaken)
 		f.hp = f.max_hp
 		f.speed = 150.0
-		Game.net_spawn_node(f)
-		if get_parent().has_method("_on_mob_died"):
-			f.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
+		var f_spawned = Game.net_spawn_node(f)
+		if is_instance_valid(f_spawned) and get_parent().has_method("_on_mob_died"):
+			f_spawned.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
 	Sfx.play("squish")
 	Game.fx_pulse(position, Color("ff70a0"), 16.0, 70.0, 0.4)
 	Game.push_msg("Из коконов вылупились мозги!", Color("ff90c0"))

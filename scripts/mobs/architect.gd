@@ -122,9 +122,9 @@ func _physics_process(delta: float) -> void:
 				f.max_hp = maxf(20.0, f.max_hp * (1.0 + (Game.life - 1) * 0.15) * Game.weaken)
 				f.hp = f.max_hp
 				f.speed = 150.0 * (0.6 + 0.4 * Game.weaken)
-				Game.net_spawn_node(f)
-				if get_parent().has_method("_on_mob_died"):
-					f.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
+				var f_spawned = Game.net_spawn_node(f)
+				if is_instance_valid(f_spawned) and get_parent().has_method("_on_mob_died"):
+					f_spawned.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
 			Game.push_msg("Волна летающих мозгов!", Color("ff90c0"))
 			Sfx.play("spit")
 	if laser_on:

@@ -716,6 +716,11 @@ func net_spawn_node(node: Node, node_name := "") -> Node:
 		if _net_entity_counter > 999999:
 			_net_entity_counter = 1
 		node_name = "E%d" % _net_entity_counter
+	if not node.is_inside_tree() and node.scene_file_path != "":
+		var spawned: Node = net_spawner.spawn({"scene": node.scene_file_path, "props": props, "name": node_name})
+		# Шаблон не попадает в дерево: он больше не нужен, иначе утечка на хосте.
+		node.free()
+		return spawned
 	return net_spawner.spawn({"scene": node.scene_file_path, "props": props, "name": node_name})
 
 
@@ -753,7 +758,9 @@ func make_synchronizer(node: Node) -> MultiplayerSynchronizer:
 			if _net_serializable(v):
 				cfg.add_property(NodePath(":" + p.name))
 	sync.replication_config = cfg
-	sync.replication_interval = 0.0
+	# Ограничение частоты: 30 Гц для игроков, 20 Гц для остального.
+	# Без ограничения волна из 100+ сущностей забивает канал и RPC опаздывают.
+	sync.replication_interval = 0.033 if ("net_pos" in node) else 0.05
 	node.add_child(sync)
 	return sync
 

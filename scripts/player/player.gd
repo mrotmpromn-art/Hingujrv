@@ -1059,6 +1059,18 @@ func net_pickup(kind: String, windex: int) -> void:
 		apply_pickup(kind, windex)
 
 
+## Покупка магазина: хост проверил и списал монеты, здесь — только эффект.
+@rpc("any_peer", "call_remote", "reliable")
+func net_shop_item(id: String) -> void:
+	if not _from_server():
+		return
+	Game.shop_bought[id] = true
+	Game.add_shop_bonus(id)
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn != null and mn.has_method("apply_shop_item_local"):
+		mn.apply_shop_item_local(id, self)
+
+
 func add_coins(n: int) -> void:
 	if Game.net_active and get_multiplayer_authority() != multiplayer.get_unique_id():
 		net_add_coins.rpc_id(get_multiplayer_authority(), n)
@@ -1068,7 +1080,11 @@ func add_coins(n: int) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func net_add_coins(n: int) -> void:
-	if not Game.net_active or multiplayer.get_remote_sender_id() == 1 or n == 0:
+	if n == 0:
+		return
+	# 1 — команда от хоста, 0 — прямой локальный вызов (без RPC).
+	# Раньше локальный вызов на хосте тоже отбрасывался: монеты в коопе не шли никому.
+	if not Game.net_active or multiplayer.get_remote_sender_id() <= 1:
 		Game.add_coins(get_multiplayer_authority(), n)
 
 

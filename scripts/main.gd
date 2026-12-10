@@ -415,8 +415,9 @@ func _start_life() -> void:
 		ex.dmg = maxf(1.0, 8.0 * Game.weaken)
 		ex.modulate = Color(0.75, 0.8, 0.75)
 		ex.apply_custom_image(MobSlugs["zombie"])
-		Game.net_spawn_node(ex)
-		ex.mob_died.connect(_on_mob_died)
+		var ex_spawned = Game.net_spawn_node(ex)
+		if is_instance_valid(ex_spawned):
+			ex_spawned.mob_died.connect(_on_mob_died)
 
 
 func _tick_anomaly(delta: float) -> void:
@@ -635,8 +636,9 @@ func _spawn_mob(type: String) -> void:
 		z.technique = "flank"
 		z.flank_side = -1.0 if rng.randf() < 0.5 else 1.0
 	z.apply_custom_image(MobSlugs.get(type, ""))
-	Game.net_spawn_node(z)
-	z.mob_died.connect(_on_mob_died)
+	var z_spawn = Game.net_spawn_node(z)
+	if is_instance_valid(z_spawn):
+		z_spawn.mob_died.connect(_on_mob_died)
 	wave_spawned += 1
 
 
@@ -772,8 +774,9 @@ func _spawn_wave_mages() -> void:
 			z.max_hp *= Game.COOP_ZOMBIE_HP
 			z.hp = z.max_hp
 		z.apply_custom_image(MobSlugs["mage"])
-		Game.net_spawn_node(z)
-		z.mob_died.connect(_on_mob_died)
+		var z_spawned = Game.net_spawn_node(z)
+		if is_instance_valid(z_spawned):
+			z_spawned.mob_died.connect(_on_mob_died)
 	if wave_active:
 		Game.push_msg("4 мага вышли по краям карты!", Color("c090ff"))
 
@@ -803,7 +806,9 @@ func _spawn_level_boss() -> void:
 		b.position = Vector2(ww / 2.0, -30.0)
 	else:
 		b.position = _edge_spawn_point()
-	Game.net_spawn_node(b)
+	var b_spawned = Game.net_spawn_node(b)
+	if is_instance_valid(b_spawned):
+		b = b_spawned
 	b.mob_died.connect(_on_mob_died)
 	Game.boss = b
 	_spawn_familiars(b.position)
@@ -829,8 +834,9 @@ func _spawn_familiars(center: Vector2) -> void:
 		fc.cast_interval = familiar_cast_interval
 		fc.fire_damage = familiar_fire_damage
 		fc.frost_damage = familiar_frost_damage
-		Game.net_spawn_node(fc)
-		fc.mob_died.connect(_on_mob_died)
+		var fc_spawned = Game.net_spawn_node(fc)
+		if is_instance_valid(fc_spawned):
+			fc_spawned.mob_died.connect(_on_mob_died)
 	Game.push_msg("У босса есть помощник — фамильяр! Огонь жжёт, лёд замедляет.", Color("ffb060"))
 	Sfx.play("boss")
 
@@ -989,6 +995,11 @@ func request_leave_session() -> void:
 func rpc_session_ended() -> void:
 	if multiplayer.is_server():
 		return
+	# Закрывать пир внутри обработчика RPC нельзя — движок падает. Делаем это в конце кадра.
+	_end_session.call_deferred()
+
+
+func _end_session() -> void:
 	Net.leave()
 	Game.clear_messages()
 	Game.set_state(Game.State.MENU)
@@ -1105,23 +1116,59 @@ func rpc_open_shop(items: Array) -> void:
 	Game.paused = true
 
 
-func buy_shop_item(idx: int) -> void:
+## Покупка в магазине. peer = 0 — покупает эта машина; иначе покупка от клиента.
+func buy_shop_item(idx: int, peer := 0) -> void:
 	if not Game.shop_open or idx < 0 or idx >= Game.shop_items.size():
 		return
+	if Game.net_active and not multiplayer.is_server():
+		rpc_id(1, "rpc_request_buy", idx)
+		return
+	var buyer := peer if peer > 0 else multiplayer.get_unique_id()
 	var id: String = str(Game.shop_items[idx])
 	if Game.shop_bought.has(id):
 		return
-	var pl = Game.player
+	var pl = _player_by_peer(buyer)
 	if pl == null or not is_instance_valid(pl):
 		return
 	var price: int = Game.shop_price(id)
-	if pl.coins() < price:
+	if Game.coins_of(buyer) < price:
 		Sfx.play("dry", 0.5)
 		return
-	pl.net_add_coins(-price)
+	_deduct_coins(pl, buyer, price)
 	Game.shop_bought[id] = true
-	_apply_shop_item(id, pl)
+	if Game.net_active and multiplayer.is_server() and buyer == 1:
+		rpc("rpc_shop_sold", id)
+	_apply_shop_item(id, pl, buyer)
 	Sfx.play("pick")
+
+
+## Покупка от клиента: проверяет и списывает монеты хост.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_request_buy(idx: int) -> void:
+	if multiplayer.is_server():
+		buy_shop_item(idx, multiplayer.get_remote_sender_id())
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_shop_sold(id: String) -> void:
+	if not multiplayer.is_server():
+		Game.shop_bought[id] = true
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_shop_discount(v: float) -> void:
+	if not multiplayer.is_server():
+		Game.shop_discount = v
+
+
+## Списание монет: на хосте пишем в общее хранилище и сообщаем клиенту.
+func _deduct_coins(pl: Node, peer: int, amount: int) -> void:
+	if not Game.net_active:
+		pl.net_add_coins(-amount)
+		return
+	Game.add_coins(peer, -amount)
+	if peer != 1 and is_instance_valid(pl):
+		pl.rpc_id(peer, "net_add_coins", -amount)
 
 
 func _shop_item_name(id: String) -> String:
@@ -1131,8 +1178,25 @@ func _shop_item_name(id: String) -> String:
 	return id
 
 
-func _apply_shop_item(id: String, pl) -> void:
+## Эффект товара. Применяется на той машине, которая владеет игроком pl.
+func _apply_shop_item(id: String, pl, peer := 0) -> void:
 	Game.add_shop_bonus(id)
+	if id == "discount":
+		Game.shop_discount = maxf(0.4, Game.shop_discount * 0.8)
+		if Game.net_active and multiplayer.is_server():
+			rpc("rpc_shop_discount", Game.shop_discount)
+	if Game.net_active and peer > 0 and peer != multiplayer.get_unique_id():
+		if is_instance_valid(pl):
+			pl.rpc_id(peer, "net_shop_item", id)
+	else:
+		apply_shop_item_local(id, pl)
+	Game.push_msg("Куплено: %s" % _shop_item_name(id), Color("ffd257"))
+
+
+## Только личные эффекты товара: вызывается у владельца игрока (и на хосте, и на клиенте).
+func apply_shop_item_local(id: String, pl) -> void:
+	if pl == null or not is_instance_valid(pl):
+		return
 	match id:
 		"medkit":
 			pl.hp = pl.max_hp
@@ -1150,28 +1214,45 @@ func _apply_shop_item(id: String, pl) -> void:
 		"dynamite":
 			pl.has_dynamite = true
 			pl.dynamite_t = 15.0
-		"discount":
-			Game.shop_discount = maxf(0.4, Game.shop_discount * 0.8)
 		"wbuff":
 			if Game.weapon_buff_for(pl.weapon_index, pl) == "":
 				Game.apply_weapon_buff(pl.weapon_index)
 			else:
 				pl.shop_dmg_mult *= 1.1
-	Game.push_msg("Куплено: %s" % _shop_item_name(id), Color("ffd257"))
 
 
-func refresh_shop() -> void:
+func refresh_shop(peer := 0) -> void:
 	if not Game.shop_open or Game.shop_refresh_used:
 		return
-	var pl = Game.player
-	if pl == null or not is_instance_valid(pl) or pl.coins() < 15:
+	if Game.net_active and not multiplayer.is_server():
+		rpc_id(1, "rpc_request_shop_refresh")
+		return
+	var buyer := peer if peer > 0 else multiplayer.get_unique_id()
+	var pl = _player_by_peer(buyer)
+	if pl == null or not is_instance_valid(pl) or Game.coins_of(buyer) < 15:
 		Sfx.play("dry", 0.5)
 		return
-	pl.net_add_coins(-15)
+	_deduct_coins(pl, buyer, 15)
 	Game.shop_refresh_used = true
 	Game.roll_shop_items()
 	Game.shop_bought = {}
+	if Game.net_active:
+		rpc("rpc_shop_items", Game.shop_items)
 	Sfx.play("ui")
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_request_shop_refresh() -> void:
+	if multiplayer.is_server():
+		refresh_shop(multiplayer.get_remote_sender_id())
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_shop_items(items: Array) -> void:
+	if multiplayer.is_server():
+		return
+	Game.shop_items = items
+	Game.shop_bought = {}
 
 
 func shop_continue() -> void:

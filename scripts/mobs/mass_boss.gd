@@ -85,8 +85,9 @@ func _physics_process(delta: float) -> void:
 				z.hp = z.max_hp
 				z.dmg = maxf(1.0, z.dmg * Game.weaken)
 				z.speed = z.speed * 0.9 * (0.6 + 0.4 * Game.weaken)
-				Game.net_spawn_node(z)
-				z.mob_died.connect(Callable(main_node, "_on_mob_died"))
+				var z_spawned = Game.net_spawn_node(z)
+				if is_instance_valid(z_spawned):
+					z_spawned.mob_died.connect(Callable(main_node, "_on_mob_died"))
 			Game.push_msg("Масса выплёвывает зомби!", Color("ff8080"))
 			Sfx.play("spit")
 	if burst_queue > 0:
