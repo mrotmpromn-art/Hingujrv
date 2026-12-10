@@ -14,6 +14,79 @@ var shop_flash := {}
 
 @onready var font: Font = ThemeDB.fallback_font
 
+## Прозрачные зоны нажатия поверх нарисованных кнопок магазина.
+var shop_hit: Control = null
+var shop_hits: Array = []
+
+
+func _ready() -> void:
+	_build_shop_hits()
+
+
+## Настоящие Control-зоны: клик ловит GUI, а не ручная проверка координат.
+func _build_shop_hits() -> void:
+	shop_hit = Control.new()
+	shop_hit.name = "ShopHits"
+	shop_hit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shop_hit.visible = false
+	add_child(shop_hit)
+	for i in range(3):
+		shop_hits.append(_make_shop_hit(func() -> void: _shop_buy(i)))
+	shop_hits.append(_make_shop_hit(_shop_refresh))
+	shop_hits.append(_make_shop_hit(_shop_continue))
+
+
+func _make_shop_hit(cb: Callable) -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	c.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			get_viewport().set_input_as_handled()
+			cb.call())
+	shop_hit.add_child(c)
+	return c
+
+
+## Зоны совпадают с нарисованными кнопками; видны только когда магазин открыт.
+func _update_shop_hits() -> void:
+	if shop_hit == null:
+		return
+	var on: bool = Game.state == Game.State.PLAY and Game.shop_open
+	shop_hit.visible = on
+	if not on:
+		return
+	for i in range(3):
+		var r := _shop_buy_rect(i)
+		shop_hits[i].position = r.position
+		shop_hits[i].size = r.size
+		shop_hits[i].mouse_filter = Control.MOUSE_FILTER_STOP
+	var rr := _shop_refresh_rect()
+	shop_hits[3].position = rr.position
+	shop_hits[3].size = rr.size
+	var rc := _shop_continue_rect()
+	shop_hits[4].position = rc.position
+	shop_hits[4].size = rc.size
+
+
+func _shop_buy(i: int) -> void:
+	if i < 0 or i >= Game.shop_items.size():
+		return
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn != null:
+		mn.buy_shop_item(i)
+
+
+func _shop_refresh() -> void:
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn != null:
+		mn.refresh_shop()
+
+
+func _shop_continue() -> void:
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn != null:
+		mn.shop_continue()
+
 
 func _process(delta: float) -> void:
 	t += delta
@@ -26,6 +99,7 @@ func _process(delta: float) -> void:
 	else:
 		shop_anim = 0.0
 		shop_prev_bought.clear()
+	_update_shop_hits()
 	queue_redraw()
 
 
@@ -51,23 +125,6 @@ func _net_leave_rect() -> Rect2:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if Game.state != Game.State.PLAY:
-		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Game.shop_open:
-		var mn = get_tree().get_first_node_in_group("main")
-		if mn == null:
-			return
-		var mpos := to_local(get_global_mouse_position())
-		get_viewport().set_input_as_handled()
-		for i in range(Game.shop_items.size()):
-			if _shop_buy_rect(i).has_point(mpos):
-				mn.buy_shop_item(i)
-				return
-		if _shop_refresh_rect().has_point(mpos):
-			mn.refresh_shop()
-			return
-		if _shop_continue_rect().has_point(mpos):
-			mn.shop_continue()
-			return
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var mpos := to_local(get_global_mouse_position())
@@ -234,15 +291,19 @@ func _gun_parts(idx: int) -> Array:
 
 
 ## Своя иконка оружия (custom/<имя оружия>.png); false — если картинки нет.
-func _custom_weapon_icon(idx: int, center: Vector2, target_h: float) -> bool:
+## Картинка вписывается в рамку max_h × max_w, поэтому не выходит за слот.
+func _custom_weapon_icon(idx: int, center: Vector2, max_h: float, max_w := 100000.0) -> bool:
 	if idx < 0 or idx >= Game.WEAPONS.size():
 		return false
 	var tex := Game.custom_tex(Game.weapon_slug(idx))
 	if tex == null:
 		return false
-	var k := target_h / maxf(1.0, float(tex.get_height()))
-	var w := float(tex.get_width()) * k
-	draw_texture_rect(tex, Rect2(center - Vector2(w * 0.5, target_h * 0.5), Vector2(w, target_h)), false)
+	var tw := maxf(1.0, float(tex.get_width()))
+	var th := maxf(1.0, float(tex.get_height()))
+	var k := minf(max_h / th, max_w / tw)
+	var w := tw * k
+	var h := th * k
+	draw_texture_rect(tex, Rect2(center - Vector2(w * 0.5, h * 0.5), Vector2(w, h)), false)
 	return true
 
 
@@ -563,7 +624,7 @@ func _draw_hotbar(p) -> void:
 		_rrect(slot, 6.0, bg)
 		_rrect_line(slot, 6.0, Color("ffe9a0") if selected else Color(0.35, 0.28, 0.15, 1.0), 1.5)
 		if not locked:
-			if not _custom_weapon_icon(i, slot.position + slot.size / 2.0 + Vector2(0.0, 2.0), 22.0):
+			if not _custom_weapon_icon(i, slot.position + slot.size / 2.0 + Vector2(0.0, 2.0), 22.0, 30.0):
 				_weapon_icon(i, slot.position + slot.size / 2.0 + Vector2(0.0, 2.0), 0.55)
 			draw_string(font, Vector2(slot.position.x, slot.position.y + 10.0), str((i + 1) % 10), HORIZONTAL_ALIGNMENT_CENTER, 36.0, 9, Color(1.0, 1.0, 1.0, 0.55))
 		else:
@@ -707,7 +768,7 @@ func _draw_weapon_card() -> void:
 	_rrect(win, 14.0, Color(0.07, 0.06, 0.03, 0.92 * fade))
 	_rrect_line(win, 14.0, Color(Color("ffe9a0"), fade), 2.0)
 	_center("НОВОЕ ОРУЖИЕ", 156.0, 14, Color(Color("ffe9a0"), fade))
-	if not _custom_weapon_icon(widx, Vector2(W / 2.0 - 140.0, 200.0), 60.0):
+	if not _custom_weapon_icon(widx, Vector2(W / 2.0 - 140.0, 200.0), 60.0, 150.0):
 		_weapon_icon(widx, Vector2(W / 2.0 - 140.0, 200.0), 2.0)
 	draw_string(font, Vector2(W / 2.0 - 30.0, 188.0), str(w.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(Color("f2e4c0"), fade))
 	draw_string(font, Vector2(W / 2.0 - 30.0, 212.0), "Урон: %d · Магазин: %d" % [int(float(w.dmg)), int(w.mag)], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(Color("ff9a6a"), fade))
@@ -756,7 +817,7 @@ func _draw_interlude() -> void:
 		_rrect(win, 16.0, Color(0.07, 0.06, 0.03, 0.92))
 		_rrect_line(win, 16.0, Color("ffe9a0"), 2.0)
 		_center("НОВОЕ ОРУЖИЕ", 212.0, 16, Color("ffe9a0"))
-		if not _custom_weapon_icon(widx, Vector2(W / 2.0, 275.0), 96.0):
+		if not _custom_weapon_icon(widx, Vector2(W / 2.0, 275.0), 96.0, 300.0):
 			_weapon_icon(widx, Vector2(W / 2.0, 275.0), 3.2)
 		_center(str(w.name), 340.0, 24, Color("f2e4c0"))
 		_center("Урон: %d" % int(float(w.dmg)), 368.0, 16, Color("ff9a6a"))
