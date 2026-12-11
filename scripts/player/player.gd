@@ -502,7 +502,15 @@ func _animate() -> void:
 	if visual == null:
 		return
 	_update_sprite_state()
-	visual.position.y = sin(walk_t) * 1.5
+	# Бег — шаг и лёгкое покачивание, стойка — медленное дыхание.
+	var moving := vel.length() > 20.0
+	var bt := Time.get_ticks_msec() / 1000.0
+	var breath := 0.0
+	if not moving:
+		breath = sin(bt * 2.2)
+	visual.position.y = sin(walk_t) * 1.5 * (1.0 if moving else 0.0) + breath * 0.6
+	visual.scale.y = 1.0 + breath * 0.015
+	visual.position.x = -cos(aim) * 2.0 if muzzle_t > 0.0 else 0.0
 	if leg_l != null:
 		leg_l.rotation = sin(walk_t) * 0.35
 	if leg_r != null:
@@ -628,6 +636,8 @@ func _shoot() -> void:
 	muzzle_t = 0.06
 	Game.request_blood(position + Vector2(cos(aim), sin(aim)) * 30.0, Color("ffe08a") if float(w.splash) <= 0.0 else Color("ffc46a"), 8 if float(w.splash) > 0.0 else 4)
 	Game.fx_light(position + Vector2(cos(aim), sin(aim)) * 26.0, Color(1.0, 0.85, 0.5))
+	# Дымок из ствола: выстрел выглядит мягче и объёмнее.
+	Game.fx_smoke(position + Vector2(cos(aim), sin(aim)) * 34.0, 1, Color(0.62, 0.58, 0.5, 0.35))
 	Game.fx_shell(position + Vector2(cos(aim), sin(aim)) * 12.0, Vector2(cos(aim + PI / 2.0), sin(aim + PI / 2.0)))
 	if gun != null:
 		gun.position = Vector2(-4.0, 0.0)

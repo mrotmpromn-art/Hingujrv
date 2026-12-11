@@ -114,6 +114,8 @@ var arena_timer := 0.0
 var healer_count := 0
 var rain_tick_t := 2.0
 var crowd_t := 4.0
+## Затемнение при входе на уровень: 1 — чёрный экран, 0 — норма.
+var _fade_t := 0.0
 
 var rng := RandomNumberGenerator.new()
 var ww := 1920.0
@@ -307,6 +309,7 @@ func _physics_process(delta: float) -> void:
 		Game.State.ENDING:
 			Game.tick_ending()
 	Game.tick_messages()
+	_fade_t = maxf(0.0, _fade_t - delta * 1.1)
 	shake = maxf(0.0, shake - 30.0 * delta)
 	Game.damage_vignette = maxf(0.0, Game.damage_vignette - delta)
 	if cam != null:
@@ -380,6 +383,7 @@ func _start_life() -> void:
 	Game.anomaly_heal_p = 0.0
 	Game.anomaly_bad = false
 	Game.blur_amount = 0.0
+	_fade_t = 1.0
 	wave_active = true
 	Game.paused = false
 	healer_count = 0
@@ -1666,12 +1670,171 @@ func _boss_death_fx(pos: Vector2) -> void:
 
 func _make_decorations() -> void:
 	decorations.clear()
-	for i in 60:
+	# У каждой локации свои приметы (камни, кости, грибы, трава), а не один
+	# и тот же набор пятен. Список kinds задан в Game.LOCATIONS.
+	var kinds: Array = Game.loc().get("kinds", [0, 1, 2])
+	var count := 90 + kinds.size() * 24
+	for i in count:
+		var t: int = int(kinds[rng.randi_range(0, kinds.size() - 1)])
 		decorations.append({
 			"pos": Vector2(rng.randf_range(0.0, ww), rng.randf_range(0.0, wh)),
-			"t": rng.randi_range(0, 2),
-			"s": rng.randf_range(0.6, 1.6),
+			"t": t,
+			"s": rng.randf_range(0.55, 1.8),
 		})
+
+
+## Крупные приметы локации: у каждой карты свой вид.
+func _draw_location_features(mp: Dictionary) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	match Game.location_index:
+		0:
+			# Пустошь: сухие пятна и следы шин.
+			for i in 8:
+				var p := Vector2(fposmod(float(i) * 397.3 + 61.0, ww), fposmod(float(i) * 233.7 + 47.0, wh))
+				draw_circle(p, 46.0 + float(i % 4) * 18.0, Color(0.34, 0.27, 0.16, 0.16))
+			for i in 3:
+				var y := 130.0 + float(i) * 320.0
+				draw_line(Vector2(0.0, y), Vector2(ww, y + 96.0), Color(0.30, 0.23, 0.13, 0.20), 12.0)
+				draw_line(Vector2(0.0, y + 26.0), Vector2(ww, y + 122.0), Color(0.30, 0.23, 0.13, 0.20), 12.0)
+		1:
+			# Гниющий лес: стволы по краям и светящиеся споры.
+			for i in 10:
+				var x := fposmod(float(i) * 219.0 + 30.0, ww)
+				var h := 80.0 + float(i % 4) * 34.0
+				draw_rect(Rect2(x - 11.0, -8.0, 22.0, h), Color(0.13, 0.17, 0.09, 0.85))
+				draw_rect(Rect2(x + 5.0, -8.0, 6.0, h * 0.7), Color(0.19, 0.24, 0.12, 0.7))
+			for i in 14:
+				var sp := Vector2(fposmod(float(i) * 311.7, ww), fposmod(float(i) * 173.3, wh))
+				draw_circle(sp, 3.0 + 1.5 * sin(now * 2.0 + float(i)), Color(0.35, 0.55, 0.25, 0.30))
+		2:
+			# Пшеничное поле: волнистые ряды колосьев.
+			for i in 18:
+				var y := float(i) / 18.0 * wh + sin(now * 0.8 + float(i)) * 3.0
+				draw_line(Vector2(-20.0, y), Vector2(ww + 20.0, y + 16.0), Color(0.58, 0.49, 0.18, 0.22), 15.0)
+		3:
+			# Скалистые горы: валуны и осыпь.
+			for i in 6:
+				var p := Vector2(fposmod(float(i) * 421.0 + 80.0, ww), fposmod(float(i) * 297.0 + 60.0, wh))
+				var r := 40.0 + float(i % 3) * 22.0
+				var rock := PackedVector2Array([p + Vector2(-r, r * 0.5), p + Vector2(-r * 0.4, -r * 0.7), p + Vector2(r * 0.3, -r * 0.9), p + Vector2(r, r * 0.1), p + Vector2(r * 0.4, r * 0.7), p + Vector2(-r * 0.6, r * 0.8)])
+				draw_colored_polygon(rock, Color(0.42, 0.40, 0.37, 0.55))
+				draw_line(p + Vector2(-r * 0.4, -r * 0.7), p + Vector2(r * 0.3, -r * 0.9), Color(0.62, 0.62, 0.6, 0.5), 3.0)
+		4:
+			# Болото: тёмные лужи и пузыри.
+			for i in 7:
+				var p := Vector2(fposmod(float(i) * 337.0 + 90.0, ww), fposmod(float(i) * 211.0 + 70.0, wh))
+				var r := 44.0 + float(i % 3) * 26.0
+				draw_circle(p, r, Color(0.16, 0.30, 0.20, 0.55))
+				draw_circle(p, r * 0.72, Color(0.10, 0.22, 0.16, 0.55))
+				for k in 3:
+					var ph := fposmod(now * 0.35 + float(i) * 0.21 + float(k) * 0.33, 1.0)
+					draw_arc(p + Vector2(cos(float(k) * 2.1) * r * 0.5, sin(float(k) * 2.1) * r * 0.4), 4.0 + 14.0 * ph, 0.0, TAU, 12, Color(0.55, 0.75, 0.45, 0.30 * (1.0 - ph)), 1.5)
+		5:
+			# Пещера: кристаллы со свечением.
+			for i in 8:
+				var p := Vector2(fposmod(float(i) * 269.0 + 40.0, ww), fposmod(float(i) * 181.0 + 30.0, wh))
+				var s := 12.0 + float(i % 4) * 7.0
+				var glow := 0.45 + 0.25 * sin(now * 2.2 + float(i))
+				draw_circle(p, s * 1.8, Color(0.35, 0.70, 1.0, 0.10 + 0.05 * glow))
+				draw_colored_polygon(PackedVector2Array([p + Vector2(-s * 0.5, s), p + Vector2(0.0, -s), p + Vector2(s * 0.5, s)]), Color(0.55, 0.82, 1.0, 0.65))
+		6:
+			# Мёртвый город: дома по краям и разметка дороги.
+			for i in 9:
+				var x := fposmod(float(i) * 263.0, ww)
+				var wgt := 70.0 + float(i % 3) * 40.0
+				draw_rect(Rect2(x, -10.0, wgt, 78.0), Color(0.10, 0.10, 0.12, 0.75))
+				draw_rect(Rect2(x + wgt + 24.0, wh - 68.0, wgt, 78.0), Color(0.10, 0.10, 0.12, 0.75))
+			for i in 14:
+				draw_rect(Rect2(float(i) * (ww / 14.0), wh / 2.0 - 3.0, 46.0, 6.0), Color(0.75, 0.72, 0.55, 0.18))
+		7:
+			# Подземелье: каменные плиты и отсветы факелов.
+			for i in 9:
+				draw_line(Vector2(0.0, float(i) * wh / 8.0), Vector2(ww, float(i) * wh / 8.0), Color(0.06, 0.05, 0.04, 0.35), 2.0)
+				draw_line(Vector2(float(i) * ww / 8.0, 0.0), Vector2(float(i) * ww / 8.0, wh), Color(0.06, 0.05, 0.04, 0.35), 2.0)
+			for i in 4:
+				var p := Vector2(140.0 + float(i) * 520.0, 120.0 + float(i % 2) * (wh - 240.0))
+				draw_circle(p, 90.0 + 10.0 * sin(now * 3.0 + float(i)), Color(1.0, 0.55, 0.2, 0.10))
+				draw_circle(p, 16.0, Color(1.0, 0.6, 0.25, 0.35))
+		8:
+			# Выжженная земля: светящиеся трещины.
+			for i in 5:
+				var p := Vector2(fposmod(float(i) * 383.0 + 40.0, ww), fposmod(float(i) * 241.0 + 60.0, wh))
+				var pts := PackedVector2Array()
+				for k in 6:
+					pts.append(p + Vector2(float(k) * 42.0, sin(float(k) * 1.7 + float(i)) * 26.0))
+				var pulse := 0.55 + 0.45 * sin(now * 1.6 + float(i))
+				draw_polyline(pts, Color(1.0, 0.45, 0.12, 0.30 * pulse), 14.0)
+				draw_polyline(pts, Color(1.0, 0.85, 0.4, 0.55 * pulse), 3.0)
+		9:
+			# Логово Колосса: кости и красная дымка.
+			for i in 7:
+				var p := Vector2(fposmod(float(i) * 293.0 + 70.0, ww), fposmod(float(i) * 197.0 + 50.0, wh))
+				draw_circle(p, 70.0 + 20.0 * sin(now * 1.4 + float(i)), Color(0.45, 0.05, 0.05, 0.10))
+				draw_line(p + Vector2(-18.0, 0.0), p + Vector2(18.0, 4.0), Color(0.85, 0.82, 0.7, 0.5), 3.0)
+				draw_circle(p + Vector2(-19.0, -1.0), 4.0, Color(0.85, 0.82, 0.7, 0.5))
+
+
+## Мелкая жизнь карты: пыль, споры, пепел, искры. У каждой локации своя.
+func _draw_ambient() -> void:
+	if Game.state != Game.State.PLAY and Game.state != Game.State.DEATH \
+			and Game.state != Game.State.STORY and Game.state != Game.State.INTERLUDE:
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	match Game.location_index:
+		0, 3:
+			# Пыль, летящая по ветру.
+			for i in 26:
+				var x := fposmod(float(i) * 173.0 + now * (7.0 + float(i % 5)), ww)
+				var y := fposmod(float(i) * 97.0 + sin(now * 0.4 + float(i)) * 40.0, wh)
+				var a := 0.10 + 0.10 * sin(now * 1.5 + float(i))
+				draw_circle(Vector2(x, y), 1.5 + float(i % 3) * 0.6, Color(1.0, 0.92, 0.7, maxf(0.0, a)))
+		1, 4:
+			# Светлячки и споры.
+			for i in 22:
+				var x := fposmod(float(i) * 231.0 + sin(now * 0.5 + float(i)) * 60.0, ww)
+				var y := fposmod(float(i) * 149.0 + cos(now * 0.4 + float(i) * 1.3) * 50.0, wh)
+				var gl := 0.35 + 0.35 * sin(now * 2.4 + float(i) * 1.7)
+				draw_circle(Vector2(x, y), 6.0, Color(0.55, 0.9, 0.35, 0.06 + 0.05 * gl))
+				draw_circle(Vector2(x, y), 1.8, Color(0.75, 1.0, 0.45, maxf(0.0, gl)))
+		2:
+			# Пыльца и пух над полем.
+			for i in 24:
+				var x := fposmod(float(i) * 197.0 + now * (5.0 + float(i % 4)), ww)
+				var y := fposmod(float(i) * 131.0 + sin(now * 0.8 + float(i)) * 28.0, wh)
+				draw_circle(Vector2(x, y), 2.0, Color(1.0, 0.92, 0.55, 0.28))
+		5:
+			# Холодная пыль в свете кристаллов.
+			for i in 20:
+				var x := fposmod(float(i) * 211.0 + sin(now * 0.3 + float(i)) * 30.0, ww)
+				var y := fposmod(float(i) * 157.0 + now * (3.0 + float(i % 3)), wh)
+				draw_circle(Vector2(x, y), 1.6, Color(0.65, 0.85, 1.0, 0.25))
+		6:
+			# Пепел, падающий сверху.
+			for i in 24:
+				var x := fposmod(float(i) * 181.0 + sin(now * 0.6 + float(i)) * 24.0, ww)
+				var y := fposmod(float(i) * 113.0 + now * (14.0 + float(i % 4) * 4.0), wh)
+				draw_circle(Vector2(x, y), 1.8, Color(0.72, 0.7, 0.66, 0.30))
+		7:
+			# Угольки от факелов.
+			for i in 16:
+				var x := fposmod(float(i) * 307.0 + sin(now * 1.2 + float(i)) * 12.0, ww)
+				var y := wh - fposmod(float(i) * 71.0 + now * (20.0 + float(i % 3) * 6.0), wh)
+				draw_circle(Vector2(x, y), 1.7 + 0.6 * sin(now * 6.0 + float(i)), Color(1.0, 0.6, 0.2, 0.45))
+		8:
+			# Искры и горячий воздух.
+			for i in 20:
+				var x := fposmod(float(i) * 257.0 + sin(now * 0.9 + float(i)) * 20.0, ww)
+				var y := wh - fposmod(float(i) * 83.0 + now * (26.0 + float(i % 4) * 7.0), wh)
+				draw_circle(Vector2(x, y), 1.8, Color(1.0, 0.55, 0.15, 0.50))
+			for i in 5:
+				var yy := fposmod(float(i) * 233.0 + sin(now * 0.7) * 30.0, wh)
+				draw_line(Vector2(0.0, yy), Vector2(ww, yy + 6.0), Color(1.0, 0.55, 0.2, 0.05), 22.0)
+		9:
+			# Медленные красные искры.
+			for i in 18:
+				var x := fposmod(float(i) * 271.0 + sin(now * 0.5 + float(i)) * 26.0, ww)
+				var y := wh - fposmod(float(i) * 101.0 + now * (9.0 + float(i % 3) * 4.0), wh)
+				draw_circle(Vector2(x, y), 2.0, Color(1.0, 0.3, 0.2, 0.35))
 
 
 func _draw() -> void:
@@ -1684,6 +1847,7 @@ func _draw() -> void:
 	var gtex := Game.custom_tex("земля_асфальт" if Game.location_index % 2 == 0 else "земля_треснувшая")
 	if gtex != null:
 		draw_texture_rect(gtex, Rect2(0.0, 0.0, ww, wh), true, Color(1.0, 1.0, 1.0, 0.55))
+	_draw_location_features(mp)
 	var btex := Game.custom_tex("арена_бордюр")
 	if btex != null:
 		var bt := 14.0
@@ -1715,6 +1879,7 @@ func _draw() -> void:
 			var tip: Vector2 = d.pos + Vector2(0.0, -13.0) * d.s
 			draw_colored_polygon(PackedVector2Array([d.pos + Vector2(-5.0, 2.0) * d.s, tip, d.pos + Vector2(5.0, 2.0) * d.s]), mp.accent)
 			draw_circle(tip, 3.0 * d.s, Color(mp.accent, 0.5))
+	_draw_ambient()
 	for p in particles:
 		var c: Color = p.color
 		var life := clampf(p.t / p.max_t, 0.0, 1.0)
@@ -1811,4 +1976,6 @@ func _draw() -> void:
 					rv = 8.0
 				draw_arc(zn.position, float(rv), 0.0, TAU, 20, Color(1.0, 1.0, 0.2, 0.85), 1.5)
 	draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.12, 0.07, 0.02, 0.25))
+	if _fade_t > 0.01:
+		draw_rect(Rect2(0.0, 0.0, ww, wh), Color(0.0, 0.0, 0.0, minf(1.0, _fade_t)))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

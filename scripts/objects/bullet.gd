@@ -139,7 +139,10 @@ func _draw() -> void:
 	if has_meta("has_custom_img"):
 		return
 	var dirv := velocity.normalized()
-	draw_line(-dirv * 9.0, Vector2.ZERO, Color(1.0, 0.85, 0.4, 0.4), 2.0)
+	# Светящийся след: широкое мягкое свечение и яркий центр.
+	draw_line(-dirv * 30.0, Vector2.ZERO, Color(1.0, 0.85, 0.4, 0.14), 8.0)
+	draw_line(-dirv * 20.0, Vector2.ZERO, Color(1.0, 0.85, 0.4, 0.35), 4.0)
+	draw_line(-dirv * 11.0, Vector2.ZERO, Color(1.0, 0.92, 0.6, 0.55), 2.0)
 	if splash > 0.0:
 		draw_circle(Vector2.ZERO, 4.5, Color("ff7040"))
 		draw_circle(Vector2.ZERO, 2.5, Color("ffd75a"))
