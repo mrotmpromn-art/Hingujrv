@@ -71,7 +71,7 @@ func _phase_shift() -> void:
 	teleport_flash = 0.35
 	vuln_pause(2.25)
 	Game.push_msg("НЕКРОМАНТ: ФАЗОВЫЙ СДВИГ! Отойди от бомбы!", Color("c090ff"))
-	Sfx.play("boss")
+	Sfx.play("boss4_phase")
 
 
 func _physics_process(delta: float) -> void:
@@ -93,7 +93,7 @@ func _physics_process(delta: float) -> void:
 	if plasma_cd <= 0.0:
 		plasma_cd = plasma_interval
 		fan(plasma_count, plasma_spread, plasma_speed, plasma_damage, "plasma", 1.1)
-		Sfx.play("spit")
+		Sfx.play("boss4_plasma")
 	var oc := Game.physics_group("obelisks").size()
 	if prev_obelisks > 0 and oc == 0:
 		vuln_pause(2.5)
@@ -108,7 +108,7 @@ func _physics_process(delta: float) -> void:
 				Game.net_spawn_node(o)
 			prev_obelisks = 2
 			Game.push_msg("КУПОЛ НЕУЯЗВИМОСТИ! Уничтожь обелиски!", Color("c090ff"))
-			Sfx.play("boss")
+			Sfx.play("boss4_phase")
 	queue_redraw()
 
 

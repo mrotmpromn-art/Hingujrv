@@ -9,6 +9,7 @@ const FamiliarScene := preload("res://scenes/mobs/familiar.tscn")
 const DebugPanelScript := preload("res://scripts/debug/debug_panel.gd")
 const NetBulletScene := preload("res://scenes/objects/bullet.tscn")
 const CoinScene := preload("res://scenes/objects/coin.tscn")
+const DynamiteScene := preload("res://scenes/objects/dynamite.tscn")
 const BossScenes := {
 	1: preload("res://scenes/mobs/butcher.tscn"),
 	2: preload("res://scenes/mobs/plague_doctor.tscn"),
@@ -172,6 +173,7 @@ func _ready() -> void:
 	Game.ammo_per_pickup = maxi(1, ammo_per_pickup)
 	Game.start_reserve = maxi(0, start_reserve)
 	Sfx.volume_mult = clampf(sfx_volume, 0.0, 3.0)
+	Sfx._apply_volumes()
 	Game.anomaly_type = ""
 	Game.anomaly_name = ""
 	Game.anomaly_t = 0.0
@@ -301,6 +303,7 @@ func _physics_process(delta: float) -> void:
 			Game.tick_ending()
 	Game.tick_messages()
 	shake = maxf(0.0, shake - 30.0 * delta)
+	Game.damage_vignette = maxf(0.0, Game.damage_vignette - delta)
 	if cam != null:
 		var target := Vector2(ww / 2.0, wh / 2.0)
 		var players = []
@@ -896,6 +899,8 @@ func debug_goto_level(n: int) -> void:
 		return
 	Game.life = clampi(n, 1, Game.BOSS_LIFE)
 	Game.wave_index = 1
+	# После прыжка по уровням даём полный запас жизней, а не остаток прошлой игры.
+	Game.lives_left = Game.MAX_LIVES
 	_start_life()
 
 
@@ -1181,6 +1186,7 @@ func _shop_item_name(id: String) -> String:
 ## Эффект товара. Применяется на той машине, которая владеет игроком pl.
 func _apply_shop_item(id: String, pl, peer := 0) -> void:
 	Game.add_shop_bonus(id)
+	Sfx.play("cash")
 	if id == "discount":
 		Game.shop_discount = maxf(0.4, Game.shop_discount * 0.8)
 		if Game.net_active and multiplayer.is_server():
@@ -1314,16 +1320,26 @@ func _close_shop() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_request_dynamite(pos: Vector2) -> void:
+func rpc_request_dynamite(from: Vector2, pos: Vector2) -> void:
 	if multiplayer.is_server():
-		explode_dynamite(pos)
+		throw_dynamite(from, pos)
+
+
+## Бросок динамита: шашка видимо летит от игрока к цели и взрывается при падении.
+func throw_dynamite(from: Vector2, pos: Vector2) -> void:
+	var d = DynamiteScene.instantiate()
+	d.from = from
+	d.to = pos
+	d.position = from
+	Game.net_spawn_node(d)
 
 
 func explode_dynamite(pos: Vector2) -> void:
 	for z in Game.physics_group("zombies"):
-		if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss:
+		if is_instance_valid(z) and z.hp > 0.0:
 			if pos.distance_to(z.position) < 130.0:
-				z.take_damage(120.0)
+				# Босс тоже получает урон, и больший, иначе динамит был бесполезен.
+				z.take_damage(360.0 if z.is_boss else 120.0)
 	Game.request_blood(pos, Color("ffb060"), 24)
 	Game.request_ring(pos, Color("ffb060"), 130.0)
 	shake = 10.0
@@ -1337,6 +1353,7 @@ func _on_mob_died(mob: Node2D) -> void:
 		Sfx.play("fanfare")
 		Game.boss = null
 		_boss_death_fx(mob.position)
+		_boss_death_sequence(mob.position)
 		Game.pending_after_shop = "ending" if mob.get("is_final") else "interlude"
 		_schedule_shop()
 		return
@@ -1588,6 +1605,23 @@ func _fx_light(pos: Vector2, col: Color) -> void:
 	tw.tween_callback(func() -> void:
 		if is_instance_valid(li):
 			li.visible = false)
+
+
+## Смерть босса: замедление времени, 5 каскадных взрывов и фонтан монет.
+func _boss_death_sequence(pos: Vector2) -> void:
+	Engine.time_scale = 0.4
+	Sfx.play("boss_death")
+	for k in 5:
+		await get_tree().create_timer(0.12 * float(k) + 0.02, true, false, true).timeout
+		var off := Vector2(rng.randf_range(-90.0, 90.0), rng.randf_range(-55.0, 55.0))
+		_spawn_ring(pos + off, Color("ffb060"), 36.0 + 26.0 * float(k))
+		_spawn_blood(pos + off, Color("ff8040"), 10)
+		_fx_flame(pos + off, 3)
+		_add_shake(6.0)
+		Sfx.play("boom", 0.1)
+	_spawn_coins(pos, 30)
+	await get_tree().create_timer(0.6, true, false, true).timeout
+	Engine.time_scale = 1.0
 
 
 func _boss_death_fx(pos: Vector2) -> void:

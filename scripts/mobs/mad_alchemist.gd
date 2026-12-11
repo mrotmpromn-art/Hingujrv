@@ -63,7 +63,7 @@ func _physics_process(delta: float) -> void:
 			jet_bomb_t = 0.0
 			jet_dir = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
 			Game.push_msg("АЛХИМИК ВЗЛЕТАЕТ НА РАНЦЕ!", Color("7adf6a"))
-			Sfx.play("boss")
+			Sfx.play("boss7_jet")
 	else:
 		jet_t -= delta
 		jet_bomb_t -= delta
@@ -82,7 +82,7 @@ func _physics_process(delta: float) -> void:
 			mut_state = 1
 			mut_t = 0.0
 			Game.push_msg("МУТАГЕННЫЙ ВЗРЫВ!", Color("7adf6a"))
-			Sfx.play("boss")
+			Sfx.play("boss7_mutagen")
 	elif mut_state == 1:
 		mut_t += delta
 		if mut_t >= mutagen_warn:
@@ -99,7 +99,7 @@ func _physics_process(delta: float) -> void:
 				z.dmg = maxf(1.0, z.dmg * 1.3)
 				z.modulate = Color(0.6, 1.4, 0.6)
 			Game.request_blood(mut_pos, Color("7adf6a"), 24)
-			Sfx.play("boom")
+			Sfx.play("boss7_mutagen")
 			vuln_pause(2.25)
 	queue_redraw()
 

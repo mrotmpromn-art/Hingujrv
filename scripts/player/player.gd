@@ -110,6 +110,7 @@ var coop_tint := Color.WHITE
 var _puppet_gun_idx := -1
 var downed := false
 var downed_t := 0.0
+var downed_pulse_t := 1.2
 var revive_progress := 0.0
 var reviving := false
 
@@ -354,6 +355,10 @@ func _tick(delta: float) -> void:
 		if downed_t <= 0.0:
 			_die("напарник не успел на помощь")
 			return
+		downed_pulse_t -= delta
+		if downed_pulse_t <= 0.0:
+			downed_pulse_t = 1.2
+			Sfx.play("heart")
 		_tick_revive(delta)
 	if god_mode and not dead:
 		hp = max_hp
@@ -405,6 +410,7 @@ func _tick(delta: float) -> void:
 		if run_dust_t <= 0.0:
 			run_dust_t = 0.14
 			Game.fx_dust(position + Vector2(0.0, 10.0), 1)
+			Sfx.play("step", 0.3)
 	if _local_input() and (player_index == 0 or Game.net_active):
 		aim = (get_global_mouse_position() - position).angle()
 	elif dir != Vector2.ZERO:
@@ -610,7 +616,9 @@ func dash() -> void:
 	dash_cd = maxf(0.1, dash_cd_time - dash_cd_reduce)
 	invuln = maxf(invuln, dash_invuln_time)
 	Game.fx_pulse(position, Color(0.7, 0.85, 1.0), 10.0, 36.0, 0.3)
-	Game.fx_ghost(position - dash_dir * 10.0, 12.0, Color(0.6, 0.78, 1.0))
+	# Призрачный шлейф: 5 затухающих силуэтов позади рывка.
+	for i in 5:
+		Game.fx_ghost(position - dash_dir * (10.0 + float(i) * 9.0), 12.0 - float(i) * 1.2, Color(0.6, 0.78, 1.0, 0.55 - float(i) * 0.08))
 	Game.fx_shake(3.0)
 	Game.request_blood(position, Color("dfe8ff"), 3)
 	Sfx.play("dash")
@@ -915,6 +923,7 @@ func take_damage(dmg: float, cause: String) -> void:
 		return
 	hp -= dmg
 	invuln = 0.5
+	Game.damage_vignette = 0.22
 	Sfx.play("hurt")
 	hurt.emit()
 	if hp <= 0.0:
@@ -944,7 +953,9 @@ func _revive_me() -> void:
 	hp = max_hp * 0.5
 	invuln = 1.5
 	Game.push_msg("Напарник поднят! +50% HP.", Color("9adf8a"))
-	Sfx.play("heal")
+	Game.fx_pulse(position, Color("7aff90"), 20.0, 130.0, 0.7)
+	Game.fx_text(position + Vector2(0.0, -28.0), "+50%", Color("8aff9a"), 16)
+	Sfx.play("revive")
 
 
 func _near_downed_partner() -> bool:
@@ -1105,9 +1116,9 @@ func _throw_dynamite() -> void:
 	if mn == null:
 		return
 	if Game.net_active and not multiplayer.is_server():
-		mn.rpc_id(1, "rpc_request_dynamite", target)
+		mn.rpc_id(1, "rpc_request_dynamite", position, target)
 	else:
-		mn.explode_dynamite(target)
+		mn.throw_dynamite(position, target)
 
 
 func apply_level_up() -> void:

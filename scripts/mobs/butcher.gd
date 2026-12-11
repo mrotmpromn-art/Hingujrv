@@ -54,13 +54,13 @@ func _physics_process(delta: float) -> void:
 			dash_phase = 1
 			phase_t = 0.0
 			Game.push_msg("МЯСНИК: СЕЙСМИЧЕСКИЙ РЫВОК!", Color("ff8060"))
-			Sfx.play("boss")
+			Sfx.play("boss1_charge")
 	elif dash_phase == 1:
 		phase_t += delta
 		if phase_t >= dash_warn:
 			dash_phase = 2
 			phase_t = 0.0
-			Sfx.play("boom")
+			Sfx.play("boss1_charge")
 	elif dash_phase == 2:
 		phase_t += delta
 		position += dash_dir * dash_speed * delta
@@ -76,7 +76,7 @@ func _physics_process(delta: float) -> void:
 	if not enraged and hp <= max_hp * 0.5:
 		enraged = true
 		Game.push_msg("МЯСНИК РЫЧИТ И ЗОВЁТ СТАЮ!", Color("ff6060"))
-		Sfx.play("boss")
+		Sfx.play("boss1_roar")
 		for k in pack_count:
 			var a := TAU * float(k) / float(maxi(1, pack_count))
 			spawn_minion(RunnerScene, position + Vector2(cos(a), sin(a)) * (radius + 44.0), 1.25)

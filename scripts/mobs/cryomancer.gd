@@ -62,7 +62,7 @@ func _physics_process(delta: float) -> void:
 			prison_state = 1
 			prison_t = 0.0
 			Game.push_msg("КРИОМАНТ: ЛЕДЯНАЯ ТЮРЬМА! Беги через проход!", Color("a0d0ff"))
-			Sfx.play("boss")
+			Sfx.play("boss3_prison")
 	elif prison_state == 1:
 		prison_t += delta
 		prison_r = lerpf(prison_start_r, prison_end_r, clampf(prison_t / prison_time, 0.0, 1.0))
@@ -81,7 +81,7 @@ func _physics_process(delta: float) -> void:
 			if pl3 != null and pl3.position.distance_to(prison_center) < prison_end_r + 20.0:
 				pl3.apply_stun(freeze_time)
 				Game.push_msg("ЗАМОРОЗКА! Ты вмерз в лёд!", Color("a0d0ff"))
-				Sfx.play("boss")
+				Sfx.play("boss3_prison")
 			vuln_pause(2.5)
 	if blizzard_cd <= 0.0:
 		blizzard_cd = blizzard_interval
@@ -91,7 +91,7 @@ func _physics_process(delta: float) -> void:
 			if s.get_script() != null and str(s.get_script().resource_path).ends_with("ricochet_shard.gd"):
 				s.bounces = 2
 		Game.push_msg("СНЕЖНЫЙ БУРАН!", Color("a0d0ff"))
-		Sfx.play("spit")
+		Sfx.play("boss3_blizzard")
 	queue_redraw()
 
 

@@ -78,7 +78,7 @@ func _physics_process(delta: float) -> void:
 		rate_mult = rage_rate_mult
 		speed *= rage_speed_mult
 		Game.push_msg("АРХИТЕКТОР СБРАСЫВАЕТ БРОНЮ — ФАЗА ЯРОСТИ!", Color("ff5040"))
-		Sfx.play("boss")
+		Sfx.play("boss10_weather")
 		fx_ember_t = 0.0
 	if raged:
 		fx_ember_t -= delta
@@ -100,7 +100,7 @@ func _physics_process(delta: float) -> void:
 		Game.anomaly_reload_mult = 1.0
 		Game.anomaly_heal_p = 0.0
 		Game.push_msg("АРХИТЕКТОР МЕНЯЕТ РЕАЛЬНОСТЬ: %s!" % names[pick], Color("ff5040"))
-		Sfx.play("boss")
+		Sfx.play("boss10_weather")
 		vuln_pause(2.25)
 	if not laser_on:
 		brain_cd -= delta * rm * Game.dbg_boss_cd
@@ -126,7 +126,7 @@ func _physics_process(delta: float) -> void:
 				if is_instance_valid(f_spawned) and get_parent().has_method("_on_mob_died"):
 					f_spawned.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
 			Game.push_msg("Волна летающих мозгов!", Color("ff90c0"))
-			Sfx.play("spit")
+			Sfx.play("boss10_brains")
 	if laser_on:
 		for p in Game.physics_group("player"):
 			if p.hp <= 0.0:

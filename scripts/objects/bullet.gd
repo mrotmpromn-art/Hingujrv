@@ -16,6 +16,15 @@ var shooter = null
 func _ready() -> void:
 	add_to_group("bullets")
 	Game.apply_custom_sprite(self, "пуля", 16.0)
+	# У гранаты и ракеты слышен мягкий свист полёта; звук гаснет вместе со снарядом.
+	if splash > 0.0:
+		var sp := AudioStreamPlayer.new()
+		sp.bus = "SFX"
+		sp.stream = Sfx.get_stream("grenade_flight")
+		sp.volume_db = -7.0
+		sp.pitch_scale = 0.88 if splash > 100.0 else 1.12
+		add_child(sp)
+		sp.play()
 
 
 func _physics_process(delta: float) -> void:
@@ -25,6 +34,9 @@ func _physics_process(delta: float) -> void:
 	var spr := get_node_or_null("CustomImg") as Sprite2D
 	if spr != null and velocity.length_squared() > 0.01:
 		spr.rotation = velocity.angle()
+		# Картинка патрона нарисована носиком влево. Добавляем 180 градусов,
+		# чтобы носик смотрел по направлению полёта и патрон не летел вверх ногами.
+		spr.rotation = velocity.angle() + PI
 	if Game.state == Game.State.PLAY and not Game.paused:
 		position += velocity * delta
 		if buff_kind != "" and Engine.get_physics_frames() % 3 == 0:

@@ -49,9 +49,9 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 28, Color(color, 0.5), 2.0)
 		draw_circle(Vector2(0.0, -60.0 * (1.0 - k)), 7.0, color)
 		return
-	draw_circle(Vector2.ZERO, radius, Color(color, 0.55 * pulse))
-	draw_circle(Vector2.ZERO, radius * 0.6, Color(color, 0.4))
-	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 28, Color(color, 0.8), 2.0)
+	draw_circle(Vector2.ZERO, radius, Color(color, 0.22 * pulse))
+	draw_circle(Vector2.ZERO, radius * 0.6, Color(color, 0.15))
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 28, Color(color, 0.5), 2.0)
 
 
 func _ready() -> void:

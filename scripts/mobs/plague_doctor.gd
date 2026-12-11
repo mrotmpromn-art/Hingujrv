@@ -56,7 +56,7 @@ func _physics_process(delta: float) -> void:
 			pos = pos.clamp(Vector2(50.0, 50.0), Vector2(Game.world_w - 50.0, Game.world_h - 50.0))
 			spawn_zone(pos, 52.0, puddle_duration, puddle_dps, Color(0.3, 0.85, 0.25, 0.35), 0.85, "токсичная лужа чумного доктора", true, 0.9)
 		Game.push_msg("ЧУМНОЙ ДОКТОР РАЗБРАСЫВАЕТ СПОРЫ!", Color("7adf6a"))
-		Sfx.play("spit")
+		Sfx.play("boss2_spores")
 		vuln_pause(2.25)
 	if drain_cd <= 0.0:
 		drain_cd = drain_interval
@@ -64,7 +64,7 @@ func _physics_process(delta: float) -> void:
 		if donors.size() > 0:
 			drain_t = 4.0
 			Game.push_msg("Паразитическое лечение — не дай ему высосать зомби!", Color("7adf6a"))
-			Sfx.play("boss")
+			Sfx.play("boss2_drain")
 	if drain_t > 0.0:
 		drain_t -= delta
 		var alive := 0

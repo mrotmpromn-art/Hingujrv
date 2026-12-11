@@ -9,6 +9,8 @@ const H := 640.0
 
 var t := 0.0
 var shop_anim := 0.0
+var _drag_slider := ""
+var _hover_tag := ""
 var shop_prev_bought := {}
 var shop_flash := {}
 
@@ -39,6 +41,7 @@ func _build_shop_hits() -> void:
 func _make_shop_hit(cb: Callable) -> Control:
 	var c := Control.new()
 	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	c.mouse_entered.connect(func() -> void: Sfx.play("ui_hover"))
 	c.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			get_viewport().set_input_as_handled()
@@ -90,6 +93,18 @@ func _shop_continue() -> void:
 
 func _process(delta: float) -> void:
 	t += delta
+	# Тактильный клик при наведении на кнопки паузы и шестерёнки.
+	var tag := ""
+	if Game.state == Game.State.PLAY and not Game.shop_open:
+		var mp := to_local(get_global_mouse_position())
+		if _pause_rect().has_point(mp):
+			tag = "pause"
+		elif _gear_rect().has_point(mp):
+			tag = "gear"
+	if tag != _hover_tag:
+		_hover_tag = tag
+		if tag != "":
+			Sfx.play("ui_hover")
 	if Game.shop_open:
 		shop_anim = minf(1.0, shop_anim + delta * 3.5)
 		for k in shop_flash.keys():
@@ -115,6 +130,15 @@ func _pause_rect() -> Rect2:
 	return Rect2(W - 56.0, 12.0, 44.0, 36.0)
 
 
+## Ползунки громкости в меню паузы.
+func _music_slider_rect() -> Rect2:
+	return Rect2(W / 2.0 - 160.0, H / 2.0 - 18.0, 320.0, 14.0)
+
+
+func _sfx_slider_rect() -> Rect2:
+	return Rect2(W / 2.0 - 160.0, H / 2.0 + 30.0, 320.0, 14.0)
+
+
 func _gear_rect() -> Rect2:
 	return Rect2(W - 108.0, 12.0, 44.0, 36.0)
 
@@ -126,8 +150,27 @@ func _net_leave_rect() -> Rect2:
 func _unhandled_input(event: InputEvent) -> void:
 	if Game.state != Game.State.PLAY:
 		return
+	var mpos := to_local(get_global_mouse_position())
+	if Game.paused:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				if _music_slider_rect().grow(8.0).has_point(mpos):
+					_drag_slider = "music"
+					_apply_slider("music", mpos.x)
+					get_viewport().set_input_as_handled()
+					return
+				if _sfx_slider_rect().grow(8.0).has_point(mpos):
+					_drag_slider = "sfx"
+					_apply_slider("sfx", mpos.x)
+					get_viewport().set_input_as_handled()
+					return
+			else:
+				_drag_slider = ""
+		elif event is InputEventMouseMotion and _drag_slider != "":
+			_apply_slider(_drag_slider, mpos.x)
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var mpos := to_local(get_global_mouse_position())
 		if _pause_rect().has_point(mpos):
 			if Game.net_active:
 				var mn = get_tree().get_first_node_in_group("main")
@@ -158,6 +201,28 @@ func _unhandled_input(event: InputEvent) -> void:
 				pl.select_weapon(idx)
 				Sfx.play("ui")
 				get_viewport().set_input_as_handled()
+
+
+func _apply_slider(kind: String, x: float) -> void:
+	var r := _music_slider_rect() if kind == "music" else _sfx_slider_rect()
+	var v := clampf((x - r.position.x) / r.size.x, 0.0, 1.0)
+	if kind == "music":
+		Sfx.set_music_volume(v)
+	else:
+		Sfx.set_sfx_volume(v)
+
+
+## Два ползунка с подписями и мгновенным сохранением.
+func _draw_volume_sliders() -> void:
+	_draw_one_slider(_music_slider_rect(), "Музыка", Sfx.music_volume)
+	_draw_one_slider(_sfx_slider_rect(), "Звуки", Sfx.sfx_volume)
+
+
+func _draw_one_slider(r: Rect2, label: String, v: float) -> void:
+	draw_string(font, Vector2(r.position.x, r.position.y - 8.0), "%s — %d%%" % [label, int(round(v * 100.0))], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("e8d5a8"))
+	_rrect(Rect2(r.position, r.size), 7.0, Color(0.16, 0.12, 0.07, 0.95))
+	_rrect(Rect2(r.position, Vector2(r.size.x * v, r.size.y)), 7.0, Color("e8b62a"))
+	draw_circle(Vector2(r.position.x + r.size.x * v, r.position.y + r.size.y * 0.5), 8.0, Color("ffe08a"))
 
 
 func _center(text: String, y: float, size: int, color: Color) -> void:
@@ -524,10 +589,19 @@ func _draw_play_hud() -> void:
 		_draw_weapon_card()
 	if Game.weapon_select_open:
 		_draw_weapon_select()
+	if Game.damage_vignette > 0.0:
+		var da := clampf(Game.damage_vignette / 0.22, 0.0, 1.0) * 0.42
+		var db := 54.0
+		var dc := Color(0.75, 0.06, 0.05, da)
+		draw_rect(Rect2(0.0, 0.0, W, db), dc)
+		draw_rect(Rect2(0.0, H - db, W, db), dc)
+		draw_rect(Rect2(0.0, db, db, H - db * 2.0), dc)
+		draw_rect(Rect2(W - db, db, db, H - db * 2.0), dc)
 	if Game.paused:
 		draw_rect(Rect2(0.0, 0.0, W, H), Color(0.0, 0.0, 0.0, 0.55))
-		_center("ПАУЗА", H / 2.0 - 10.0, 46, Color("ffe9a0"))
-		_center("ESC или кнопка — продолжить", H / 2.0 + 34.0, 16, Color("c7b48a"))
+		_center("ПАУЗА", H / 2.0 - 120.0, 46, Color("ffe9a0"))
+		_center("ESC или кнопка — продолжить", H / 2.0 - 80.0, 16, Color("c7b48a"))
+		_draw_volume_sliders()
 		if Game.net_active:
 			var lr := _net_leave_rect()
 			var hov: bool = lr.has_point(to_local(get_global_mouse_position()))

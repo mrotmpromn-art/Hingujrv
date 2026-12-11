@@ -69,13 +69,13 @@ func _physics_process(delta: float) -> void:
 		missile_queue = missile_count
 		missile_shot_cd = 0.0
 		Game.push_msg("РАКЕТНЫЙ ЗАЛП! Беги с маркеров!", Color("ff8060"))
-		Sfx.play("boss")
+		Sfx.play("boss8_missiles")
 	if laser_state == 0 and laser_cd <= 0.0 and pl != null:
 		laser_state = 1
 		laser_t = 0.0
 		laser_angle = (pl.position - position).angle()
 		Game.push_msg("ОРБИТАЛЬНЫЙ ЛАЗЕР НАВОДИТСЯ!", Color("ff6050"))
-		Sfx.play("boss")
+		Sfx.play("boss8_laser")
 	elif laser_state == 1:
 		laser_t += delta
 		if pl != null:
@@ -83,7 +83,7 @@ func _physics_process(delta: float) -> void:
 		if laser_t >= laser_aim_time:
 			laser_state = 2
 			laser_t = 0.0
-			Sfx.play("boom")
+			Sfx.play("boss8_laser")
 	elif laser_state == 2:
 		laser_t += delta
 		if pl != null:

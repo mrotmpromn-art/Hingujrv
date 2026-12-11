@@ -42,7 +42,7 @@ func take_damage_from(amount: float, from_pos: Vector2) -> void:
 				base = (pl.position - position).angle()
 			for k in 3:
 				orb(base + randf_range(-0.3, 0.3), 200.0, 5.0, "fire", 0.7)
-			Sfx.play("hit")
+			Sfx.play("boss6_shield")
 			Game.request_blood(position + shield_dir * (radius + 8.0), Color("ffd070"), 6)
 			return
 	super.take_damage_from(amount, from_pos)
@@ -74,7 +74,7 @@ func _physics_process(delta: float) -> void:
 			shield_t = shield_time
 			shield_cd = shield_interval
 			Game.push_msg("ГЛАДИАТОР ЗАКРЫЛСЯ ЩИТОМ! Обойди сзади!", Color("ffb060"))
-			Sfx.play("boss")
+			Sfx.play("boss6_shield")
 	if chain_cd <= 0.0:
 		chain_cd = chain_interval
 		var pl2 = _nearest_player()
@@ -86,7 +86,7 @@ func _physics_process(delta: float) -> void:
 			c.owner_boss = self
 			Game.net_spawn_node(c)
 			Game.push_msg("ЦЕПНОЙ ЗАХВАТ!", Color("ffb060"))
-			Sfx.play("spit")
+			Sfx.play("boss6_chain")
 			vuln_pause(2.25)
 	queue_redraw()
 

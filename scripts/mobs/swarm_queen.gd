@@ -57,7 +57,7 @@ func _physics_process(delta: float) -> void:
 			c.position = pt.clamp(Vector2(60.0, 60.0), Vector2(Game.world_w - 60.0, Game.world_h - 60.0))
 			Game.net_spawn_node(c)
 		Game.push_msg("КОРОЛЕВА РОЯ ОТКЛАДЫВАЕТ КОКОНЫ! Уничтожь их!", Color("ff90c0"))
-		Sfx.play("boss")
+		Sfx.play("boss9_nest")
 		vuln_pause(2.25)
 	if web_cd <= 0.0:
 		web_cd = web_interval
@@ -72,7 +72,7 @@ func _physics_process(delta: float) -> void:
 			w.velocity = Vector2(cos(a), sin(a)) * web_speed
 			Game.net_spawn_node(w)
 		Game.push_msg("ЕДКАЯ ПАУТИНА!", Color("c0ff90"))
-		Sfx.play("spit")
+		Sfx.play("boss9_web")
 		vuln_pause(2.25)
 	queue_redraw()
 

@@ -77,14 +77,14 @@ func _physics_process(delta: float) -> void:
 		h.duration = hole_duration
 		Game.net_spawn_node(h)
 		Game.push_msg("ГРАВИТАЦИОННАЯ СИНГУЛЯРНОСТЬ! Держись от центра!", Color("c090ff"))
-		Sfx.play("boss")
+		Sfx.play("boss5_hole")
 		vuln_pause(2.5)
 	queue_redraw()
 
 
 func _fire_burst(angle: float) -> void:
 	orb(angle, burst_speed, burst_damage, "frost", burst_size)
-	Sfx.play("spit")
+	Sfx.play("boss5_burst")
 
 
 func _draw() -> void:

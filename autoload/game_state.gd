@@ -401,6 +401,8 @@ func fx_light(pos: Vector2, col: Color) -> void:
 
 
 var curse_vignette := 0.0
+## Красная виньетка при получении урона (сек).
+var damage_vignette := 0.0
 var _hit_shader: Shader = null
 
 

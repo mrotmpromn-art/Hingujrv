@@ -82,6 +82,7 @@ func _ready() -> void:
 	_build_tab_bosses()
 	_build_tab_visual()
 	_build_tab_weather()
+	_build_tab_audio()
 	_build_shop_card(box)
 	_build_bottom(box)
 
@@ -335,6 +336,7 @@ func _button(parent: Node, label: String, action: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = label
 	btn.add_theme_font_size_override("font_size", 12)
+	btn.mouse_entered.connect(func() -> void: Sfx.play("ui_hover"))
 	btn.pressed.connect(action)
 	parent.add_child(btn)
 	return btn
@@ -579,6 +581,32 @@ func _shop_reset_bonus() -> void:
 		p.clear_shop_bonus(hp_add)
 	_refresh_shop_stats()
 	Sfx.play("ui")
+
+
+func _get_music_vol() -> float:
+	return Sfx.music_volume * 100.0
+
+
+func _set_music_vol(v: float) -> void:
+	Sfx.set_music_volume(v / 100.0)
+
+
+func _get_sfx_vol() -> float:
+	return Sfx.sfx_volume * 100.0
+
+
+func _set_sfx_vol(v: float) -> void:
+	Sfx.set_sfx_volume(v / 100.0)
+
+
+func _build_tab_audio() -> void:
+	var vb := _tab("Звук")
+	_slider(vb, "Громкость музыки (%)", 0.0, 100.0, 1.0, 60.0, _get_music_vol, _set_music_vol, "%.0f")
+	_slider(vb, "Громкость эффектов SFX (%)", 0.0, 100.0, 1.0, 80.0, _get_sfx_vol, _set_sfx_vol, "%.0f")
+	var note := Label.new()
+	note.text = "Настройки сохраняются сразу в user://audio_settings.cfg"
+	note.add_theme_font_size_override("font_size", 11)
+	vb.add_child(note)
 
 
 func _build_tab_weather() -> void:

@@ -197,7 +197,17 @@ func _die() -> void:
 	Game.fx_shard(position, Color("6a8a34"), 3, 90.0)
 	Game.fx_smoke(position, 2, Color(0.3, 0.4, 0.2, 0.45))
 	mob_died.emit(self)
-	queue_free()
+	_begin_dissolve()
+
+
+## Плавное растворение: зомби сразу выходит из игры, но 0.45 с тает на экране.
+func _begin_dissolve() -> void:
+	remove_from_group("zombies")
+	set_physics_process(false)
+	var tw := create_tween()
+	tw.tween_property(self, "modulate:a", 0.0, 0.45)
+	tw.parallel().tween_property(self, "scale", scale * 1.2, 0.45)
+	tw.tween_callback(queue_free)
 
 
 func _dark_hidden() -> bool:
@@ -227,6 +237,9 @@ func _separate_from_zombies() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _dying:
+		queue_redraw()
+		return
 	if Game.net_active and not is_multiplayer_authority():
 		wob += 9.0 * delta
 		if hp <= 0.0:

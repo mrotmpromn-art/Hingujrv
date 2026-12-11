@@ -70,7 +70,7 @@ func _collect(player: Node2D) -> void:
 		Game.add_coins(peer, 1)
 	player.add_coins(1)
 	Game.request_damage_number(position, 1.0, Color("ffd257"))
-	Sfx.play("pick", 0.7)
+	Sfx.play_coin()
 	queue_free()
 
 
