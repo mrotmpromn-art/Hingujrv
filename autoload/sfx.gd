@@ -26,7 +26,7 @@ var _current_ambient := ""
 var volume_mult := 1.0
 var sfx_volume := 0.8
 var music_volume := 0.7
-var ambient_volume := 0.22
+var ambient_volume := 0.32
 
 ## Серия монет: высота звона приятно растёт, если собирать их подряд.
 var _coin_streak := 0
@@ -52,22 +52,41 @@ func _ready() -> void:
 	_apply_volumes()
 
 
-## Две шины: SFX и Music. Low-Pass убирает резкий верх, лимитер не даёт перегруза.
+## Две шины: SFX и Music. Low-Pass убирает резкий верх, реверберация даёт
+## объём и воздух, лимитер не даёт перегруза.
 func _setup_buses() -> void:
 	for bus_name in [SFX_BUS, MUSIC_BUS]:
-		if AudioServer.get_bus_index(bus_name) != -1:
+		var idx := AudioServer.get_bus_index(bus_name)
+		if idx == -1:
+			idx = AudioServer.bus_count
+			AudioServer.add_bus(idx)
+			AudioServer.set_bus_name(idx, bus_name)
+			AudioServer.set_bus_send(idx, "Master")
+		if AudioServer.get_bus_effect_count(idx) > 0:
 			continue
-		var idx := AudioServer.bus_count
-		AudioServer.add_bus(idx)
-		AudioServer.set_bus_name(idx, bus_name)
-		AudioServer.set_bus_send(idx, "Master")
+		var is_music: bool = bus_name == MUSIC_BUS
 		var lp := AudioEffectLowPassFilter.new()
-		lp.cutoff_hz = 3200.0 if bus_name == SFX_BUS else 2800.0
-		lp.resonance = 0.2
+		lp.cutoff_hz = 2800.0 if is_music else 3600.0
+		lp.resonance = 0.15
 		AudioServer.add_bus_effect(idx, lp)
+		# Реверб: у музыки заметный и длинный, у эффектов еле слышный.
+		var rv := AudioEffectReverb.new()
+		rv.room_size = 0.72 if is_music else 0.42
+		rv.damping = 0.38 if is_music else 0.62
+		rv.spread = 1.0 if is_music else 0.7
+		rv.predelay_msec = 26.0 if is_music else 12.0
+		rv.hipass = 0.14
+		rv.wet = 0.24 if is_music else 0.10
+		rv.dry = 1.0
+		AudioServer.add_bus_effect(idx, rv)
+		if is_music:
+			var se := AudioEffectStereoEnhance.new()
+			se.pan_pullout = 1.35
+			se.surround = 0.15
+			AudioServer.add_bus_effect(idx, se)
 		var lim := AudioEffectLimiter.new()
-		lim.ceiling_db = -1.5
-		lim.threshold_db = -8.0
+		lim.ceiling_db = -1.0
+		lim.threshold_db = -7.0
 		AudioServer.add_bus_effect(idx, lim)
 
 
@@ -493,49 +512,115 @@ func _build_sounds() -> void:
 
 func _build_loops() -> void:
 	_loops = {
-		"wind": _make_loop(8.0, "wind", 0.22),
-		"rain": _make_loop(6.0, "rain", 0.20),
-		"cave": _make_loop(10.0, "cave", 0.18),
+		"wind": _make_loop(9.0, "wind", 0.30),
+		"rain": _make_loop(7.0, "rain", 0.26),
+		"cave": _make_loop(11.0, "cave", 0.24),
 	}
 
 
-## Бесшовные фоновые лупы: мягкий гул и тихий отфильтрованный шум.
+## Бесшовные фоновые лупы, стерео: общий низкий гул, декоррелированный шум
+## по каналам и медленные порывы — поэтому сцена «дышит».
 func _make_loop(dur: float, kind: String, vol: float) -> AudioStreamWAV:
 	var n := int(dur * RATE)
-	var buf := PackedFloat32Array()
-	buf.resize(n)
+	var l := PackedFloat32Array()
+	var r := PackedFloat32Array()
+	l.resize(n)
+	r.resize(n)
 	var base := 1.0 / dur
-	var alpha := 1.0 - exp(-TAU * 900.0 / float(RATE))
-	var lp := 0.0
+	var a_lp := 1.0 - exp(-TAU * 1100.0 / float(RATE))
+	var lp_l := 0.0
+	var lp_r := 0.0
 	for i in n:
 		var t := float(i) / float(RATE)
-		var v := 0.0
-		var swell := 0.55 + 0.45 * sin(TAU * base * 3.0 * t) * sin(TAU * base * 7.0 * t + 0.9)
+		var gust := 0.5 + 0.5 * sin(TAU * base * 2.0 * t) * sin(TAU * base * 5.0 * t + 1.1)
+		var vl := 0.0
+		var vr := 0.0
 		if kind == "wind":
-			v += randf_range(-1.0, 1.0) * 0.45 * swell
-			v += sin(TAU * (60.0 + 18.0 * sin(TAU * base * 2.0 * t)) * t) * 0.10 * swell
+			lp_l += a_lp * (randf_range(-1.0, 1.0) - lp_l)
+			lp_r += a_lp * (randf_range(-1.0, 1.0) - lp_r)
+			var g := 0.45 + 0.75 * gust
+			vl += lp_l * g
+			vr += lp_r * g
+			var rumble := sin(TAU * 41.0 * t) * 0.5 + sin(TAU * 62.0 * t) * 0.25
+			vl += rumble * 0.10
+			vr += rumble * 0.10
+			var whistle := maxf(0.0, gust - 0.78) * 2.2
+			vl += sin(TAU * 742.0 * t) * 0.04 * whistle
+			vr += sin(TAU * 791.0 * t) * 0.04 * whistle
 		elif kind == "rain":
-			v += randf_range(-1.0, 1.0) * 0.30
-			if fposmod(t * base * 90.0, 1.0) < 0.03:
-				v += randf_range(-1.0, 1.0) * 0.2
-			v += sin(TAU * 70.0 * t) * 0.06
+			lp_l += a_lp * (randf_range(-1.0, 1.0) - lp_l)
+			lp_r += a_lp * (randf_range(-1.0, 1.0) - lp_r)
+			vl += lp_l * 0.55 + randf_range(-1.0, 1.0) * 0.10
+			vr += lp_r * 0.55 + randf_range(-1.0, 1.0) * 0.10
+			vl += sin(TAU * 68.0 * t) * 0.05
+			vr += sin(TAU * 68.0 * t) * 0.05
 		else:
-			v += sin(TAU * 52.0 * t) * 0.20 + sin(TAU * 78.0 * t) * 0.14
-			v += randf_range(-1.0, 1.0) * 0.04
-		lp += alpha * (v - lp)
-		buf[i] = lp
-	_seam_blend(buf, int(0.4 * RATE))
-	var wav := _to_wav(buf, vol)
+			var air := randf_range(-1.0, 1.0) * 0.035
+			lp_l += a_lp * (air - lp_l)
+			lp_r += a_lp * (air - lp_r)
+			var drone := sin(TAU * 49.0 * t) * 0.16 + sin(TAU * 73.5 * t) * 0.10 + sin(TAU * 98.0 * t) * 0.05
+			vl += drone + lp_l
+			vr += drone + lp_r
+		l[i] = vl
+		r[i] = vr
+	# Капли и редкие шорохи: короткие всплески, перенесённые через шов.
+	var drops := 0 if kind == "wind" else (10 if kind == "rain" else 7)
+	for d in drops:
+		var start := randi_range(0, n - 1)
+		var f := randf_range(1050.0, 2100.0) if kind == "rain" else randf_range(680.0, 1450.0)
+		var amp := randf_range(0.25, 0.55) if kind == "rain" else randf_range(0.35, 0.7)
+		_write_drop(l, r, start, f, amp, randf_range(-0.8, 0.8))
+	_seam_blend_st(l, r, int(0.4 * RATE))
+	var wav := _to_wav_stereo(l, r, vol)
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
 	wav.loop_end = n
 	return wav
 
 
-func _seam_blend(buf: PackedFloat32Array, fade: int) -> void:
-	var n := buf.size()
+## Один всплеск (капля): короткий спад, чуть падающая высота, панорама.
+func _write_drop(l: PackedFloat32Array, r: PackedFloat32Array, start: int, f: float, amp: float, pan: float) -> void:
+	var n := l.size()
+	var ln := int(0.22 * RATE)
+	var gl := sqrt(0.5 * (1.0 - pan))
+	var gr := sqrt(0.5 * (1.0 + pan))
+	var phase := 0.0
+	for i in ln:
+		var idx := (start + i) % n
+		var t := float(i) / float(ln)
+		var sec := float(i) / float(RATE)
+		var fr := f * lerpf(1.0, 0.72, t)
+		phase += TAU * fr / float(RATE)
+		var env := pow(1.0 - t, 3.4) * minf(sec / 0.004, 1.0)
+		var v := sin(phase) * env * amp
+		l[idx] += v * gl
+		r[idx] += v * gr
+
+
+func _seam_blend_st(l: PackedFloat32Array, r: PackedFloat32Array, fade: int) -> void:
+	var n := l.size()
 	if fade <= 0 or fade >= n:
 		return
 	for i in fade:
 		var w := float(i) / float(fade)
-		buf[i] = buf[i] * w + buf[n - fade + i] * (1.0 - w)
+		l[i] = l[i] * w + l[n - fade + i] * (1.0 - w)
+		r[i] = r[i] * w + r[n - fade + i] * (1.0 - w)
+
+
+func _to_wav_stereo(l: PackedFloat32Array, r: PackedFloat32Array, vol: float) -> AudioStreamWAV:
+	var n := l.size()
+	var peak := 0.0001
+	for i in n:
+		peak = maxf(peak, maxf(absf(l[i]), absf(r[i])))
+	var k := vol / peak
+	var bytes := PackedByteArray()
+	bytes.resize(n * 4)
+	for i in n:
+		bytes.encode_s16(i * 4, int(clampf(l[i] * k, -1.0, 1.0) * 30000.0))
+		bytes.encode_s16(i * 4 + 2, int(clampf(r[i] * k, -1.0, 1.0) * 30000.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.stereo = true
+	wav.data = bytes
+	return wav
