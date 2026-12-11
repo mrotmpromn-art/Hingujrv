@@ -147,6 +147,8 @@ func _clear_entities() -> void:
 	# Глушим звуки прошлой локации, чтобы они не лезли в новую.
 	Sfx.stop_all()
 	MusicManager.snap_to("combat")
+	# Светильники выстрелов — дети мира, сейчас они удаляются вместе с ним.
+	_lights.clear()
 	for child in get_children():
 		if child != hud and child != hud_layer and child != dbg_panel and child != cam \
 				and child != Game.net_container and child != Game.net_spawner:
@@ -1584,11 +1586,18 @@ func _fx_suck(pos: Vector2, r: float, col: Color) -> void:
 
 
 func _fx_light(pos: Vector2, col: Color) -> void:
+	# Светильники — дочерние узлы мира: при смене уровня они удаляются.
+	# Выкидываем из списка мёртвые ссылки, иначе первый выстрел на новом
+	# уровне пишет position в удалённый узел и игра падает.
 	var li = null
-	for l in _lights:
-		if is_instance_valid(l) and not l.visible:
+	for i in range(_lights.size() - 1, -1, -1):
+		var l = _lights[i]
+		if not is_instance_valid(l):
+			_lights.remove_at(i)
+			continue
+		# Свободен тот, чья вспышка уже погасла (energy = 0).
+		if float(l.energy) <= 0.01 and li == null:
 			li = l
-			break
 	if li == null:
 		if _lights.size() >= 4:
 			li = _lights[0]
@@ -1613,11 +1622,14 @@ func _fx_light(pos: Vector2, col: Color) -> void:
 	li.color = col
 	li.visible = true
 	li.energy = 1.3
-	var tw := create_tween()
+	# Твин привязан к самому светильнику: при смене уровня он умрёт вместе
+	# с ним и не тронет удалённый узел.
+	var old = li.get_meta("fade") if li.has_meta("fade") else null
+	if old is Tween and (old as Tween).is_valid():
+		(old as Tween).kill()
+	var tw: Tween = li.create_tween()
 	tw.tween_property(li, "energy", 0.0, 0.09)
-	tw.tween_callback(func() -> void:
-		if is_instance_valid(li):
-			li.visible = false)
+	li.set_meta("fade", tw)
 
 
 ## Смерть босса: замедление времени, 5 каскадных взрывов и фонтан монет.
