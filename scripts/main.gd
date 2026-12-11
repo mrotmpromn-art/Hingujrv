@@ -144,6 +144,9 @@ func setup_net() -> void:
 
 ## Полная очистка мира между жизнями: всё, кроме HUD, камеры, панели отладки и сетевой обвязки.
 func _clear_entities() -> void:
+	# Глушим звуки прошлой локации, чтобы они не лезли в новую.
+	Sfx.stop_all()
+	MusicManager.snap_to("combat")
 	for child in get_children():
 		if child != hud and child != hud_layer and child != dbg_panel and child != cam \
 				and child != Game.net_container and child != Game.net_spawner:
