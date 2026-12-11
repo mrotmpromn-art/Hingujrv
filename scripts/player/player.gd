@@ -177,8 +177,7 @@ func _apply_shop_bonus() -> void:
 	max_hp += float(Game.shop_bonus.get("hp_add", 0.0))
 	hp = max_hp
 	has_dynamite = bool(Game.shop_bonus.get("dynamite", false))
-	if has_dynamite:
-		dynamite_t = 15.0
+	dynamite_t = 0.0
 
 
 ## Сброс покупок магазина (только дебаг): hp_add — сколько максимума HP дали покупки.
@@ -480,11 +479,8 @@ func _tick(delta: float) -> void:
 				_reload()
 	if has_rifle and cur_reload() <= 0.0 and cur_mag() <= 0 and (reserve > 0 or Game.dbg_infinite_ammo) and not Game.weapon_select_open and not downed:
 		_reload()
-	if has_dynamite and not downed:
-		dynamite_t -= delta
-		if dynamite_t <= 0.0:
-			dynamite_t = 15.0
-			_throw_dynamite()
+	if has_dynamite and dynamite_t > 0.0:
+		dynamite_t = maxf(0.0, dynamite_t - delta)
 	if poison_time > 0.0:
 		poison_time -= delta
 		hp -= poison_dps * delta
@@ -596,6 +592,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			cycle_weapon(-1)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			cycle_weapon(1)
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			if throw_dynamite_at(get_global_mouse_position()):
+				get_viewport().set_input_as_handled()
 
 
 ## Рывок: быстрый бросок в направлении движения (или прицела) с i-frames.
@@ -1103,22 +1102,22 @@ func coins() -> int:
 	return Game.coins_of(get_multiplayer_authority())
 
 
-func _throw_dynamite() -> void:
-	var target := position
-	var best := 1000000000.0
-	for z in Game.physics_group("zombies"):
-		if is_instance_valid(z) and z.hp > 0.0:
-			var d: float = position.distance_squared_to(z.position)
-			if d < best:
-				best = d
-				target = z.position
+## Динамит кидается правой кнопкой мыши в точку прицела. Перезарядка 15 секунд.
+func throw_dynamite_at(target: Vector2) -> bool:
+	if not has_dynamite or downed or dead or dynamite_t > 0.0 or Game.weapon_select_open:
+		return false
+	if not _local_input():
+		return false
 	var mn = get_tree().get_first_node_in_group("main")
 	if mn == null:
-		return
+		return false
+	dynamite_t = 15.0
 	if Game.net_active and not multiplayer.is_server():
 		mn.rpc_id(1, "rpc_request_dynamite", position, target)
 	else:
 		mn.throw_dynamite(position, target)
+	Sfx.play("dash")
+	return true
 
 
 func apply_level_up() -> void:

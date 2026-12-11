@@ -103,10 +103,10 @@ func _render(mode: String) -> AudioStreamWAV:
 		var root := _freq(-12 + step)
 		if mode == "menu":
 			# Разреженная мелодия: бас раз в такт и тихие колокольчики с паузами.
-			_add_note(buf, t0, beat * 3.6, root, 0.16, "bass")
+			_add_note(buf, t0, beat * 3.6, root, 0.26, "bass")
 			var melody := [7, 12, 10, 15]
 			for k in 4:
-				_add_note(buf, t0 + beat * float(k), beat * 1.1, _freq(step + int(melody[k])), 0.085, "pluck")
+				_add_note(buf, t0 + beat * float(k), beat * 1.1, _freq(step + int(melody[k])), 0.15, "pluck")
 		elif mode == "combat":
 			_add_note(buf, t0, beat * 1.6, root, 0.26, "bass")
 			_add_note(buf, t0 + beat * 2.0, beat * 1.5, root * 1.5, 0.18, "bass")
@@ -132,7 +132,7 @@ func _render(mode: String) -> AudioStreamWAV:
 	var peak := 0.0001
 	for v in buf:
 		peak = maxf(peak, absf(v))
-	var k := 0.55 / peak
+	var k := 0.85 / peak
 	var bytes := PackedByteArray()
 	bytes.resize(n * 2)
 	for i in n:

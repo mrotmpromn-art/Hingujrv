@@ -25,8 +25,8 @@ var _current_ambient := ""
 
 var volume_mult := 1.0
 var sfx_volume := 0.8
-var music_volume := 0.6
-var ambient_volume := 0.16
+var music_volume := 0.7
+var ambient_volume := 0.22
 
 ## Серия монет: высота звона приятно растёт, если собирать их подряд.
 var _coin_streak := 0
@@ -76,6 +76,11 @@ func _load_settings() -> void:
 	if cf.load(SETTINGS_PATH) == OK:
 		sfx_volume = clampf(float(cf.get_value("audio", "sfx", sfx_volume)), 0.0, 1.0)
 		music_volume = clampf(float(cf.get_value("audio", "music", music_volume)), 0.0, 1.0)
+	# Если в файле обе громкости по нулям, значит он битый — включаем звук обратно,
+	# иначе игра остаётся глухой навсегда.
+	if sfx_volume <= 0.001 and music_volume <= 0.001:
+		sfx_volume = 0.8
+		music_volume = 0.7
 
 
 func _save_settings() -> void:
@@ -100,10 +105,10 @@ func set_music_volume(v: float) -> void:
 func _apply_volumes() -> void:
 	var si := AudioServer.get_bus_index(SFX_BUS)
 	if si != -1:
-		AudioServer.set_bus_volume_db(si, linear_to_db(maxf(0.0001, sfx_volume * clampf(volume_mult, 0.05, 3.0))))
+		AudioServer.set_bus_volume_db(si, linear_to_db(maxf(0.0001, sfx_volume * clampf(volume_mult, 0.05, 3.0) * 1.4)))
 	var mi := AudioServer.get_bus_index(MUSIC_BUS)
 	if mi != -1:
-		AudioServer.set_bus_volume_db(mi, linear_to_db(maxf(0.0001, music_volume)))
+		AudioServer.set_bus_volume_db(mi, linear_to_db(maxf(0.0001, music_volume * 1.3)))
 
 
 func _process(delta: float) -> void:

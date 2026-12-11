@@ -1222,7 +1222,7 @@ func apply_shop_item_local(id: String, pl) -> void:
 			pl.coin_magnet_mult *= 2.5
 		"dynamite":
 			pl.has_dynamite = true
-			pl.dynamite_t = 15.0
+			pl.dynamite_t = 0.0
 		"wbuff":
 			if Game.weapon_buff_for(pl.weapon_index, pl) == "":
 				Game.apply_weapon_buff(pl.weapon_index)
@@ -1338,11 +1338,21 @@ func throw_dynamite(from: Vector2, pos: Vector2) -> void:
 
 
 func explode_dynamite(pos: Vector2) -> void:
+	var hit := []
 	for z in Game.physics_group("zombies"):
-		if is_instance_valid(z) and z.hp > 0.0:
-			if pos.distance_to(z.position) < 130.0:
+		if is_instance_valid(z) and z.hp > 0.0 and not hit.has(z):
+			if pos.distance_to(z.position) < (170.0 if z.is_boss else 130.0):
 				# Босс тоже получает урон, и больший, иначе динамит был бесполезен.
-				z.take_damage(360.0 if z.is_boss else 120.0)
+				var dmg := 420.0 if z.is_boss else 120.0
+				z.take_damage(dmg)
+				hit.append(z)
+				Game.request_damage_number(z.position + Vector2(0.0, -20.0), dmg, Color("ffb060"))
+	# Босс мог уйти из группы на кадре смерти — добиваем отдельно, без двойного урона.
+	var boss = Game.boss
+	if is_instance_valid(boss) and boss.hp > 0.0 and not hit.has(boss) \
+			and pos.distance_to(boss.position) < 170.0:
+		boss.take_damage(420.0)
+		Game.request_damage_number(boss.position + Vector2(0.0, -20.0), 420.0, Color("ffb060"))
 	Game.request_blood(pos, Color("ffb060"), 24)
 	Game.request_ring(pos, Color("ffb060"), 130.0)
 	shake = 10.0
