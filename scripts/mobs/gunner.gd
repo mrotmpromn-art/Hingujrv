@@ -28,7 +28,7 @@ func _spit(dir: Vector2) -> void:
 	b.position = position + dir * (radius + 10.0)
 	b.velocity = dir * maxf(bullet_speed_min, float(w.speed) * bullet_speed_frac)
 	b.damage = maxf(1.0, float(w.dmg) * dmg_cut)
-	get_parent().add_child(b)
+	Game.net_spawn_node(b)
 	Sfx.play("shot")
 
 
@@ -40,6 +40,8 @@ func _draw() -> void:
 	draw_circle(Vector2(-2.5, -15.0), 1.3, Color("2a2010"))
 	draw_circle(Vector2(2.5, -15.0), 1.3, Color("2a2010"))
 	draw_rect(Rect2(-3.0, -19.0, 6.0, 3.0), Color("4a3a20"))
+	if has_meta("has_custom_img"):
+		return
 	var dirv := Vector2.RIGHT
 	var player = _nearest_player()
 	if player != null:

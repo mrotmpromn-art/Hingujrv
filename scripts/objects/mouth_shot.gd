@@ -8,6 +8,9 @@ var lifetime := 6.0
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		queue_redraw()
+		return
 	if Game.state == Game.State.PLAY and not Game.paused:
 		position += velocity * delta
 		lifetime -= delta
@@ -16,7 +19,7 @@ func _physics_process(delta: float) -> void:
 			return
 		var player = null
 		var pd := 1000000000.0
-		for p in get_tree().get_nodes_in_group("player"):
+		for p in Game.physics_group("player"):
 			var d = position.distance_to(p.position)
 			if d < pd:
 				pd = d
@@ -30,6 +33,12 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if has_meta("has_custom_img"):
+		return
 	draw_circle(Vector2.ZERO, 16.0, Color(0.45, 0.65, 0.25, 0.85))
 	draw_circle(Vector2.ZERO, 10.0, Color(0.65, 0.85, 0.35, 0.9))
 	draw_circle(Vector2.ZERO, 4.0, Color(0.2, 0.3, 0.1, 0.9))
+
+
+func _ready() -> void:
+	Game.apply_custom_sprite(self, "плевок", 34.0)

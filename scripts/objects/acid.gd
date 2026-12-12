@@ -13,6 +13,9 @@ const PoolScene := preload("res://scenes/objects/acid_pool.tscn")
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		queue_redraw()
+		return
 	if Game.state == Game.State.PLAY and not Game.paused:
 		position += velocity * delta
 		lifetime -= delta
@@ -22,7 +25,7 @@ func _physics_process(delta: float) -> void:
 			return
 		var player = null
 		var pd := 1000000000.0
-		for p in get_tree().get_nodes_in_group("player"):
+		for p in Game.physics_group("player"):
 			var d = position.distance_to(p.position)
 			if d < pd:
 				pd = d
@@ -43,14 +46,17 @@ func _splash() -> void:
 	pool.position = position
 	pool.dps = maxf(1.0, damage * pool_dps_mult)
 	pool.duration = pool_time
-	get_parent().add_child(pool)
+	Game.net_spawn_node(pool)
 	Sfx.play("spit")
 
 
 func _draw() -> void:
+	if has_meta("has_custom_img"):
+		return
 	draw_circle(Vector2.ZERO, 5.0, Color(0.55, 0.75, 0.2, 0.85))
 	draw_circle(Vector2.ZERO, 2.5, Color(0.8, 0.95, 0.4, 0.9))
 
 
 func _ready() -> void:
+	Game.apply_custom_sprite(self, "кислота", 14.0)
 	add_to_group("hit_zones")

@@ -4,70 +4,104 @@ extends Node2D
 
 var kind := "ammo"
 var windex := 0
+var custom_img: Texture2D = null
+var custom_spr: Sprite2D = null
+
+
+## Имя файла своей картинки для этого предмета (папка custom).
+func _custom_slug() -> String:
+	match kind:
+		"ammo":
+			return "патроны"
+		"medkit":
+			return "аптечка"
+		"canned":
+			return "консервы"
+		"fish":
+			return "рыба"
+		"boots":
+			return "ботинки"
+		"wbuff":
+			return "бафф"
+		"pistol":
+			return "пистолет"
+		"rifle":
+			return "ружьё"
+		"weapon":
+			return Game.weapon_slug(windex)
+	return ""
 
 
 func _ready() -> void:
 	add_to_group("pickup")
+	# Дроп всегда выше луж на полу, чтобы лужа не закрывала предмет.
+	z_index = 2
+	custom_img = Game.custom_tex(_custom_slug())
+	if custom_img != null:
+		# Ружьё и пистолет — широкие картинки: держим их по ширине, иначе они
+		# получаются больше игрока.
+		var max_w := 0.0
+		if kind == "pistol" or kind == "rifle" or kind == "weapon":
+			max_w = 26.0
+		custom_spr = Game.apply_custom_sprite(self, _custom_slug(), 24.0, Vector2(0.0, -2.0), max_w)
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
+	if custom_spr != null:
+		custom_spr.position.y = -2.0 + sin(Time.get_ticks_msec() / 1000.0 * 3.0) * 0.6
 	if Game.state == Game.State.PLAY and not Game.paused and kind != "rifle" and kind != "pistol":
 		var player = null
 		var pd := 1000000000.0
-		for p in get_tree().get_nodes_in_group("player"):
+		for p in Game.physics_group("player"):
+			if p.get("dead") or p.get("downed"):
+				continue
 			var d = position.distance_to(p.position)
 			if d < pd:
 				pd = d
 				player = p
 		if player != null and pd < 24.0:
-			_collect(player)
+			if not Game.net_active or multiplayer.is_server():
+				_collect(player)
 			return
 	queue_redraw()
 
 
+## Подбор обрабатывает только сервер (первый коснувшийся), эффект уходит игроку по RPC.
 func _collect(player: Node2D) -> void:
-	match kind:
-		"ammo":
-			player.reserve += Game.ammo_per_pickup
-			Game.push_msg("+%d патронов (общий запас)" % Game.ammo_per_pickup, Color("ffe9a0"))
-		"medkit":
-			player.inv_medkit += 1
-			Game.push_msg("Подобрана аптечка (3 — использовать)", Color("c0ffd0"))
-		"canned":
-			player.inv_canned += 1
-			Game.push_msg("Подобраны консервы (1 — съесть)")
-		"fish":
-			player.inv_fish += 1
-			Game.push_msg("Подобрана рыба. Есть риск… (2 — съесть)")
-		"boots":
-			player.apply_boots()
-		"weapon":
-			player.unlock_weapon(windex)
-			get_tree().call_group("main", "_on_weapon_taken")
-		"wbuff":
-			var bk: String = Game.apply_weapon_buff(player.weapon_index)
-			if bk != "":
-				Game.push_msg("БАФ ОРУЖИЯ: %s — %s" % [Game.WBUFF_INFO[bk].name, Game.WBUFF_INFO[bk].desc], Color("ffd060"))
-			else:
-				Game.push_msg("Бафов больше нет — все уже использованы.", Color("c7b48a"))
-			Sfx.play("buff")
-	Sfx.play("pick")
+	Game.net_player_effect(player, kind, windex)
+	if kind == "weapon":
+		get_tree().call_group("main", "_on_weapon_taken")
 	queue_free()
 
 
 func _draw() -> void:
 	var bob := sin(Time.get_ticks_msec() / 1000.0 * 3.0) * 1.5
 	var y := bob
+	var pglow := 0.09 + 0.04 * sin(Time.get_ticks_msec() / 1000.0 * 3.0)
+	draw_circle(Vector2(0.0, 5.0), 15.0, Color(1.0, 0.95, 0.7, pglow))
+	draw_circle(Vector2(0.0, 5.0), 9.0, Color(1.0, 0.95, 0.7, pglow * 0.8))
+	if custom_img != null:
+		if kind == "pistol" or kind == "rifle":
+			var pl = null
+			for p in Game.process_group("player"):
+				pl = p
+				break
+			if pl != null and position.distance_to(pl.position) < 60.0:
+				_label("E — взять", -26.0)
+			return
 	match kind:
 		"pistol":
-			draw_rect(Rect2(-9.0, -3.0 + y, 18.0, 6.0), Color("4a4a52"))
-			draw_rect(Rect2(-9.0, -3.5 + y, 18.0, 2.0), Color("33333a"))
-			draw_rect(Rect2(-4.0, 3.0 + y, 6.0, 8.0), Color("2c2c30"))
-			draw_rect(Rect2(-4.0, 3.0 + y, 6.0, 2.0), Color("1e1e22"))
-			draw_circle(Vector2(7.0, -2.0 + y), 2.0, Color("c0a040"))
+			draw_rect(Rect2(-13.0, -6.0 + y, 26.0, 7.0), Color("565a62"))
+			draw_rect(Rect2(-13.0, -6.0 + y, 26.0, 2.0), Color("787e88"))
+			draw_rect(Rect2(-13.0, -0.5 + y, 26.0, 1.5), Color("33363c"))
+			draw_rect(Rect2(13.0, -5.0 + y, 4.0, 4.0), Color("22242a"))
+			draw_polygon(PackedVector2Array([Vector2(-13.0, 0.0 + y), Vector2(-4.0, 0.0 + y), Vector2(-6.5, 11.0 + y), Vector2(-15.0, 11.0 + y)]), PackedColorArray([Color("3a3026"), Color("42382c"), Color("332a20"), Color("2c241c")]))
+			draw_rect(Rect2(-13.5, 2.5 + y, 10.0, 1.5), Color("1e1a14"))
+			draw_arc(Vector2(-3.0, 2.5 + y), 4.0, 0.0, PI, 12, Color("22242a"), 2.0)
+			draw_rect(Rect2(-13.0, -6.0 + y, 26.0, 7.0), Color("26282e"), false, 1.0)
 			var player = null
 			var pd := 1000000000.0
-			for p in get_tree().get_nodes_in_group("player"):
+			for p in Game.process_group("player"):
 				var d = position.distance_to(p.position)
 				if d < pd:
 					pd = d
@@ -83,7 +117,7 @@ func _draw() -> void:
 			draw_circle(Vector2(-4.0, -4.0 + y), 2.5, Color("c0a040"))
 			var player = null
 			var pd := 1000000000.0
-			for p in get_tree().get_nodes_in_group("player"):
+			for p in Game.process_group("player"):
 				var d = position.distance_to(p.position)
 				if d < pd:
 					pd = d
@@ -125,7 +159,7 @@ func _draw() -> void:
 			draw_circle(Vector2(0.0, y), 24.0, Color(1.0, 0.91, 0.63, glow))
 			var player2 = null
 			var pd2 := 1000000000.0
-			for p2 in get_tree().get_nodes_in_group("player"):
+			for p2 in Game.process_group("player"):
 				var d2 = position.distance_to(p2.position)
 				if d2 < pd2:
 					pd2 = d2
@@ -141,7 +175,7 @@ func _draw() -> void:
 			draw_circle(Vector2(3.0, 3.0 + y), 3.0, Color("50a0ff"))
 			var wplayer = null
 			var wpd := 1000000000.0
-			for wp in get_tree().get_nodes_in_group("player"):
+			for wp in Game.process_group("player"):
 				var wd = position.distance_to(wp.position)
 				if wd < wpd:
 					wpd = wd

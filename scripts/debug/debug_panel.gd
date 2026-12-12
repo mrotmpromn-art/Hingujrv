@@ -23,6 +23,7 @@ var root: Control = null
 var body: VBoxContainer = null
 var tabs: TabContainer = null
 var bindings: Array = []
+var shop_stats: Label = null
 
 
 func _ready() -> void:
@@ -81,6 +82,8 @@ func _ready() -> void:
 	_build_tab_bosses()
 	_build_tab_visual()
 	_build_tab_weather()
+	_build_tab_audio()
+	_build_shop_card(box)
 	_build_bottom(box)
 
 
@@ -118,7 +121,7 @@ func _toggle_fold() -> void:
 
 
 func _main():
-	var ms = get_tree().get_nodes_in_group("main")
+	var ms = Game.physics_group("main")
 	return ms[0] if ms.size() > 0 else null
 
 
@@ -233,6 +236,50 @@ func _give_weapon(opt: OptionButton) -> void:
 		p.unlock_weapon(opt.selected)
 
 
+func _give_coins() -> void:
+	if is_instance_valid(Game.player):
+		Game.player.net_add_coins(100)
+
+
+func _dbg_open_shop() -> void:
+	if Game.shop_open:
+		return
+	if Game.state != Game.State.PLAY:
+		Game.push_msg("Магазин можно открыть только в игре", Color("ff8080"))
+		return
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn != null:
+		mn._open_shop()
+
+
+## --- Магазин: быстрая проверка без прохождения босса ---
+
+func _shop_coins() -> void:
+	if is_instance_valid(Game.player):
+		Game.player.net_add_coins(500)
+
+
+func _shop_reroll() -> void:
+	if not Game.shop_open:
+		Game.push_msg("Сначала открой магазин", Color("ff8080"))
+		return
+	Game.roll_shop_items()
+	Game.shop_bought = {}
+	Game.shop_refresh_used = false
+	Sfx.play("ui")
+
+
+func _shop_clear_bought() -> void:
+	Game.shop_bought = {}
+	Sfx.play("ui")
+
+
+func _shop_close() -> void:
+	var mn = get_tree().get_first_node_in_group("main")
+	if mn != null and Game.shop_open:
+		mn._close_shop()
+
+
 func _force(kind: String) -> void:
 	var m = _main()
 	if m != null:
@@ -289,6 +336,7 @@ func _button(parent: Node, label: String, action: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = label
 	btn.add_theme_font_size_override("font_size", 12)
+	btn.mouse_entered.connect(func() -> void: Sfx.play("ui_hover"))
 	btn.pressed.connect(action)
 	parent.add_child(btn)
 	return btn
@@ -412,16 +460,169 @@ func _build_tab_visual() -> void:
 	_slider(vb, "Радиус обзора во время Тьмы (px)", 50.0, 1000.0, 10.0, 120.0, func() -> float: return float(Game.vision_fog), _set_vision, "%.0f")
 
 
+## Отдельная плашка магазина: видна всегда, даже когда вкладки свёрнуты.
+func _build_shop_card(box: VBoxContainer) -> void:
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.07, 0.03, 0.92)
+	sb.set_corner_radius_all(8)
+	sb.border_color = Color(0.85, 0.68, 0.25, 0.6)
+	sb.set_border_width_all(1)
+	sb.set_content_margin_all(6)
+	panel.add_theme_stylebox_override("panel", sb)
+	box.add_child(panel)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 4)
+	panel.add_child(vb)
+	var head := HBoxContainer.new()
+	var title := Label.new()
+	title.text = "МАГАЗИН — ПРОВЕРКА"
+	title.add_theme_font_size_override("font_size", 13)
+	head.add_child(title)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(spacer)
+	_button(head, "+500 монет", _shop_coins)
+	_button(head, "Открыть", _dbg_open_shop)
+	_button(head, "Закрыть", _shop_close)
+	vb.add_child(head)
+	shop_stats = Label.new()
+	shop_stats.add_theme_font_size_override("font_size", 11)
+	shop_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(shop_stats)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 3)
+	grid.add_theme_constant_override("v_separation", 3)
+	vb.add_child(grid)
+	var labels := {
+		"armor": "Броня +20 HP",
+		"medkit": "Аптечка",
+		"ammo": "Патроны +15%",
+		"insoles": "Стельки",
+		"magnet": "Магнит",
+		"dynamite": "Динамит",
+		"discount": "Скидка",
+		"wbuff": "Баф оружия",
+	}
+	for it in Game.SHOP_POOL:
+		var id := str(it.id)
+		var btn := Button.new()
+		btn.text = "%s (%d)" % [str(labels.get(id, str(it.name))), int(it.price)]
+		btn.add_theme_font_size_override("font_size", 11)
+		btn.tooltip_text = "%s — %s" % [str(it.name), str(it.desc)]
+		btn.pressed.connect(_shop_test_buy.bind(id))
+		btn.custom_minimum_size = Vector2(128.0, 26.0)
+		grid.add_child(btn)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	_button(row, "Купить все по очереди", _shop_test_all)
+	_button(row, "Другие товары", _shop_reroll)
+	_button(row, "Сбросить покупки", _shop_clear_bought)
+	_button(row, "Сбросить скидку", _shop_reset_discount)
+	_button(row, "Сбросить бонусы", _shop_reset_bonus)
+	vb.add_child(row)
+	_refresh_shop_stats()
+
+
+## Покупка в тесте: без списания монет, сразу применяем товар к игроку.
+func _shop_test_buy(id: String) -> void:
+	var p = _player()
+	var mn = _main()
+	if p == null or mn == null:
+		Game.push_msg("Сначала начни игру", Color("ff8080"))
+		return
+	mn._apply_shop_item(id, p)
+	_refresh_shop_stats()
+
+
+func _shop_test_all() -> void:
+	if _player() == null or _main() == null:
+		Game.push_msg("Сначала начни игру", Color("ff8080"))
+		return
+	for it in Game.SHOP_POOL:
+		_shop_test_buy(str(it.id))
+	_refresh_shop_stats()
+
+
+func _refresh_shop_stats() -> void:
+	if shop_stats == null:
+		return
+	var p = _player()
+	if p == null:
+		shop_stats.text = "Игрока нет — начни игру."
+		return
+	var buff: String = Game.weapon_buff_for(p.weapon_index, p)
+	var buff_name := "нет"
+	if buff != "":
+		buff_name = str(Game.WBUFF_INFO[buff].get("name", buff))
+	shop_stats.text = "HP %d/%d | монеты %d | урон x%.2f | скорость x%.2f | рывок -%.2fс | магнит x%.2f | динамит %s | скидка %d%% | баф: %s" % [
+		int(p.hp), int(p.max_hp), p.coins(), float(p.shop_dmg_mult), float(p.shop_speed_mult),
+		float(p.dash_cd_reduce), float(p.coin_magnet_mult), "да" if p.has_dynamite else "нет",
+		int(round(Game.shop_discount * 100.0)), buff_name]
+
+
+func _process(_delta: float) -> void:
+	if visible and shop_stats != null:
+		_refresh_shop_stats()
+
+
+func _shop_reset_discount() -> void:
+	Game.shop_discount = 1.0
+	_refresh_shop_stats()
+	Sfx.play("ui")
+
+
+func _shop_reset_bonus() -> void:
+	var hp_add := float(Game.shop_bonus.get("hp_add", 0.0))
+	Game.reset_shop_bonus()
+	var p = _player()
+	if p != null:
+		p.clear_shop_bonus(hp_add)
+	_refresh_shop_stats()
+	Sfx.play("ui")
+
+
+func _get_music_vol() -> float:
+	return Sfx.music_volume * 100.0
+
+
+func _set_music_vol(v: float) -> void:
+	Sfx.set_music_volume(v / 100.0)
+
+
+func _get_sfx_vol() -> float:
+	return Sfx.sfx_volume * 100.0
+
+
+func _set_sfx_vol(v: float) -> void:
+	Sfx.set_sfx_volume(v / 100.0)
+
+
+func _build_tab_audio() -> void:
+	var vb := _tab("Звук")
+	_slider(vb, "Громкость музыки (%)", 0.0, 100.0, 1.0, 60.0, _get_music_vol, _set_music_vol, "%.0f")
+	_slider(vb, "Громкость эффектов SFX (%)", 0.0, 100.0, 1.0, 80.0, _get_sfx_vol, _set_sfx_vol, "%.0f")
+	var note := Label.new()
+	note.text = "Настройки сохраняются сразу в user://audio_settings.cfg"
+	note.add_theme_font_size_override("font_size", 11)
+	vb.add_child(note)
+
+
 func _build_tab_weather() -> void:
 	var vb := _tab("Погода и Лут")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	_button(row, "Тьма", _force.bind("fog"))
 	_button(row, "Кровавый дождь", _force.bind("rain"))
-	_button(row, "Землетрясение", _force.bind("quake"))
 	_button(row, "Золотая лихорадка", _force.bind("gold"))
 	_button(row, "Очистить", _force.bind(""))
 	vb.add_child(row)
+	var crow := HBoxContainer.new()
+	crow.add_theme_constant_override("separation", 4)
+	_button(crow, "+100 монет", _give_coins)
+	_button(crow, "Открыть магазин", _dbg_open_shop)
+	vb.add_child(crow)
 	_slider(vb, "Шанс выпадения лута (%)", 0.0, 100.0, 1.0, 100.0, _get_loot, _set_loot, "%.0f")
 	_button(vb, "Выдать случайный баф на текущее оружие", _grant_buff)
 	var wrow := HBoxContainer.new()

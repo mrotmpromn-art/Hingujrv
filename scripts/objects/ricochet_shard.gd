@@ -9,6 +9,9 @@ var lifetime := 4.0
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		queue_redraw()
+		return
 	if Game.state != Game.State.PLAY or Game.paused:
 		queue_redraw()
 		return
@@ -33,7 +36,7 @@ func _physics_process(delta: float) -> void:
 		position.y = Game.world_h - 6.0
 		velocity.y = -absf(velocity.y)
 		_bounce()
-	for p in get_tree().get_nodes_in_group("player"):
+	for p in Game.physics_group("player"):
 		if p.hp > 0.0 and position.distance_to(p.position) < float(p.radius) + 7.0:
 			p.take_damage(damage, "ледяной осколок")
 			p._start_slow(1.5, 0.7)
@@ -52,7 +55,13 @@ func _bounce() -> void:
 
 
 func _draw() -> void:
+	if has_meta("has_custom_img"):
+		return
 	var dirv := velocity.normalized()
 	var pts := PackedVector2Array([dirv * 10.0, dirv.rotated(2.5) * 5.0, -dirv * 7.0, dirv.rotated(-2.5) * 5.0])
 	draw_colored_polygon(pts, Color(0.7, 0.88, 1.0, 0.95))
 	draw_circle(Vector2.ZERO, 4.0, Color(0.9, 0.97, 1.0, 0.8))
+
+
+func _ready() -> void:
+	Game.apply_custom_sprite(self, "рикошет", 20.0)

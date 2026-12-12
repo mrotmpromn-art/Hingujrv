@@ -41,7 +41,7 @@ func _init() -> void:
 
 
 func _dome_active() -> bool:
-	return get_tree() != null and get_tree().get_nodes_in_group("obelisks").size() > 0
+	return get_tree() != null and Game.physics_group("obelisks").size() > 0
 
 
 func take_damage(amount: float) -> void:
@@ -71,10 +71,18 @@ func _phase_shift() -> void:
 	teleport_flash = 0.35
 	vuln_pause(2.25)
 	Game.push_msg("НЕКРОМАНТ: ФАЗОВЫЙ СДВИГ! Отойди от бомбы!", Color("c090ff"))
-	Sfx.play("boss")
+	Sfx.play("boss4_phase")
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
@@ -85,8 +93,8 @@ func _physics_process(delta: float) -> void:
 	if plasma_cd <= 0.0:
 		plasma_cd = plasma_interval
 		fan(plasma_count, plasma_spread, plasma_speed, plasma_damage, "plasma", 1.1)
-		Sfx.play("spit")
-	var oc := get_tree().get_nodes_in_group("obelisks").size()
+		Sfx.play("boss4_plasma")
+	var oc := Game.physics_group("obelisks").size()
 	if prev_obelisks > 0 and oc == 0:
 		vuln_pause(2.5)
 		Game.push_msg("Купол пал! Некромант открыт для урона!", Color("a0e0ff"))
@@ -97,25 +105,26 @@ func _physics_process(delta: float) -> void:
 			for pt in [Vector2(60.0, 60.0), Vector2(Game.world_w - 60.0, Game.world_h - 60.0)]:
 				var o = ObeliskScene.instantiate()
 				o.position = pt
-				get_parent().add_child(o)
+				Game.net_spawn_node(o)
 			prev_obelisks = 2
 			Game.push_msg("КУПОЛ НЕУЯЗВИМОСТИ! Уничтожь обелиски!", Color("c090ff"))
-			Sfx.play("boss")
+			Sfx.play("boss4_phase")
 	queue_redraw()
 
 
 func _draw() -> void:
 	super._draw()
 	var t := Time.get_ticks_msec() / 1000.0
-	draw_circle(Vector2(0.0, 6.0), 26.0, Color("20242e"))
-	draw_circle(Vector2(0.0, -2.0), 21.0, Color("2a3040"))
-	draw_rect(Rect2(-14.0, -12.0, 28.0, 12.0), Color("3a4a6a"))
-	draw_line(Vector2(-14.0, -6.0), Vector2(14.0, -6.0), Color(0.44, 0.78, 1.0, 0.6 + 0.4 * sin(t * 6.0)), 2.0)
-	draw_circle(Vector2(-7.0, -2.0), 3.0, Color("70c8ff"))
-	draw_circle(Vector2(7.0, -2.0), 3.0, Color("70c8ff"))
-	for k in 4:
-		var a := TAU * float(k) / 4.0 + t * 1.2
-		draw_line(Vector2(cos(a), sin(a)) * 24.0, Vector2(cos(a), sin(a)) * 34.0, Color(0.63, 0.56, 1.0, 0.7), 2.0)
+	if not has_meta("has_custom_img"):
+		draw_circle(Vector2(0.0, 6.0), 26.0, Color("20242e"))
+		draw_circle(Vector2(0.0, -2.0), 21.0, Color("2a3040"))
+		draw_rect(Rect2(-14.0, -12.0, 28.0, 12.0), Color("3a4a6a"))
+		draw_line(Vector2(-14.0, -6.0), Vector2(14.0, -6.0), Color(0.44, 0.78, 1.0, 0.6 + 0.4 * sin(t * 6.0)), 2.0)
+		draw_circle(Vector2(-7.0, -2.0), 3.0, Color("70c8ff"))
+		draw_circle(Vector2(7.0, -2.0), 3.0, Color("70c8ff"))
+		for k in 4:
+			var a := TAU * float(k) / 4.0 + t * 1.2
+			draw_line(Vector2(cos(a), sin(a)) * 24.0, Vector2(cos(a), sin(a)) * 34.0, Color(0.63, 0.56, 1.0, 0.7), 2.0)
 	if _dome_active():
 		draw_arc(Vector2.ZERO, radius + 16.0 + 3.0 * sin(t * 5.0), 0.0, TAU, 32, Color(0.55, 0.8, 1.0, 0.4), 3.0)
 	if teleport_flash > 0.0:

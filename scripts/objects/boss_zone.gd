@@ -16,6 +16,9 @@ var age := 0.0
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		queue_redraw()
+		return
 	if Game.paused:
 		return
 	if Game.state != Game.State.PLAY:
@@ -26,13 +29,13 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	if age >= arm_time:
-		for p in get_tree().get_nodes_in_group("player"):
+		for p in Game.physics_group("player"):
 			if p.hp > 0.0 and position.distance_to(p.position) < radius + float(p.radius):
 				if slow_mult < 1.0:
 					p._start_slow(0.4, slow_mult)
 				if blur:
 					Game.blur_amount = minf(1.0, Game.blur_amount + 2.5 * delta)
-				p.hp -= dps * delta
+				p.drain_hp(dps * delta)
 				if p.hp <= 0.0:
 					p._die(cause)
 	queue_redraw()
@@ -46,10 +49,15 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 28, Color(color, 0.5), 2.0)
 		draw_circle(Vector2(0.0, -60.0 * (1.0 - k)), 7.0, color)
 		return
-	draw_circle(Vector2.ZERO, radius, Color(color, 0.55 * pulse))
-	draw_circle(Vector2.ZERO, radius * 0.6, Color(color, 0.4))
-	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 28, Color(color, 0.8), 2.0)
+	# Пятно лежит на полу: сплющено и полупрозрачно, чтобы не закрывать дроп.
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.6))
+	draw_circle(Vector2.ZERO, radius, Color(color, 0.14 * pulse))
+	draw_circle(Vector2.ZERO, radius * 0.6, Color(color, 0.10))
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 28, Color(color, 0.3), 2.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _ready() -> void:
+	# Зона-лужа лежит на земле: персонажи и зомби рисуются выше (z_index = 1).
+	z_index = 0
 	add_to_group("hit_zones")

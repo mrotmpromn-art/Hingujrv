@@ -40,7 +40,20 @@ func _init() -> void:
 	display_name = "МОЗГ-ФАМИЛЬЯР"
 
 
+func _ready() -> void:
+	super._ready()
+	Game.apply_custom_sprite(self, "мозг", 30.0, Vector2(0.0, -2.0))
+
+
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	wob += 9.0 * delta
 	hit_t = maxf(0.0, hit_t - delta)
 	cast_flash = maxf(0.0, cast_flash - delta)
@@ -104,7 +117,7 @@ func _spawn_shot(player, mode: String, spd: float, dmg: float, ang_off := 0.0) -
 	s.burn_dps = fire_burn_dps
 	s.slow_time = frost_slow_time
 	s.slow_mult = frost_slow_mult
-	get_parent().add_child(s)
+	Game.net_spawn_node(s)
 	Sfx.play("spit")
 
 
@@ -121,13 +134,13 @@ func _spawn_fan(player, count: int, mode: String, spd: float, dmg: float, spread
 		s.burn_dps = fire_burn_dps
 		s.slow_time = frost_slow_time
 		s.slow_mult = frost_slow_mult
-		get_parent().add_child(s)
+		Game.net_spawn_node(s)
 	Sfx.play("spit")
 
 
 func _haste_pulse() -> void:
 	var healed := 0
-	for z in get_tree().get_nodes_in_group("zombies"):
+	for z in Game.physics_group("zombies"):
 		if z == self or z.hp <= 0.0:
 			continue
 		if position.distance_to(z.position) < haste_radius:
@@ -140,6 +153,8 @@ func _haste_pulse() -> void:
 
 func _draw() -> void:
 	super._draw()
+	if has_meta("has_custom_img"):
+		return
 	var t := Time.get_ticks_msec() / 1000.0
 	var hover := sin(t * 5.0) * 2.0
 	var body_col := Color("c8c0a8") if hit_t <= 0.0 else Color(2.0, 1.6, 1.6)

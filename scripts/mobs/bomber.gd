@@ -37,11 +37,16 @@ func _die() -> void:
 	var player = _nearest_player()
 	if player != null and position.distance_to(player.position) < explosion_radius:
 		player.take_damage(maxf(6.0, dmg * explosion_dmg_mult), "взрыв зомби-бомбера")
-	for z in get_tree().get_nodes_in_group("zombies"):
+	for z in Game.physics_group("zombies"):
 		if z == self or z.hp <= 0.0 or z.is_boss:
 			continue
 		if position.distance_to(z.position) < explosion_radius:
 			z.take_damage(z.max_hp * zombie_dmg_pct)
+			Game.fx_sparks(z.position, Color("ff5040"), 3, 90.0)
+	Game.fx_pulse(position, Color("ff6030"), 18.0, explosion_radius * 1.15, 0.4)
+	Game.fx_flame(position, 10)
+	Game.fx_smoke(position, 6, Color(0.25, 0.2, 0.18, 0.55))
+	Game.fx_shake(8.0)
 	Game.request_blood(position, Color("ff8040"), 26)
 	Sfx.play("boom")
 	super._die()
@@ -54,6 +59,8 @@ func _draw() -> void:
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * rate)
 	if fast:
 		draw_circle(Vector2.ZERO, radius + 6.0, Color(1.0, 0.15, 0.1, 0.25 + pulse * 0.35))
+	if has_meta("has_custom_img"):
+		return
 	draw_circle(Vector2(0.0, 2.0), 12.0, Color("7a6a4a"))
 	draw_circle(Vector2(0.0, 2.0), 7.0, Color(1.0, 0.45, 0.2, 0.5 + pulse * 0.4))
 	for dy in [-9.0, -5.0, -1.0]:

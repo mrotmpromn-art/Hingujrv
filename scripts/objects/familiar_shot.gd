@@ -17,13 +17,16 @@ var poison_dps := 4.0
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		queue_redraw()
+		return
 	if Game.state == Game.State.PLAY and not Game.paused:
 		position += velocity * delta
 		lifetime -= delta
 		if lifetime <= 0.0 or position.x < -20.0 or position.x > Game.world_w + 20.0 or position.y < -20.0 or position.y > Game.world_h + 20.0:
 			queue_free()
 			return
-		for p in get_tree().get_nodes_in_group("player"):
+		for p in Game.physics_group("player"):
 			if position.distance_to(p.position) < p.radius + 6.0 * size:
 				var hp_before: float = p.hp
 				if mode == "fire":
@@ -46,6 +49,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if has_meta("has_custom_img"):
+		return
 	var s := size
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 9.0)
 	draw_circle(Vector2.ZERO, (11.0 + 2.5 * pulse) * s, Color(1.0, 0.35, 0.25, 0.13 + 0.1 * pulse))
@@ -70,3 +75,4 @@ func _draw() -> void:
 
 func _ready() -> void:
 	add_to_group("hit_zones")
+	Game.apply_custom_sprite(self, "снаряд_фамильяра", 20.0 * size)

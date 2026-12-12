@@ -33,6 +33,14 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
@@ -48,7 +56,7 @@ func _physics_process(delta: float) -> void:
 			pos = pos.clamp(Vector2(50.0, 50.0), Vector2(Game.world_w - 50.0, Game.world_h - 50.0))
 			spawn_zone(pos, 52.0, puddle_duration, puddle_dps, Color(0.3, 0.85, 0.25, 0.35), 0.85, "токсичная лужа чумного доктора", true, 0.9)
 		Game.push_msg("ЧУМНОЙ ДОКТОР РАЗБРАСЫВАЕТ СПОРЫ!", Color("7adf6a"))
-		Sfx.play("spit")
+		Sfx.play("boss2_spores")
 		vuln_pause(2.25)
 	if drain_cd <= 0.0:
 		drain_cd = drain_interval
@@ -56,7 +64,7 @@ func _physics_process(delta: float) -> void:
 		if donors.size() > 0:
 			drain_t = 4.0
 			Game.push_msg("Паразитическое лечение — не дай ему высосать зомби!", Color("7adf6a"))
-			Sfx.play("boss")
+			Sfx.play("boss2_drain")
 	if drain_t > 0.0:
 		drain_t -= delta
 		var alive := 0
@@ -77,15 +85,16 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	super._draw()
 	var t := Time.get_ticks_msec() / 1000.0
-	draw_circle(Vector2(0.0, 6.0), 27.0, Color("2a3a20"))
-	draw_circle(Vector2(0.0, -2.0), 22.0, Color("141618"))
-	draw_circle(Vector2(0.0, -6.0), 13.0, Color("0c0e10"))
-	var beak_a := 0.2 * sin(t * 3.0)
-	var beak := PackedVector2Array([Vector2(6.0, -4.0), Vector2(30.0, 2.0 + beak_a), Vector2(6.0, 4.0)])
-	draw_colored_polygon(beak, Color("d8cfa0"))
-	draw_circle(Vector2(-6.0, -8.0), 2.6, Color(0.48, 0.87, 0.42, 0.5 + 0.5 * absf(sin(t * 5.0))))
-	draw_circle(Vector2(6.0, -8.0), 2.6, Color(0.48, 0.87, 0.42, 0.5 + 0.5 * absf(sin(t * 5.0))))
-	draw_circle(Vector2(0.0, -20.0), 4.0, Color(0.48, 0.87, 0.42, 0.4))
+	if not has_meta("has_custom_img"):
+		draw_circle(Vector2(0.0, 6.0), 27.0, Color("2a3a20"))
+		draw_circle(Vector2(0.0, -2.0), 22.0, Color("141618"))
+		draw_circle(Vector2(0.0, -6.0), 13.0, Color("0c0e10"))
+		var beak_a := 0.2 * sin(t * 3.0)
+		var beak := PackedVector2Array([Vector2(6.0, -4.0), Vector2(30.0, 2.0 + beak_a), Vector2(6.0, 4.0)])
+		draw_colored_polygon(beak, Color("d8cfa0"))
+		draw_circle(Vector2(-6.0, -8.0), 2.6, Color(0.48, 0.87, 0.42, 0.5 + 0.5 * absf(sin(t * 5.0))))
+		draw_circle(Vector2(6.0, -8.0), 2.6, Color(0.48, 0.87, 0.42, 0.5 + 0.5 * absf(sin(t * 5.0))))
+		draw_circle(Vector2(0.0, -20.0), 4.0, Color(0.48, 0.87, 0.42, 0.4))
 	if drain_t > 0.0:
 		for z in donors:
 			if is_instance_valid(z) and z.hp > 0.0:

@@ -21,7 +21,8 @@ func _init() -> void:
 func take_damage_from(amount: float, _from_pos: Vector2) -> void:
 	hp -= amount * armor_factor * float(Game.loc().armor)
 	hit_t = 0.12
-	Game.request_blood(position + Vector2(0.0, -8.0), Color("ffe0a0"), 4)
+	Game.fx_sparks(position + Vector2(0.0, -8.0), Color("ffe0a0"), 5, 160.0)
+	Game.fx_shard(position, Color("c8d0d8"), 2, 130.0)
 	Sfx.play("hit")
 	if hp <= 0.0:
 		_die()
@@ -29,6 +30,8 @@ func take_damage_from(amount: float, _from_pos: Vector2) -> void:
 
 func _draw() -> void:
 	super._draw()
+	if has_meta("has_custom_img"):
+		return
 	draw_circle(Vector2(0.0, 3.0), 13.0, Color("5a6258"))
 	draw_rect(Rect2(-9.0, -6.0, 18.0, 14.0), Color("3a4636"))
 	draw_polygon(PackedVector2Array([Vector2(-9.0, -6.0), Vector2(9.0, -6.0), Vector2(7.0, 8.0), Vector2(-7.0, 8.0)]), PackedColorArray([Color("2c352a"), Color("33402f"), Color("33402f"), Color("2c352a")]))

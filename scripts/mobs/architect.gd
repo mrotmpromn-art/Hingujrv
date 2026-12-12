@@ -32,6 +32,7 @@ var laser_on := true
 var laser_t := 5.0
 var brain_cd := 4.0
 var raged := false
+var fx_ember_t := 0.0
 
 
 func _init() -> void:
@@ -46,11 +47,16 @@ func _init() -> void:
 	display_name = "АРХИТЕКТОР АПОКАЛИПСИСА"
 
 
-func _quake_active() -> bool:
-	return Game.anomaly_type == "quake" and Game.anomaly_t > 0.0
-
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
@@ -63,8 +69,6 @@ func _physics_process(delta: float) -> void:
 			laser_on = false
 			laser_t = laser_off_time
 			vuln_pause(2.5)
-		elif _quake_active():
-			laser_t = 1.0
 		else:
 			laser_on = true
 			laser_t = laser_on_time
@@ -74,12 +78,18 @@ func _physics_process(delta: float) -> void:
 		rate_mult = rage_rate_mult
 		speed *= rage_speed_mult
 		Game.push_msg("АРХИТЕКТОР СБРАСЫВАЕТ БРОНЮ — ФАЗА ЯРОСТИ!", Color("ff5040"))
-		Sfx.play("boss")
+		Sfx.play("boss10_weather")
+		fx_ember_t = 0.0
+	if raged:
+		fx_ember_t -= delta
+		if fx_ember_t <= 0.0:
+			fx_ember_t = 0.12
+			Game.fx_flame(position + Vector2(randf_range(-radius * 0.7, radius * 0.7), randf_range(-radius * 0.5, radius * 0.2)), 1)
 	if weather_cd <= 0.0:
 		weather_cd = weather_interval
 		var kinds := ["fog", "rain"]
 		var pick: String = kinds[randi_range(0, kinds.size() - 1)]
-		var names := {"fog": "ТЬМА", "rain": "КРОВАВЫЙ ДОЖДЬ", "quake": "ЗЕМЛЕТРЯСЕНИЕ"}
+		var names := {"fog": "ТЬМА", "rain": "КРОВАВЫЙ ДОЖДЬ"}
 		Game.anomaly_type = pick
 		Game.anomaly_name = names[pick]
 		Game.anomaly_t = weather_time
@@ -90,7 +100,7 @@ func _physics_process(delta: float) -> void:
 		Game.anomaly_reload_mult = 1.0
 		Game.anomaly_heal_p = 0.0
 		Game.push_msg("АРХИТЕКТОР МЕНЯЕТ РЕАЛЬНОСТЬ: %s!" % names[pick], Color("ff5040"))
-		Sfx.play("boss")
+		Sfx.play("boss10_weather")
 		vuln_pause(2.25)
 	if not laser_on:
 		brain_cd -= delta * rm * Game.dbg_boss_cd
@@ -112,13 +122,13 @@ func _physics_process(delta: float) -> void:
 				f.max_hp = maxf(20.0, f.max_hp * (1.0 + (Game.life - 1) * 0.15) * Game.weaken)
 				f.hp = f.max_hp
 				f.speed = 150.0 * (0.6 + 0.4 * Game.weaken)
-				get_parent().add_child(f)
-				if get_parent().has_method("_on_mob_died"):
-					f.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
+				var f_spawned = Game.net_spawn_node(f)
+				if is_instance_valid(f_spawned) and get_parent().has_method("_on_mob_died"):
+					f_spawned.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
 			Game.push_msg("Волна летающих мозгов!", Color("ff90c0"))
-			Sfx.play("spit")
+			Sfx.play("boss10_brains")
 	if laser_on:
-		for p in get_tree().get_nodes_in_group("player"):
+		for p in Game.physics_group("player"):
 			if p.hp <= 0.0:
 				continue
 			for k in beam_count:
@@ -127,7 +137,7 @@ func _physics_process(delta: float) -> void:
 				var along: float = clampf(off.dot(dirv), 0.0, beam_len)
 				var closest := position + dirv * along
 				if p.position.distance_to(closest) < 12.0 + float(p.radius) * 0.5:
-					p.hp -= beam_dps * delta
+					p.drain_hp(beam_dps * delta)
 					Game.request_blood(p.position, Color("ff5040"), 1)
 					if p.hp <= 0.0:
 						p._die("лазерная сетка Архитектора")
@@ -140,13 +150,15 @@ func _draw() -> void:
 	var pulse := 0.5 + 0.3 * absf(sin(t * 6.0))
 	if raged:
 		draw_circle(Vector2.ZERO, radius + 14.0 + 4.0 * sin(t * 9.0), Color(1.0, 0.25, 0.15, 0.18))
-	draw_circle(Vector2(0.0, 10.0), 42.0, Color("16121e"))
-	draw_circle(Vector2(0.0, -4.0), 36.0, Color("221a30"))
-	for k in 6:
-		var a := TAU * float(k) / 6.0 + t * 0.5
-		draw_line(Vector2(cos(a), sin(a)) * 30.0, Vector2(cos(a), sin(a)) * 44.0, Color(0.44, 0.78, 1.0, 0.6), 2.5)
-	draw_circle(Vector2.ZERO, 14.0 + 2.0 * sin(t * 5.0), Color(0.45, 0.75, 1.0, 0.7 * pulse))
-	draw_circle(Vector2.ZERO, 6.0, Color(0.9, 0.97, 1.0, 0.8))
+		draw_arc(Vector2.ZERO, radius + 22.0 + 5.0 * sin(t * 7.0), 0.0, TAU, 40, Color(1.0, 0.35, 0.2, 0.45), 3.0)
+	if not has_meta("has_custom_img"):
+		draw_circle(Vector2(0.0, 10.0), 42.0, Color("16121e"))
+		draw_circle(Vector2(0.0, -4.0), 36.0, Color("221a30"))
+		for k in 6:
+			var a := TAU * float(k) / 6.0 + t * 0.5
+			draw_line(Vector2(cos(a), sin(a)) * 30.0, Vector2(cos(a), sin(a)) * 44.0, Color(0.44, 0.78, 1.0, 0.6), 2.5)
+		draw_circle(Vector2.ZERO, 14.0 + 2.0 * sin(t * 5.0), Color(0.45, 0.75, 1.0, 0.7 * pulse))
+		draw_circle(Vector2.ZERO, 6.0, Color(0.9, 0.97, 1.0, 0.8))
 	if laser_on:
 		for k in beam_count:
 			var dirv := Vector2(cos(beam_angle + TAU * float(k) / float(beam_count)), sin(beam_angle + TAU * float(k) / float(beam_count)))

@@ -1,8 +1,7 @@
 extends "res://scripts/mobs/mob_base.gd"
 
 ## Здоровяк: огромный, медленный, живучий. Шипастая шкура: иммунитет к
-## отбрасыванию и ослабленное замедление. Толчок: отбрасывает игрока и
-## накладывает кровотечение (1% макс. HP/сек в течение 2 сек).
+## отбрасыванию и ослабленное замедление.
 
 
 func _init() -> void:
@@ -20,8 +19,12 @@ func _slow_power(power: float) -> float:
 	return 1.0 - (1.0 - power) * 0.5
 
 
-func _on_melee_hit(player) -> void:
-	var push: Vector2 = (player.position - position).normalized()
-	player.position += push * 42.0
-	player._start_poison("кровотечение от шипов здоровяка", 2.0, player.max_hp * 0.01)
-	Game.request_blood(player.position, Color("c03030"), 8)
+var step_t := 0.0
+
+
+func _extra_ai(delta: float, _player, _d: float, _dir: Vector2, _slow: float) -> void:
+	step_t -= delta
+	if step_t <= 0.0:
+		step_t = 0.45
+		Game.fx_dust(position + Vector2(0.0, radius * 0.6), 2)
+

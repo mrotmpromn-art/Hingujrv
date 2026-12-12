@@ -40,6 +40,14 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
@@ -67,25 +75,27 @@ func _physics_process(delta: float) -> void:
 		var h = HoleScene.instantiate()
 		h.position = Vector2(Game.world_w / 2.0, Game.world_h / 2.0)
 		h.duration = hole_duration
-		get_parent().add_child(h)
+		Game.net_spawn_node(h)
 		Game.push_msg("ГРАВИТАЦИОННАЯ СИНГУЛЯРНОСТЬ! Держись от центра!", Color("c090ff"))
-		Sfx.play("boss")
+		Sfx.play("boss5_hole")
 		vuln_pause(2.5)
 	queue_redraw()
 
 
 func _fire_burst(angle: float) -> void:
 	orb(angle, burst_speed, burst_damage, "frost", burst_size)
-	Sfx.play("spit")
+	Sfx.play("boss5_burst")
 
 
 func _draw() -> void:
 	super._draw()
+	if has_meta("has_custom_img"):
+		return
 	var t := Time.get_ticks_msec() / 1000.0
-	var wob := sin(t * 3.0) * 2.0
+	var wob_l := sin(t * 3.0) * 2.0
 	draw_circle(Vector2(0.0, 6.0), 36.0, Color("1a1030"))
-	draw_circle(Vector2(-13.0, -6.0 + wob), 15.0, Color("241845"))
-	draw_circle(Vector2(13.0, -4.0 - wob), 17.0, Color("2a1c50"))
+	draw_circle(Vector2(-13.0, -6.0 + wob_l), 15.0, Color("241845"))
+	draw_circle(Vector2(13.0, -4.0 - wob_l), 17.0, Color("2a1c50"))
 	draw_circle(Vector2.ZERO, 12.0 + 2.0 * sin(t * 5.0), Color(0.55, 0.35, 0.95, 0.8))
 	draw_circle(Vector2.ZERO, 6.0, Color(0.1, 0.0, 0.2))
 	for e in [Vector2(-18.0, -14.0 + wob), Vector2(18.0, -12.0 - wob)]:

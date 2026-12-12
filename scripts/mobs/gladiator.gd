@@ -42,13 +42,21 @@ func take_damage_from(amount: float, from_pos: Vector2) -> void:
 				base = (pl.position - position).angle()
 			for k in 3:
 				orb(base + randf_range(-0.3, 0.3), 200.0, 5.0, "fire", 0.7)
-			Sfx.play("hit")
+			Sfx.play("boss6_shield")
 			Game.request_blood(position + shield_dir * (radius + 8.0), Color("ffd070"), 6)
 			return
 	super.take_damage_from(amount, from_pos)
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
@@ -66,7 +74,7 @@ func _physics_process(delta: float) -> void:
 			shield_t = shield_time
 			shield_cd = shield_interval
 			Game.push_msg("ГЛАДИАТОР ЗАКРЫЛСЯ ЩИТОМ! Обойди сзади!", Color("ffb060"))
-			Sfx.play("boss")
+			Sfx.play("boss6_shield")
 	if chain_cd <= 0.0:
 		chain_cd = chain_interval
 		var pl2 = _nearest_player()
@@ -76,9 +84,9 @@ func _physics_process(delta: float) -> void:
 			c.velocity = (pl2.position - position).normalized() * chain_speed
 			c.damage = chain_damage
 			c.owner_boss = self
-			get_parent().add_child(c)
+			Game.net_spawn_node(c)
 			Game.push_msg("ЦЕПНОЙ ЗАХВАТ!", Color("ffb060"))
-			Sfx.play("spit")
+			Sfx.play("boss6_chain")
 			vuln_pause(2.25)
 	queue_redraw()
 
@@ -86,13 +94,14 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	super._draw()
 	var t := Time.get_ticks_msec() / 1000.0
-	draw_circle(Vector2(0.0, 8.0), 32.0, Color("3a2a10"))
-	draw_circle(Vector2(0.0, -2.0), 26.0, Color("5a6a2a"))
-	draw_circle(Vector2(-9.0, -6.0), 6.0, Color("c8d090"))
-	draw_circle(Vector2(9.0, -6.0), 6.0, Color("c8d090"))
-	draw_circle(Vector2(-9.0, -6.0), 2.6, Color("ff5040"))
-	draw_circle(Vector2(9.0, -6.0), 2.6, Color("ff5040"))
-	draw_line(Vector2(-12.0, 6.0), Vector2(12.0, 6.0), Color("2a1c08"), 5.0)
+	if not has_meta("has_custom_img"):
+		draw_circle(Vector2(0.0, 8.0), 32.0, Color("3a2a10"))
+		draw_circle(Vector2(0.0, -2.0), 26.0, Color("5a6a2a"))
+		draw_circle(Vector2(-9.0, -6.0), 6.0, Color("c8d090"))
+		draw_circle(Vector2(9.0, -6.0), 6.0, Color("c8d090"))
+		draw_circle(Vector2(-9.0, -6.0), 2.6, Color("ff5040"))
+		draw_circle(Vector2(9.0, -6.0), 2.6, Color("ff5040"))
+		draw_line(Vector2(-12.0, 6.0), Vector2(12.0, 6.0), Color("2a1c08"), 5.0)
 	if shield_t > 0.0:
 		var a := shield_dir.angle()
 		var pulse := 0.5 + 0.3 * absf(sin(t * 10.0))

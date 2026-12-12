@@ -62,13 +62,21 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
 	spawn_cd -= delta
 	if spawn_cd <= 0.0:
 		spawn_cd = spawn_interval
-		if get_tree().get_nodes_in_group("zombies").size() < zombie_cap:
+		if Game.physics_group("zombies").size() < zombie_cap:
 			var main_node = get_parent()
 			for k in spawn_count:
 				var z = ZombieScene.instantiate()
@@ -77,8 +85,9 @@ func _physics_process(delta: float) -> void:
 				z.hp = z.max_hp
 				z.dmg = maxf(1.0, z.dmg * Game.weaken)
 				z.speed = z.speed * 0.9 * (0.6 + 0.4 * Game.weaken)
-				get_parent().add_child(z)
-				z.mob_died.connect(Callable(main_node, "_on_mob_died"))
+				var z_spawned = Game.net_spawn_node(z)
+				if is_instance_valid(z_spawned):
+					z_spawned.mob_died.connect(Callable(main_node, "_on_mob_died"))
 			Game.push_msg("Масса выплёвывает зомби!", Color("ff8080"))
 			Sfx.play("spit")
 	if burst_queue > 0:
@@ -141,7 +150,7 @@ func _fire_orb(angle: float, spd: float) -> void:
 	s.velocity = Vector2(cos(angle), sin(angle)) * spd
 	s.damage = hell_damage
 	s.slow_time = 2.5
-	get_parent().add_child(s)
+	Game.net_spawn_node(s)
 
 
 func _fire_burst(angle: float) -> void:
@@ -152,7 +161,7 @@ func _fire_burst(angle: float) -> void:
 	s.damage = hell_damage
 	s.slow_time = 2.5
 	s.size = burst_size
-	get_parent().add_child(s)
+	Game.net_spawn_node(s)
 	Sfx.play("spit")
 
 
@@ -202,7 +211,7 @@ func _pat_waves(delta: float) -> void:
 				s.position = Vector2(x, -12.0)
 				s.velocity = Vector2(0.0, wave_speed)
 				s.damage = hell_damage
-				get_parent().add_child(s)
+				Game.net_spawn_node(s)
 			wave_num += 1
 			Sfx.play("spit")
 			if wave_num >= 3:
@@ -237,15 +246,16 @@ func _pat_cross(delta: float) -> void:
 
 func _draw() -> void:
 	super._draw()
-	var wob := sin(Time.get_ticks_msec() / 1000.0 * 4.0) * 2.0
-	draw_circle(Vector2(0.0, 4.0), 36.0, Color("3a4a1e"))
-	draw_circle(Vector2(-14.0, -6.0 + wob), 16.0, Color("4a5c26"))
-	draw_circle(Vector2(13.0, -2.0 - wob), 18.0, Color("44541f"))
-	draw_circle(Vector2(0.0, 10.0), 15.0, Color("50602c"))
-	for e in [Vector2(-20.0, -12.0 + wob), Vector2(16.0, -8.0 - wob), Vector2(2.0, -20.0)]:
-		draw_circle(e, 3.0, Color("ffd040"))
-		draw_circle(e, 1.4, Color("201808"))
-	draw_circle(Vector2(0.0, 8.0), 6.0, Color("1a1208"))
+	var wob_l := sin(Time.get_ticks_msec() / 1000.0 * 4.0) * 2.0
+	if not has_meta("has_custom_img"):
+		draw_circle(Vector2(0.0, 4.0), 36.0, Color("3a4a1e"))
+		draw_circle(Vector2(-14.0, -6.0 + wob_l), 16.0, Color("4a5c26"))
+		draw_circle(Vector2(13.0, -2.0 - wob_l), 18.0, Color("44541f"))
+		draw_circle(Vector2(0.0, 10.0), 15.0, Color("50602c"))
+		for e in [Vector2(-20.0, -12.0 + wob), Vector2(16.0, -8.0 - wob), Vector2(2.0, -20.0)]:
+			draw_circle(e, 3.0, Color("ffd040"))
+			draw_circle(e, 1.4, Color("201808"))
+		draw_circle(Vector2(0.0, 8.0), 6.0, Color("1a1208"))
 	if Game.state != Game.State.PLAY or pausing or not hell_enabled:
 		return
 	var t := Time.get_ticks_msec() / 1000.0

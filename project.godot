@@ -15,11 +15,17 @@ config/icon="res://icon.svg"
 
 Game="*res://autoload/game_state.gd"
 Sfx="*res://autoload/sfx.gd"
+Net="*res://autoload/network_manager.gd"
+MusicManager="*res://autoload/music_manager.gd"
 
 [display]
 
-window/size/viewport_width=960
-window/size/viewport_height=640
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+;; Стартовое окно меньше экрана; контент 1920x1080 масштабируется без рамок,
+;; окно можно растянуть на весь экран.
+window/size/window_width_override=1280
+window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 

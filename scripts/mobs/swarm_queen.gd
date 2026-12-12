@@ -33,6 +33,14 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
@@ -47,9 +55,9 @@ func _physics_process(delta: float) -> void:
 				pt = pt + (pt - pl.position).normalized() * 140.0
 			var c = CocoonScene.instantiate()
 			c.position = pt.clamp(Vector2(60.0, 60.0), Vector2(Game.world_w - 60.0, Game.world_h - 60.0))
-			get_parent().add_child(c)
+			Game.net_spawn_node(c)
 		Game.push_msg("КОРОЛЕВА РОЯ ОТКЛАДЫВАЕТ КОКОНЫ! Уничтожь их!", Color("ff90c0"))
-		Sfx.play("boss")
+		Sfx.play("boss9_nest")
 		vuln_pause(2.25)
 	if web_cd <= 0.0:
 		web_cd = web_interval
@@ -62,23 +70,25 @@ func _physics_process(delta: float) -> void:
 			var w = WebScene.instantiate()
 			w.position = position + Vector2(cos(a), sin(a)) * (radius + 8.0)
 			w.velocity = Vector2(cos(a), sin(a)) * web_speed
-			get_parent().add_child(w)
+			Game.net_spawn_node(w)
 		Game.push_msg("ЕДКАЯ ПАУТИНА!", Color("c0ff90"))
-		Sfx.play("spit")
+		Sfx.play("boss9_web")
 		vuln_pause(2.25)
 	queue_redraw()
 
 
 func _draw() -> void:
 	super._draw()
+	if has_meta("has_custom_img"):
+		return
 	var t := Time.get_ticks_msec() / 1000.0
-	var wob := sin(t * 2.5) * 2.0
+	var wob_l := sin(t * 2.5) * 2.0
 	draw_circle(Vector2(0.0, 10.0), 30.0, Color("4a2040"))
-	draw_circle(Vector2(0.0, -2.0 + wob), 26.0, Color("5c2a50"))
+	draw_circle(Vector2(0.0, -2.0 + wob_l), 26.0, Color("5c2a50"))
 	for k in 5:
 		var a := -PI / 2.0 + (float(k) - 2.0) * 0.4
-		var base := Vector2(cos(a), sin(a)) * 24.0 + Vector2(0.0, -18.0 + wob)
-		var tip := Vector2(cos(a), sin(a)) * 38.0 + Vector2(0.0, -18.0 + wob)
+		var base := Vector2(cos(a), sin(a)) * 24.0 + Vector2(0.0, -18.0 + wob_l)
+		var tip := Vector2(cos(a), sin(a)) * 38.0 + Vector2(0.0, -18.0 + wob_l)
 		draw_line(base, tip, Color("ffd040"), 3.5)
 		draw_circle(tip, 3.0, Color("ffd040"))
 	draw_circle(Vector2(-8.0, -8.0 + wob), 3.4, Color("ff80c0"))

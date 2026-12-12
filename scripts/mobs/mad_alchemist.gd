@@ -39,6 +39,14 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		_animate()
+		queue_redraw()
+		return
 	super._physics_process(delta)
 	if Game.state != Game.State.PLAY or hp <= 0.0 or dormant:
 		return
@@ -55,7 +63,7 @@ func _physics_process(delta: float) -> void:
 			jet_bomb_t = 0.0
 			jet_dir = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
 			Game.push_msg("АЛХИМИК ВЗЛЕТАЕТ НА РАНЦЕ!", Color("7adf6a"))
-			Sfx.play("boss")
+			Sfx.play("boss7_jet")
 	else:
 		jet_t -= delta
 		jet_bomb_t -= delta
@@ -74,14 +82,14 @@ func _physics_process(delta: float) -> void:
 			mut_state = 1
 			mut_t = 0.0
 			Game.push_msg("МУТАГЕННЫЙ ВЗРЫВ!", Color("7adf6a"))
-			Sfx.play("boss")
+			Sfx.play("boss7_mutagen")
 	elif mut_state == 1:
 		mut_t += delta
 		if mut_t >= mutagen_warn:
 			mut_state = 0
 			mutagen_cd = mutagen_interval
 			var cand: Array = []
-			for z in get_tree().get_nodes_in_group("zombies"):
+			for z in Game.physics_group("zombies"):
 				if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss and z.position.distance_to(mut_pos) < mutagen_radius:
 					cand.append(z)
 			cand.sort_custom(func(a, b): return mut_pos.distance_to(a.position) < mut_pos.distance_to(b.position))
@@ -91,7 +99,7 @@ func _physics_process(delta: float) -> void:
 				z.dmg = maxf(1.0, z.dmg * 1.3)
 				z.modulate = Color(0.6, 1.4, 0.6)
 			Game.request_blood(mut_pos, Color("7adf6a"), 24)
-			Sfx.play("boom")
+			Sfx.play("boss7_mutagen")
 			vuln_pause(2.25)
 	queue_redraw()
 
@@ -99,14 +107,15 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	super._draw()
 	var t := Time.get_ticks_msec() / 1000.0
-	draw_circle(Vector2(0.0, 6.0), 26.0, Color("2a3a18"))
-	draw_circle(Vector2(0.0, -2.0), 21.0, Color("4a5c20"))
-	draw_circle(Vector2(0.0, -8.0), 9.0, Color("c8b090"))
-	draw_circle(Vector2(-6.0, -10.0), 2.4, Color("402818"))
-	draw_circle(Vector2(6.0, -10.0), 2.4, Color("402818"))
-	draw_circle(Vector2(0.0, -2.0), 3.0, Color(0.48, 0.87, 0.42, 0.5 + 0.4 * sin(t * 7.0)))
-	draw_rect(Rect2(-22.0, -6.0, 8.0, 18.0), Color("607030"))
-	draw_rect(Rect2(14.0, -6.0, 8.0, 18.0), Color("607030"))
+	if not has_meta("has_custom_img"):
+		draw_circle(Vector2(0.0, 6.0), 26.0, Color("2a3a18"))
+		draw_circle(Vector2(0.0, -2.0), 21.0, Color("4a5c20"))
+		draw_circle(Vector2(0.0, -8.0), 9.0, Color("c8b090"))
+		draw_circle(Vector2(-6.0, -10.0), 2.4, Color("402818"))
+		draw_circle(Vector2(6.0, -10.0), 2.4, Color("402818"))
+		draw_circle(Vector2(0.0, -2.0), 3.0, Color(0.48, 0.87, 0.42, 0.5 + 0.4 * sin(t * 7.0)))
+		draw_rect(Rect2(-22.0, -6.0, 8.0, 18.0), Color("607030"))
+		draw_rect(Rect2(14.0, -6.0, 8.0, 18.0), Color("607030"))
 	if jet_t > 0.0:
 		for k in 3:
 			draw_circle(Vector2(randf_range(-8.0, 8.0), 26.0 + randf_range(0.0, 12.0)), 5.0, Color(1.0, 0.6, 0.1, 0.5))

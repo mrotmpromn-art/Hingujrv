@@ -29,48 +29,48 @@ func spawn_zone(pos: Vector2, r: float, dur: float, d: float, col: Color, slowp 
 	zn.arm_time = arm * Game.dbg_telegraph
 	if arm > 0.0:
 		Sfx.play("warn", 0.5)
-	get_parent().add_child(zn)
+	Game.net_spawn_node(zn)
 
 
-func spawn_marker(pos: Vector2, warn: float, brad: float, dmg: float, trk := 0.6, cause := "ракетный удар") -> void:
+func spawn_marker(pos: Vector2, warn: float, brad: float, dmg_amt: float, trk := 0.6, cause := "ракетный удар") -> void:
 	var m = MarkerScene.instantiate()
 	m.position = pos
 	m.warn = warn * Game.dbg_telegraph
 	m.blast_radius = brad
-	m.damage = dmg
+	m.damage = dmg_amt
 	m.track = trk
 	m.cause = cause
 	Sfx.play("warn", 0.5)
-	get_parent().add_child(m)
+	Game.net_spawn_node(m)
 
 
-func orb(angle: float, spd: float, dmg: float, mode := "frost", size := 1.0) -> void:
+func orb(angle: float, spd: float, dmg_amt: float, mode := "frost", size := 1.0) -> void:
 	var s = OrbScene.instantiate()
 	s.mode = mode
 	s.position = position + Vector2(cos(angle), sin(angle)) * (radius + 8.0)
 	s.velocity = Vector2(cos(angle), sin(angle)) * spd * Game.dbg_proj_speed
-	s.damage = dmg
+	s.damage = dmg_amt
 	s.size = size
 	if mode == "frost":
 		s.slow_time = 2.5
 	elif mode == "poison":
 		s.poison_time = 2.0
-	get_parent().add_child(s)
+	Game.net_spawn_node(s)
 
 
-func fan(count: int, spread: float, spd: float, dmg: float, mode := "frost", size := 1.0, base := 9999.0) -> void:
+func fan(count: int, spread: float, spd: float, dmg_amt: float, mode := "frost", size := 1.0, base := 9999.0) -> void:
 	var aim := base
 	if base > 1000.0:
 		var pl = _nearest_player()
 		aim = (pl.position - position).angle() if pl != null else 0.0
 	for k in count:
 		var a := aim - spread / 2.0 + spread * float(k) / float(maxi(1, count - 1))
-		orb(a, spd, dmg, mode, size)
+		orb(a, spd, dmg_amt, mode, size)
 
 
 func nearest_zombies(count: int) -> Array:
 	var list := []
-	for z in get_tree().get_nodes_in_group("zombies"):
+	for z in Game.physics_group("zombies"):
 		if z != self and is_instance_valid(z) and z.hp > 0.0 and not z.is_boss:
 			list.append(z)
 	list.sort_custom(func(a, b): return position.distance_to(a.position) < position.distance_to(b.position))
@@ -84,7 +84,9 @@ func spawn_minion(scene: PackedScene, pos: Vector2, speed_mul := 1.0) -> Node:
 	z.hp = z.max_hp
 	z.dmg = maxf(1.0, z.dmg * (1.0 + (Game.life - 1) * 0.15) * Game.weaken)
 	z.speed = z.speed * (0.6 + 0.4 * Game.weaken) * speed_mul
-	get_parent().add_child(z)
+	var z_spawned = Game.net_spawn_node(z)
+	if not is_instance_valid(z_spawned):
+		return z
 	if get_parent().has_method("_on_mob_died"):
-		z.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
-	return z
+		z_spawned.mob_died.connect(Callable(get_parent(), "_on_mob_died"))
+	return z_spawned

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<rect width="256" height="256" fill="#2e2c28"/>
+<circle cx="40" cy="40" r="22" fill="#34322c" opacity="0.5"/>
+<circle cx="150" cy="90" r="30" fill="#282622" opacity="0.5"/>
+<circle cx="90" cy="190" r="26" fill="#34322c" opacity="0.5"/>
+<circle cx="210" cy="200" r="18" fill="#282622" opacity="0.5"/>
+<line x1="20" y1="80" x2="60" y2="96" stroke="#0e0c0a" stroke-width="1.6" opacity="0.55" stroke-linecap="round"/>
+<line x1="60" y1="96" x2="90" y2="88" stroke="#0e0c0a" stroke-width="1.6" opacity="0.55" stroke-linecap="round"/>
+<line x1="140" y1="30" x2="180" y2="44" stroke="#0e0c0a" stroke-width="1.6" opacity="0.55" stroke-linecap="round"/>
+<line x1="180" y1="44" x2="210" y2="40" stroke="#0e0c0a" stroke-width="1.6" opacity="0.55" stroke-linecap="round"/>
+<line x1="120" y1="170" x2="160" y2="190" stroke="#0e0c0a" stroke-width="1.6" opacity="0.55" stroke-linecap="round"/>
+<line x1="200" y1="120" x2="236" y2="132" stroke="#0e0c0a" stroke-width="1.6" opacity="0.55" stroke-linecap="round"/>
+<line x1="0" y1="128" x2="256" y2="128" stroke="#0e0c0a" stroke-width="1.2" opacity="0.25" stroke-linecap="round"/>
+<line x1="128" y1="0" x2="128" y2="256" stroke="#0e0c0a" stroke-width="1.2" opacity="0.25" stroke-linecap="round"/>
+</svg>

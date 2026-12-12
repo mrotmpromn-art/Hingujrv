@@ -17,6 +17,9 @@ var lifetime := 1.4
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		queue_redraw()
+		return
 	if Game.state != Game.State.PLAY or Game.paused:
 		queue_redraw()
 		return
@@ -26,7 +29,7 @@ func _physics_process(delta: float) -> void:
 		if lifetime <= 0.0 or position.x < -20.0 or position.x > Game.world_w + 20.0 or position.y < -20.0 or position.y > Game.world_h + 20.0:
 			queue_free()
 			return
-		for p in get_tree().get_nodes_in_group("player"):
+		for p in Game.physics_group("player"):
 			if p.hp > 0.0 and position.distance_to(p.position) < float(p.radius) + 10.0:
 				pulled = p
 				state = 1
@@ -45,7 +48,7 @@ func _physics_process(delta: float) -> void:
 				pulled.position += off.normalized() * minf(pull_speed * delta, off.length() - 20.0)
 		if pull_t <= 0.0:
 			pulled.take_damage(damage, "цепной захват")
-			pulled.stun_time = maxf(pulled.stun_time, stun_time)
+			pulled.apply_stun(stun_time)
 			Game.request_blood(pulled.position, Color("ff9060"), 10)
 			queue_free()
 			return
@@ -53,6 +56,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if has_meta("has_custom_img"):
+		return
 	if state == 1 and owner_boss != null and is_instance_valid(owner_boss):
 		var off: Vector2 = owner_boss.position - position
 		for k in 6:
@@ -63,3 +68,7 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, 4.0, Color(0.75, 0.7, 0.55))
 	if state == 0:
 		draw_line(-dirv * 14.0, dirv * 4.0, Color(0.6, 0.55, 0.45), 4.0)
+
+
+func _ready() -> void:
+	Game.apply_custom_sprite(self, "цепь", 22.0)

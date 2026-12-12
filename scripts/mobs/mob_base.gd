@@ -54,8 +54,16 @@ var head: Sprite2D = null
 var head_base_y := 0.0
 
 
+## Своя картинка моба: если в папке custom лежит <имя>.png, она рисуется
+## поверх стандартной графики (высота ~2.6 радиуса, пропорции сохранены).
+func apply_custom_image(slug: String) -> void:
+	Game.apply_custom_sprite(self, slug, radius * 2.6, Vector2(0.0, -2.0))
+
+
 func _ready() -> void:
 	add_to_group("zombies")
+	# Зомби и босы рисуются выше лужи/зоны на земле (у них z_index = 0).
+	z_index = 1
 	wob = randf_range(0.0, TAU)
 	visual = get_node_or_null("Visual") as Node2D
 	arm_l = get_node_or_null("Visual/ArmL") as Polygon2D
@@ -68,8 +76,10 @@ func _ready() -> void:
 func _nearest_player():
 	var best = null
 	var bd := 1000000000.0
-	for p in get_tree().get_nodes_in_group("player"):
-		var d = position.distance_to(p.position)
+	for p in Game.physics_group("player"):
+		if not is_instance_valid(p) or p.get("dead"):
+			continue
+		var d = position.distance_squared_to(p.position)
 		if d < bd:
 			bd = d
 			best = p
@@ -133,8 +143,12 @@ func _extra_ai(_delta: float, _player, _d: float, _dir: Vector2, _slow: float) -
 	pass
 
 
-func _on_melee_hit(_player) -> void:
-	pass
+func _on_melee_hit(player) -> void:
+	Game.request_blood(player.position + Vector2(0.0, -10.0), Color("c02020"), 6)
+	Game.fx_dust(player.position + Vector2(0.0, 6.0), 2)
+
+
+var _dying := false
 
 
 func take_damage(amount: float) -> void:
@@ -152,12 +166,13 @@ func take_damage(amount: float) -> void:
 func _alert_pack() -> void:
 	if is_boss:
 		return
-	for z in get_tree().get_nodes_in_group("zombies"):
+	var my_pos := position
+	for z in Game.physics_group("zombies"):
 		if z == self or not is_instance_valid(z) or z.hp <= 0.0 or z.is_boss:
 			continue
 		if z.get("pack_boost_t") == null:
 			continue
-		if position.distance_to(z.position) < 75.0:
+		if my_pos.distance_squared_to(z.position) < 5625.0:
 			z.receive_alert()
 
 
@@ -173,10 +188,26 @@ func take_damage_from(amount: float, _from_pos: Vector2) -> void:
 
 
 func _die() -> void:
+	if _dying:
+		return
+	_dying = true
 	Game.on_mob_killed(xp_value)
 	Sfx.play("die")
+	Game.fx_pulse(position, Color(0.42, 0.55, 0.25), radius * 0.4, radius * 2.2, 0.35)
+	Game.fx_shard(position, Color("6a8a34"), 3, 90.0)
+	Game.fx_smoke(position, 2, Color(0.3, 0.4, 0.2, 0.45))
 	mob_died.emit(self)
-	queue_free()
+	_begin_dissolve()
+
+
+## Плавное растворение: зомби сразу выходит из игры, но 0.45 с тает на экране.
+func _begin_dissolve() -> void:
+	remove_from_group("zombies")
+	set_physics_process(false)
+	var tw := create_tween()
+	tw.tween_property(self, "modulate:a", 0.0, 0.45)
+	tw.parallel().tween_property(self, "scale", scale * 1.2, 0.45)
+	tw.tween_callback(queue_free)
 
 
 func _dark_hidden() -> bool:
@@ -192,17 +223,32 @@ func _dark_hidden() -> bool:
 func _separate_from_zombies() -> void:
 	if is_boss or not Game.dbg_zombie_collision:
 		return
-	for z in get_tree().get_nodes_in_group("zombies"):
-		if z == self or z.hp <= 0.0 or z.is_boss:
+	if Engine.get_physics_frames() % 2 != int(get_instance_id() % 2):
+		return
+	var my_pos := position
+	for z in Game.physics_group("zombies"):
+		if z == self or not is_instance_valid(z) or z.hp <= 0.0 or z.is_boss:
 			continue
-		var off: Vector2 = position - z.position
-		var dist := off.length()
 		var min_d: float = (radius + float(z.radius)) * maxf(0.1, Game.dbg_separate_mult)
-		if dist > 0.001 and dist < min_d:
-			position += off / dist * (min_d - dist) * 0.5
+		var dist_sq := my_pos.distance_squared_to(z.position)
+		if dist_sq > 0.000001 and dist_sq < min_d * min_d:
+			var dist := sqrt(dist_sq)
+			position += (my_pos - z.position) / dist * ((min_d - dist) * 0.5)
 
 
 func _physics_process(delta: float) -> void:
+	if _dying:
+		queue_redraw()
+		return
+	if Game.net_active and not is_multiplayer_authority():
+		wob += 9.0 * delta
+		if hp <= 0.0:
+			queue_free()
+			return
+		visible = not _dark_hidden()
+		_animate()
+		queue_redraw()
+		return
 	if Game.paused:
 		queue_redraw()
 		return
@@ -298,6 +344,13 @@ func _animate() -> void:
 	if head != null:
 		head.position.y = head_base_y + sin(wob * 2.0) * 0.8
 	modulate = Color(1.7, 1.2, 1.2) if hit_t > 0.0 else Color.WHITE
+	if visual != null:
+		if hit_t > 0.0:
+			if not (visual.material is ShaderMaterial):
+				visual.material = Game.hit_flash_material()
+			visual.material.set_shader_parameter("flash", clampf(hit_t / 0.12, 0.0, 1.0) * 0.85)
+		elif visual.material != null:
+			visual.material = null
 
 
 func _spit(dir: Vector2) -> void:
@@ -305,7 +358,7 @@ func _spit(dir: Vector2) -> void:
 	a.position = position + dir * (radius + 6.0)
 	a.velocity = dir * spit_speed * Game.dbg_proj_speed
 	a.damage = maxf(1.0, dmg)
-	get_parent().add_child(a)
+	Game.net_spawn_node(a)
 	Sfx.play("spit")
 
 

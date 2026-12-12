@@ -73,6 +73,8 @@ var hit_t := 0.0
 
 func _ready() -> void:
 	add_to_group("zombies")
+	# Колосс рисуется выше лужи/зоны на земле (у них z_index = 0).
+	z_index = 1
 
 
 func _mouth_origin() -> Vector2:
@@ -80,6 +82,12 @@ func _mouth_origin() -> Vector2:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.net_active and not is_multiplayer_authority():
+		if hp <= 0.0:
+			queue_free()
+			return
+		queue_redraw()
+		return
 	if Game.state != Game.State.PLAY or hp <= 0.0:
 		queue_redraw()
 		return
@@ -94,7 +102,7 @@ func _physics_process(delta: float) -> void:
 			var m = MouthScene.instantiate()
 			m.position = _mouth_origin()
 			m.velocity = (player.position - m.position).normalized() * mouth_speed
-			get_parent().add_child(m)
+			Game.net_spawn_node(m)
 			Sfx.play("spit")
 	if hell_enabled:
 		_combo_tick(delta, player)
@@ -137,7 +145,7 @@ func _fire_mouth(a: float, spd: float) -> void:
 	s.position = _mouth_origin() + Vector2(cos(a), sin(a)) * 40.0
 	s.velocity = Vector2(cos(a), sin(a)) * spd
 	s.damage = hell_damage
-	get_parent().add_child(s)
+	Game.net_spawn_node(s)
 
 
 func _pat_rain(delta: float) -> void:
@@ -160,7 +168,7 @@ func _pat_rain(delta: float) -> void:
 					s.position = Vector2(cx, -12.0 - float(j) * 26.0)
 					s.velocity = Vector2(0.0, rain_speed)
 					s.damage = hell_damage
-					get_parent().add_child(s)
+					Game.net_spawn_node(s)
 			wave_num += 1
 			Sfx.play("spit")
 			if wave_num >= 2:
@@ -234,7 +242,7 @@ func _pat_squeeze(delta: float) -> void:
 				s.position = center + Vector2(cos(a), sin(a)) * 640.0
 				s.velocity = -Vector2(cos(a), sin(a)) * squeeze_speed
 				s.damage = hell_damage
-				get_parent().add_child(s)
+				Game.net_spawn_node(s)
 			Sfx.play("spit")
 			pattern_step = 2
 	elif pattern_step == 2 and wave_t >= 1.5:
@@ -279,7 +287,7 @@ func _arm_tick(delta: float, left: bool) -> void:
 func _nearest_player():
 	var best = null
 	var bd := 1000000000.0
-	for p in get_tree().get_nodes_in_group("player"):
+	for p in Game.physics_group("player"):
 		var d = position.distance_to(p.position)
 		if d < bd:
 			bd = d
@@ -305,18 +313,19 @@ func _die() -> void:
 
 
 func _draw() -> void:
-	_draw_arm(true)
-	_draw_arm(false)
-	var head_col := Color("5a7a3a") if hit_t <= 0.0 else Color("c0e0a0")
-	draw_circle(Vector2.ZERO, HEAD_R + 6.0, Color("42591f"))
-	draw_circle(Vector2.ZERO, HEAD_R, head_col)
-	draw_circle(Vector2(-18.0, 10.0), 7.0, Color("ff5040"))
-	draw_circle(Vector2(18.0, 10.0), 7.0, Color("ff5040"))
-	draw_circle(Vector2(-18.0, 10.0), 3.0, Color("201008"))
-	draw_circle(Vector2(18.0, 10.0), 3.0, Color("201008"))
-	draw_rect(Rect2(-20.0, 30.0, 40.0, 14.0), Color("201408"))
-	for k in 4:
-		draw_polygon(PackedVector2Array([Vector2(-18.0 + k * 10.0, 30.0), Vector2(-14.0 + k * 10.0, 30.0), Vector2(-16.0 + k * 10.0, 40.0), Vector2(-20.0 + k * 10.0, 40.0)]), PackedColorArray([Color("d8d0b0"), Color("d8d0b0"), Color("d8d0b0"), Color("d8d0b0")]))
+	if not has_meta("has_custom_img"):
+		_draw_arm(true)
+		_draw_arm(false)
+		var head_col := Color("5a7a3a") if hit_t <= 0.0 else Color("c0e0a0")
+		draw_circle(Vector2.ZERO, HEAD_R + 6.0, Color("42591f"))
+		draw_circle(Vector2.ZERO, HEAD_R, head_col)
+		draw_circle(Vector2(-18.0, 10.0), 7.0, Color("ff5040"))
+		draw_circle(Vector2(18.0, 10.0), 7.0, Color("ff5040"))
+		draw_circle(Vector2(-18.0, 10.0), 3.0, Color("201008"))
+		draw_circle(Vector2(18.0, 10.0), 3.0, Color("201008"))
+		draw_rect(Rect2(-20.0, 30.0, 40.0, 14.0), Color("201408"))
+		for k in 4:
+			draw_polygon(PackedVector2Array([Vector2(-18.0 + k * 10.0, 30.0), Vector2(-14.0 + k * 10.0, 30.0), Vector2(-16.0 + k * 10.0, 40.0), Vector2(-20.0 + k * 10.0, 40.0)]), PackedColorArray([Color("d8d0b0"), Color("d8d0b0"), Color("d8d0b0"), Color("d8d0b0")]))
 	if Game.state != Game.State.PLAY or pausing or not hell_enabled:
 		return
 	var t := Time.get_ticks_msec() / 1000.0
