@@ -13,6 +13,8 @@ var trail_t := 0.0
 
 func _ready() -> void:
 	add_to_group("coins")
+	# Монеты всегда выше луж на полу.
+	z_index = 2
 	Game.apply_custom_sprite(self, "монета", 13.0)
 	spin = randf_range(0.0, TAU)
 	bounce_t = randf_range(0.35, 0.6)

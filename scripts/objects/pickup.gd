@@ -34,6 +34,8 @@ func _custom_slug() -> String:
 
 func _ready() -> void:
 	add_to_group("pickup")
+	# Дроп всегда выше луж на полу, чтобы лужа не закрывала предмет.
+	z_index = 2
 	custom_img = Game.custom_tex(_custom_slug())
 	if custom_img != null:
 		# Ружьё и пистолет — широкие картинки: держим их по ширине, иначе они

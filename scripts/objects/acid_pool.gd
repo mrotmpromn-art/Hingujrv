@@ -37,13 +37,20 @@ func _draw() -> void:
 	if has_meta("has_custom_img"):
 		return
 	var fade := clampf(duration / 1.0, 0.0, 1.0)
-	draw_circle(Vector2.ZERO, pool_radius, Color(0.5, 0.75, 0.15, 0.12 * fade))
-	draw_circle(Vector2.ZERO, pool_radius * 0.7, Color(0.62, 0.85, 0.22, 0.14 * fade))
-	draw_arc(Vector2.ZERO, pool_radius, 0.0, TAU, 36, Color(0.7, 0.95, 0.3, 0.35 * fade), 2.0)
+	# Пятно лежит на полу: сплющиваем круг по вертикали.
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.62))
+	draw_circle(Vector2.ZERO, pool_radius, Color(0.5, 0.75, 0.15, 0.10 * fade))
+	draw_circle(Vector2.ZERO, pool_radius * 0.7, Color(0.62, 0.85, 0.22, 0.10 * fade))
+	draw_arc(Vector2.ZERO, pool_radius, 0.0, TAU, 36, Color(0.7, 0.95, 0.3, 0.22 * fade), 2.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _ready() -> void:
 	# Лужа лежит на земле: персонажи и зомби рисуются выше (z_index = 1).
 	z_index = 0
-	Game.apply_custom_sprite(self, "лужа_кислоты", pool_radius * 2.0)
+	var cs := Game.apply_custom_sprite(self, "лужа_кислоты", pool_radius * 2.0)
+	if cs != null:
+		# Пятно на полу: сплющено и полупрозрачно, чтобы не закрывать дроп.
+		cs.scale = Vector2(cs.scale.x, cs.scale.y * 0.62)
+		cs.modulate = Color(1.0, 1.0, 1.0, 0.55)
 	Game.fx_shard(position, Color("9adf3a"), 4, 90.0)

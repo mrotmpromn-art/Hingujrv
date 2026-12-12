@@ -49,9 +49,12 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 28, Color(color, 0.5), 2.0)
 		draw_circle(Vector2(0.0, -60.0 * (1.0 - k)), 7.0, color)
 		return
-	draw_circle(Vector2.ZERO, radius, Color(color, 0.22 * pulse))
-	draw_circle(Vector2.ZERO, radius * 0.6, Color(color, 0.15))
-	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 28, Color(color, 0.5), 2.0)
+	# Пятно лежит на полу: сплющено и полупрозрачно, чтобы не закрывать дроп.
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.6))
+	draw_circle(Vector2.ZERO, radius, Color(color, 0.14 * pulse))
+	draw_circle(Vector2.ZERO, radius * 0.6, Color(color, 0.10))
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 28, Color(color, 0.3), 2.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _ready() -> void:
