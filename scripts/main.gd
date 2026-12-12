@@ -1260,10 +1260,10 @@ func refresh_shop(peer := 0) -> void:
 		return
 	var buyer := peer if peer > 0 else multiplayer.get_unique_id()
 	var pl = _player_by_peer(buyer)
-	if pl == null or not is_instance_valid(pl) or Game.coins_of(buyer) < 25:
+	if pl == null or not is_instance_valid(pl) or Game.coins_of(buyer) < 45:
 		Sfx.play("dry", 0.5)
 		return
-	_deduct_coins(pl, buyer, 25)
+	_deduct_coins(pl, buyer, 45)
 	Game.shop_refresh_used = true
 	Game.roll_shop_items()
 	Game.shop_bought = {}
