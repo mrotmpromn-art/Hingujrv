@@ -192,14 +192,14 @@ func add_shop_bonus(id: String) -> void:
 const ARMOR_HP_ADD := 20.0
 
 const SHOP_POOL := [
-	{"id": "medkit", "name": "Полная аптечка", "desc": "100% HP сразу", "price": 30},
-	{"id": "armor", "name": "Бронепластина", "desc": "+20 к макс. HP", "price": 45},
-	{"id": "ammo", "name": "Усиленные патроны", "desc": "+15% урон навсегда", "price": 50},
-	{"id": "insoles", "name": "Скоростные стельки", "desc": "+12% скорость, рывок -0.3с", "price": 40},
-	{"id": "magnet", "name": "Магнит для монет", "desc": "притягивание x2.5", "price": 35},
-	{"id": "dynamite", "name": "Динамит", "desc": "взрыв толпы раз в 15с", "price": 40},
-	{"id": "discount", "name": "Скидка", "desc": "-20% цены в магазинах", "price": 30},
-	{"id": "wbuff", "name": "Смена бафа", "desc": "баф на текущее оружие", "price": 55},
+	{"id": "medkit", "name": "Полная аптечка", "desc": "100% HP сразу", "price": 50},
+	{"id": "armor", "name": "Бронепластина", "desc": "+20 к макс. HP", "price": 75},
+	{"id": "ammo", "name": "Усиленные патроны", "desc": "+15% урон навсегда", "price": 85},
+	{"id": "insoles", "name": "Скоростные стельки", "desc": "+12% скорость, рывок -0.3с", "price": 65},
+	{"id": "magnet", "name": "Магнит для монет", "desc": "притягивание x2.5", "price": 60},
+	{"id": "dynamite", "name": "Динамит", "desc": "взрыв толпы раз в 15с", "price": 70},
+	{"id": "discount", "name": "Скидка", "desc": "-20% цены в магазинах", "price": 50},
+	{"id": "wbuff", "name": "Смена бафа", "desc": "баф на текущее оружие", "price": 90},
 ]
 var blur_amount := 0.0
 

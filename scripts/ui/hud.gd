@@ -1030,11 +1030,11 @@ func _draw_shop() -> void:
 			var fa: float = clampf(float(shop_flash[key]) / 0.45, 0.0, 1.0)
 			_rrect(card, 12.0, Color(1.0, 1.0, 0.9, 0.45 * fa))
 	var rbtn := _shop_refresh_rect()
-	var r_ok := not Game.shop_refresh_used and coins >= 15
+	var r_ok := not Game.shop_refresh_used and coins >= 25
 	var rfg := Color("9adf8a") if r_ok else Color(0.45, 0.4, 0.3)
 	_rrect(rbtn, 8.0, Color(0.08, 0.07, 0.05, 0.9) if not r_ok else Color(0.12, 0.16, 0.09, 0.95))
 	_rrect_line(rbtn, 8.0, rfg, 1.2)
-	draw_string(font, rbtn.position + Vector2(0.0, 21.0), "ОБНОВИТЬ ТОВАРЫ — 15" + ("" if not Game.shop_refresh_used else "  (исп.)"), HORIZONTAL_ALIGNMENT_CENTER, rbtn.size.x, 13, rfg)
+	draw_string(font, rbtn.position + Vector2(0.0, 21.0), "ОБНОВИТЬ ТОВАРЫ — 25" + ("" if not Game.shop_refresh_used else "  (исп.)"), HORIZONTAL_ALIGNMENT_CENTER, rbtn.size.x, 13, rfg)
 	var cbtn := _shop_continue_rect()
 	_rrect(cbtn, 12.0, Color(0.2, 0.16, 0.06, 0.97))
 	_rrect_line(cbtn, 12.0, Color("ffe9a0"), 2.0)
