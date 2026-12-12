@@ -226,7 +226,7 @@ scripts/
       - `Super Cost HP` — сколько HP забирает способность
       - `Super Min HP` — минимум HP, чтобы применить
       - `Super Dmg Base` / `Super Dmg Per Level` — урон способности (растёт с уровнем)
-      - `Super Radius Base` / `Super Radius Per Level` — радиус взрывной волны
+      - `Super Radius Base` / `Super Radius Per Level` — радиус взрывной волны (сейчас 160 на всех уровнях)
       - `Super Cooldown` — перезарядка способности (сек)
       - `Super Cap Pct` — предел урона по зомби (% от его HP, чтобы не ваншотило)
     - **«Ботинки»**:

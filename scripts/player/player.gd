@@ -23,8 +23,8 @@ const BulletScene := preload("res://scenes/objects/bullet.tscn")
 @export var super_min_hp := 20.0
 @export var super_dmg_base := 45.0
 @export var super_dmg_per_level := 15.0
-@export var super_radius_base := 120.0
-@export var super_radius_per_level := 22.0
+@export var super_radius_base := 160.0
+@export var super_radius_per_level := 0.0  # радиус не растёт с уровнем: всегда 160
 @export var super_cooldown := 12.0
 @export var super_cap_pct := 0.6
 @export_group("Ботинки")

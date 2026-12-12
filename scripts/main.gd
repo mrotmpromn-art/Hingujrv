@@ -764,12 +764,7 @@ func _spawn_wave_mages() -> void:
 		return
 	var hard := hardcore_mult if Game.hardcore else 1.0
 	var loc: Dictionary = Game.loc()
-	var pts := [
-		Vector2(40.0, rng.randf_range(80.0, wh - 80.0)),
-		Vector2(ww - 40.0, rng.randf_range(80.0, wh - 80.0)),
-		Vector2(rng.randf_range(80.0, ww - 80.0), 40.0),
-		Vector2(rng.randf_range(80.0, ww - 80.0), wh - 40.0),
-	]
+	var pts := _mage_spawn_points()
 	for pt in pts:
 		var z = MobScenes["mage"].instantiate()
 		z.position = pt
@@ -790,7 +785,28 @@ func _spawn_wave_mages() -> void:
 		if is_instance_valid(z_spawned):
 			z_spawned.mob_died.connect(_on_mob_died)
 	if wave_active:
-		Game.push_msg("4 мага вышли по краям карты!", Color("c090ff"))
+		Game.push_msg("4 мага появились на карте!", Color("c090ff"))
+
+
+## Точки спавна магов: только внутри видимой части карты, с отступом от краёв,
+## чтобы маг не встал за пределами арены и волна не застряла.
+func _mage_spawn_points() -> Array:
+	var inset := 150.0
+	var origin: Vector2 = cam.position if cam != null else Vector2(ww, wh) * 0.5
+	var half: Vector2 = Vector2(ww, wh) * 0.5
+	if cam != null:
+		half = get_viewport().get_visible_rect().size / (2.0 * cam.zoom.x)
+	half = Vector2(clampf(half.x - inset, 60.0, ww * 0.5), clampf(half.y - inset, 60.0, wh * 0.5))
+	var spots := [
+		origin + Vector2(-half.x, -half.y),
+		origin + Vector2(half.x, -half.y),
+		origin + Vector2(-half.x, half.y),
+		origin + Vector2(half.x, half.y),
+	]
+	var out := []
+	for s in spots:
+		out.append(s.clamp(Vector2(80.0, 80.0), Vector2(ww - 80.0, wh - 80.0)))
+	return out
 
 
 func _on_weapon_taken() -> void:
@@ -1344,21 +1360,13 @@ func throw_dynamite(from: Vector2, pos: Vector2) -> void:
 
 
 func explode_dynamite(pos: Vector2) -> void:
-	var hit := []
+	# Динамит бьёт только обычных зомби. Босс урона не получает.
 	for z in Game.physics_group("zombies"):
-		if is_instance_valid(z) and z.hp > 0.0 and not hit.has(z):
-			if pos.distance_to(z.position) < (170.0 if z.is_boss else 130.0):
-				# Босс тоже получает урон, и больший, иначе динамит был бесполезен.
-				var dmg := 420.0 if z.is_boss else 120.0
+		if is_instance_valid(z) and z.hp > 0.0 and not z.is_boss:
+			if pos.distance_to(z.position) < 130.0:
+				var dmg := 120.0
 				z.take_damage(dmg)
-				hit.append(z)
 				Game.request_damage_number(z.position + Vector2(0.0, -20.0), dmg, Color("ffb060"))
-	# Босс мог уйти из группы на кадре смерти — добиваем отдельно, без двойного урона.
-	var boss = Game.boss
-	if is_instance_valid(boss) and boss.hp > 0.0 and not hit.has(boss) \
-			and pos.distance_to(boss.position) < 170.0:
-		boss.take_damage(420.0)
-		Game.request_damage_number(boss.position + Vector2(0.0, -20.0), 420.0, Color("ffb060"))
 	Game.request_blood(pos, Color("ffb060"), 24)
 	Game.request_ring(pos, Color("ffb060"), 130.0)
 	shake = 10.0
